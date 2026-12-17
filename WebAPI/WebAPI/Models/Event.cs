@@ -63,9 +63,11 @@ namespace WebAPI.Models
         public int? UBHour { get; set; }
         public int? UBMin { get; set; }
 
-        // Depending on the accuracy of the source, we can get either a specific location or a region, or possibly both, but we need at least one.
-        // TODO:
-        //  Enforce use of at least one location.
+        // Every event has a specific location; EventValidation rejects a submission without one.
+        // The column stays nullable on purpose: marking the navigation [Required] would make every
+        // .Include(x => x.SpecificLocation) an INNER JOIN, so any row that ever slipped through
+        // without one would vanish from all read endpoints (the old EventImage trap, claudePlans/9).
+        // Region is optional: empty means a precise point event (claudePlans/11).
         [AllowNull]
         public EventLocation? SpecificLocation { get; set; }
 

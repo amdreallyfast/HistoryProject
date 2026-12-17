@@ -76,9 +76,11 @@ namespace WebAPI.Validation
             {
                 return "Summary cannot be empty";
             }
-            if (e.SpecificLocation is null && (e.Region is null || !e.Region.Any()))
+            // Every event has a primary location. A region is optional: it is only drawn when the
+            // place is uncertain or has real extent (claudePlans/11).
+            if (e.SpecificLocation is null)
             {
-                return "Must specify location and/or region";
+                return "Missing required value: 'Primary location'";
             }
 
             // Note: string LENGTH limits are not checked here. [MaxLength] on Title/Summary/
@@ -94,6 +96,12 @@ namespace WebAPI.Validation
 
         private static string? ValidateListSizes(Event e)
         {
+            // A region is either absent (empty) or a real ring. One or two points enclose nothing,
+            // and no viewer draws them, so storing them would only keep invisible pins around.
+            if (e.Region is not null && e.Region.Count > 0 && e.Region.Count < 3)
+            {
+                return $"A region needs at least 3 boundary points, or none (received {e.Region.Count}).";
+            }
             if (e.Region is not null && e.Region.Count > MaxRegionPoints)
             {
                 return $"Region cannot exceed {MaxRegionPoints} boundary points (received {e.Region.Count}).";
@@ -263,8 +271,8 @@ namespace WebAPI.Validation
         {
             if (e.Region is null || e.Region.Count < 3)
             {
-                // No region, or too few points to enclose anything. Not an error — an event may
-                // legitimately have only a specific location.
+                // No region (1-2 points were already rejected in ValidateListSizes). Not an
+                // error: an event may legitimately have only a specific location.
                 return null;
             }
 

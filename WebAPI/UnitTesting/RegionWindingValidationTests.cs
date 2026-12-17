@@ -142,17 +142,23 @@ namespace WebAPI.Tests
                 ((UnprocessableEntityObjectResult)result.Result!).Value as string ?? "", "degenerate");
         }
 
-        // Fewer than three points cannot enclose anything, but it is not an error — the event may
-        // legitimately carry only a specific location.
+        // Fewer than three points cannot enclose anything and nothing draws them, so the region is
+        // rejected outright (claudePlans/11). An event with no region at all sends an empty list.
         [TestMethod]
-        public async Task Create_RegionWithFewerThanThreePoints_IsNotAWindingError()
+        public async Task Create_RegionWithOneOrTwoPoints_Returns422()
         {
-            var e = TestSupport.ValidEvent(null);
-            e.Region = Ring(new[] { (10.0, 10.0), (10.0, 11.0) });
+            foreach (var points in new[] { new[] { (10.0, 10.0) }, new[] { (10.0, 10.0), (10.0, 11.0) } })
+            {
+                var e = TestSupport.ValidEvent(null);
+                e.Region = Ring(points);
 
-            var result = await Post(e);
+                var result = await Post(e);
 
-            Assert.IsInstanceOfType(result.Result, typeof(OkObjectResult));
+                Assert.IsInstanceOfType(result.Result, typeof(UnprocessableEntityObjectResult),
+                    $"a {points.Length}-point region must be rejected");
+                StringAssert.Contains(
+                    ((UnprocessableEntityObjectResult)result.Result!).Value as string ?? "", "at least 3 boundary points");
+            }
         }
 
         // Pins the known gap rather than hiding it. The `twist` fixture from
