@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { mouseStateActions } from "../../AppState/stateSliceMouseInfo"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { subdivideRegionBoundaries } from "../../GlobeSection/Region/regionSubdivide"
+import { createDefaultRegionBoundaries } from "../../GlobeSection/Region/regionDefault"
 import { globeInfo, regionInfo } from "../../GlobeSection/constValues"
 import { roundFloat } from "../RoundFloat";
 
@@ -84,6 +85,27 @@ export function EditEventRegion() {
     ))
   }
 
+  // A region is optional (claudePlans/11): an event with no boundary is a precise point.
+  // Add region builds the default ring around the primary location; Remove region clears it,
+  // and the event is submitted with no region. Like Subdivide, both go through
+  // setRegionBoundaries and everything downstream reacts on its own.
+  const onAddRegionClicked = () => {
+    if (!editState.primaryLoc || boundaryCount > 0) {
+      return
+    }
+    reduxDispatch(editEventStateActions.setRegionBoundaries(
+      createDefaultRegionBoundaries(editState.primaryLoc, globeInfo)
+    ))
+  }
+
+  const onRemoveRegionClicked = () => {
+    // Don't leave a selection pointing at a pin that no longer exists.
+    if (editState.regionBoundaries.some(b => b.id === mouseState.selectedLocId)) {
+      reduxDispatch(mouseStateActions.setSelectedLocId(null))
+    }
+    reduxDispatch(editEventStateActions.setRegionBoundaries([]))
+  }
+
   const subdivideLabel = !hasRegion
     ? "Subdivide"
     : nextBoundaryCount > regionInfo.maxBoundaryPoints
@@ -136,7 +158,7 @@ export function EditEventRegion() {
       {/* Header: title and note - always visible */}
       <div className="w-full">
         <h3 className="text-white font-medium w-full text-center">Where</h3>
-        <span className="text-white text-sm text-left block mb-2 pl-1">Lat, long. Red == primary location.</span>
+        <span className="text-white text-sm text-left block mb-2 pl-1">Lat, long. Red == primary location. A region is optional: add one only when the place is uncertain or covers an area.</span>
       </div>
 
       {/* Region items - renders only if there are items */}
@@ -146,9 +168,22 @@ export function EditEventRegion() {
         </div>
       )}
 
+      {/* No region yet: offer to add one */}
+      {editState.primaryLoc && boundaryCount === 0 && (
+        <div className="w-full flex justify-center my-2">
+          <button
+            data-testid="add-region-button"
+            className="text-white text-sm font-bold py-1 px-3 rounded bg-gray-500 hover:bg-gray-700"
+            onClick={onAddRegionClicked}
+          >
+            Add region
+          </button>
+        </div>
+      )}
+
       {/* Subdivide - only meaningful once there's a boundary ring to double */}
       {hasRegion && (
-        <div className="w-full flex justify-center my-2">
+        <div className="w-full flex justify-center gap-2 my-2">
           <button
             data-testid="subdivide-region-button"
             className={`text-white text-sm font-bold py-1 px-3 rounded ${subdivideDisabled ? "bg-gray-700 opacity-50 cursor-not-allowed" : "bg-gray-500 hover:bg-gray-700"}`}
@@ -156,6 +191,13 @@ export function EditEventRegion() {
             disabled={subdivideDisabled}
           >
             {subdivideLabel}
+          </button>
+          <button
+            data-testid="remove-region-button"
+            className="text-white text-sm font-bold py-1 px-3 rounded bg-gray-500 hover:bg-gray-700"
+            onClick={onRemoveRegionClicked}
+          >
+            Remove region
           </button>
         </div>
       )}

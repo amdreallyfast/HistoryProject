@@ -62,8 +62,8 @@ An event represents something that happened at a place and time. Events support 
 | summary | string | no | |
 | eventIsCreationOfSource | bool | no | If true, this event IS the creation of a source document |
 | eventTime | object | yes | `{ earliestYear, earliestMonth, earliestDay, latestYear, latestMonth, latestDay }` |
-| primaryLocation | object | yes | `{ lat, long }` — the pin on the globe |
-| regionBoundaries | array | no | Array of `{ lat, long }` defining the event's geographic region |
+| primaryLocation | object | yes | `{ lat, long }` — the pin on the globe. Every event has one; `Create`/`Update` return 422 without it (2026-12) |
+| regionBoundaries | array | no | Array of `{ lat, long }` defining the event's geographic region. Empty = a precise point event; otherwise at least 3 points (2026-12) |
 | sources | array | conditional | Required for non-source-creation events |
 | tags | array | no | Strings for categorization |
 | eventImage | object | no | Image binary data |
@@ -280,7 +280,7 @@ Controller: `HistoricalEventController` at `api/HistoricalEvent/`
 `Validation/EventValidation.cs` is the single entry point; `Create` and `Update` each make one
 `EventValidation.Validate(e)` call and turn a non-null result into a **422 whose body is the
 reason** (the string is shown to the user, so messages name the offending field, boundary point,
-or source). Covers: Title/Summary present, location-or-region present, image bytes (PNG/JPEG
+or source). Covers: Title/Summary present, primary location present, region empty or 3+ points, image bytes (PNG/JPEG
 signature + 5 MB cap), coordinate ranges and finiteness, list caps, region winding, and calendar
 field ranges.
 
@@ -409,6 +409,7 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 - `edit-submit-selection.spec.ts` (mocks `GetFirst100`, `GetAllRevisions`, and `POST Create`) — a successful submit shows the pending overlay (`submit-overlay`) while a delayed Create is in flight, then closes the panel and makes the event the active selection (details panel shows the new title, `display-event-image` visible, `search-result-item` highlighted); a failed Create (500) keeps the edit panel open with an inline `submit-error` (containing the backend reason), clears the overlay, and commits nothing (search list still 1 — no phantom). (New-event creation needs a globe click to place the pin; when written, it can now aim with `window.__globeTest.latLongClientXY` — see "3D canvas interactions" below. Until then: manual verification + the `selectEvent` unit test.)
 - `globe-drag-camera-lock.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**` with its own event, see below) — in edit mode, dragging a pin or the region moves it while the camera stays still (`CameraDragLock`), including with focus elsewhere first; dragging empty globe still rotates, and keeps rotating after a pin drag (lock released); display-mode drags rotate (lock is edit-only); pressing the instant the cursor reaches/leaves the region grabs what's actually under it (press-time raycast, `cursorRaycast.js`); clicking an event on the globe selects it and clicking empty globe deselects.
 
+- `optional-region.spec.ts` (mocks `GetFirst100`, `GetAllRevisions/**`, `POST Create`) — a new event starts as a single point with **Add region** (`add-region-button`); adding builds the 8-point ring, **Remove region** (`remove-region-button`) clears it; editing a stored event with no region adds nothing and leaves Submit disabled, and submits `Region: []`; adding a region to a point event submits the ring; removing a region submits `Region: []` with the location kept; removing a clockwise (invalid) region unblocks Submit.
 - `globe-middle-mouse-pan.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**`) — middle-button drag pans (orbit target moves, camera-to-target distance unchanged) both sideways and up/down; the wheel still zooms; a middle-drag starting on a pin in edit mode pans and leaves the pin alone.
 
 - `globe-edit-cursors.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**` with its own event) — edit mode: hollow four-way arrows over the region and solid while pressed, `grab`/`grabbing` on a pin, default cursor on empty globe (also while rotating), and default again after leaving edit mode; display mode stays default. Cursor logic is a pure function (`GlobeSection/editCursors.js`, unit-tested) applied by `EditCursor.jsx` to the canvas.
@@ -427,7 +428,7 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 - `mouse.moveTo/down/up` move and press the **real** X pointer through XTest (`visual/xinput.py`, ctypes, no extra packages), and each move is verified against the page's own `mousemove` coordinates;
 - `capture.screen/aroundPointer/strip` grab the screen with `ffmpeg -f x11grab -draw_mouse 1`, so the OS cursor (Yaru theme) is in the image.
 
-Aiming uses `window.__globeTest`, so it runs against the dev server, not deployed builds. Scenario `edit-cursors.mjs` (`visual:cursors`) asserts the page's cursor at each step and saves a strip: hollow arrows / solid arrows over the region, open / closed hand on a pin, normal arrow on empty globe. It reproduced exactly what the user saw when confirming the cursors (2026-11-25).
+Aiming uses `window.__globeTest`, so it runs against the dev server, not deployed builds. Scenario `edit-cursors.mjs` (`visual:cursors`) asserts the page's cursor at each step and saves a strip: hollow arrows / solid arrows over the region, open / closed hand on a pin, normal arrow on empty globe. It reproduced exactly what the user saw when confirming the cursors (2026-11-25). Scenario `optional-region.mjs` (`visual:region`) removes then re-adds an event's region in edit mode and saves a strip (with region / removed / added); it asserts the spot where the removed polygon was no longer shows the region cursor.
 
 **CI:** `.github/workflows/playwright.yml`, job `frontend-tests` (lint, Vitest, Playwright). Runs on every PR into `main`/`test` (no path filter, because it's a required check) and on pushes that touch `npmfrontend/**`.
 
@@ -510,11 +511,21 @@ Brand-new events are created via a three-stage workflow when nothing is selected
 
 1. **Idle.** `DetailsMain.jsx` shows "No event selected" plus a "Create New Event" button.
 2. **Awaiting placement.** Clicking the button dispatches `prepareNewEvent`, which sets a `newEventAwaitingPlacement` flag in `stateSliceEditEvent`. The details panel swaps to a disabled "Click on globe" button and a Cancel button. Edit mode is NOT yet on. Display-mesh and search-result clicks are ignored in this state — explicit Cancel (`endEditMode`, which resets to `initialState`) is the only exit.
-3. **Globe click → edit mode.** `MouseHandler.jsx` detects `newEventAwaitingPlacement && clickedGlobe` and dispatches a single combined action `startNewEvent(spherePoint)` that atomically sets `editModeOn: true`, generates a fresh `eventId` via `uuid()`, sets `primaryLoc`, clears the awaiting flag, and stores an empty `originalEvent` snapshot. The empty snapshot is required because `EditEvent.hasChanges` returns false when `originalEvent` is null, which would leave Submit permanently disabled for a new event. `EditableRegion` then auto-creates the default 8-pin ring from `primaryLoc?.id` changing.
+3. **Globe click → edit mode.** `MouseHandler.jsx` detects `newEventAwaitingPlacement && clickedGlobe` and dispatches a single combined action `startNewEvent(spherePoint)` that atomically sets `editModeOn: true`, generates a fresh `eventId` via `uuid()`, sets `primaryLoc`, clears the awaiting flag, and stores an empty `originalEvent` snapshot. The empty snapshot is required because `EditEvent.hasChanges` returns false when `originalEvent` is null, which would leave Submit permanently disabled for a new event. The new event starts as a single point; the default 8-pin ring is only created when the user clicks **Add region** (2026-12, see "Location Required, Region Optional").
 
 Two existing patterns extended at the same time: empty-globe-click (no display mesh, not editing, not awaiting) now deselects the current event by dispatching `setSelectedEvent(null)` + `selectedEventStateActions.clear()` (mirroring the search-result re-click pattern in `SearchSectionMain.jsx`). `EditEvent.onSubmitClick` was hardened to optional-chain `allEvents.forEach` because `allEvents` is null until the user has run Search at least once.
 
 Also during this work: `EventSource.Where` was flipped from `[Required, MaxLength(128)]` to nullable `string?` because the frontend has no UI for it and the data-model comment in `stateSliceEditEvent.jsx` documents it as optional ("Chapter 3, paragraph 28"). EF migration `MakeEventSourceWhereNullable` (2026-05-23) makes the column nullable. Test auto-migrates on app startup; prod will need a manual `dotnet ef migrations script` run before its next deploy.
+
+### Location Required, Region Optional (2026-12)
+Every event has a primary location; a region is added only when the place is uncertain or covers an area. A precise point event has no boundary at all. (Plan: `claudePlans/11.LocationRequiredRegionOptional.md`.)
+
+- **Backend.** `EventValidation` returns 422 "Missing required value: 'Primary location'" when `SpecificLocation` is null. A region no longer substitutes for it. A region with 1–2 points is also a 422: it encloses nothing and no viewer draws it. Empty or null `Region` is fine. Rejected requests save nothing (validation runs before any database work).
+- **No database constraint, on purpose.** `SpecificLocationId` stays nullable. Marking the navigation `[Required]` would make every `.Include(x => x.SpecificLocation)` an INNER JOIN, so any row that ever lacked a location would vanish from every read endpoint (the `EventImage` trap, claudePlans/9). No migration, so nothing to run on prod.
+- **Editor.** `EditableRegion` no longer creates the default ring when the boundary list is empty. That used to run on new events *and* on editing a stored event with no region, which silently added an 8-point ring and enabled Submit with no real change. The Where panel (`EditEventRegion`) now has **Add region** (no region: builds the default ring around the pin via `regionDefault.js`) and **Remove region** (next to Subdivide: clears the ring and any selection on its pins). Removing an invalid (red) region unblocks Submit, because `EditRegionMesh` publishes `regionValid = true` for < 3 points; it also empties its buffers (draw range 0, so the raycaster can't grab a leftover shape) and the wireframe.
+- **Mapper.** `frontendToBackend` sends `Region: []` for fewer than 3 points.
+- **Display** already handled a pin with no polygon (`DisplayRegion` only builds the mesh for 3+ points).
+- **Tests.** `CreatePayloadValidationTests` (no location, region without location, location with null/empty region), `RegionWindingValidationTests` (1–2 points → 422), `optional-region.spec.ts`, and the visual check `visual:region`.
 
 ### .NET 10 Migration (2026-04)
 The backend was retargeted from .NET 8 to .NET 10. The development machine only has the .NET 10 SDK installed, making .NET 8 non-functional locally. No API or EF Core changes were required — the migration was a `<TargetFramework>` change in the project file only.

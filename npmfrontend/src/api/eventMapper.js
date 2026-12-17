@@ -75,8 +75,10 @@ export function backendToFrontend(e) {
 //
 // Radius is arbitrary: regionSignedArea normalizes to unit vectors, and only the SIGN is used.
 function normalizeRegionWinding(boundaries) {
+  // Fewer than 3 points is no region: send none. The backend rejects 1-2 point regions
+  // (claudePlans/11), and the editor never builds one (Add region makes a full ring).
   if (!boundaries || boundaries.length < 3) {
-    return boundaries ?? []
+    return []
   }
 
   const asXYZ = boundaries.map(b => ConvertLatLongToXYZ(b.lat, b.long, 1))
