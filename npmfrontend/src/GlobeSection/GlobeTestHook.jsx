@@ -64,6 +64,12 @@ export function GlobeTestHook() {
           (m) => m.name === meshNames.PinBoundingBox && m.userData?.locationId === locationId
         ))
       },
+      // Fill color (hex number) of an event's display region mesh, or null if it has none.
+      // While editing, that event's display region is the "ghost" of its saved shape.
+      displayRegionColor(eventId) {
+        const mesh = findMesh((m) => m.name === meshNames.DisplayRegion && m.userData?.eventId === eventId)
+        return mesh ? mesh.material.color.getHex() : null
+      },
       // Screen position of a lat/long point on the globe's surface (e.g. inside a region).
       // Note: the region mesh can't be aimed at via its bounding box: it uses a pre-sized
       // vertex buffer, so the box doesn't match the visible shape.
