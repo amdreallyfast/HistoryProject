@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from "react-redux"
 import { editSourcesStateActions } from "../../AppState/stateSliceEditSources"
 import { isDateRangeInverted, isMonthOutOfRange, isDayOutOfRange, isExactDate } from "./detailRestrictions"
 import { isSourceBeforeEvent } from "../../dates/partialDate"
+import { convertTimeToGregorianYearMonthDayString } from "../convertTimeRangeToString"
 
 /*
 TODO: (??maybe just duplicate the form and customize it? how much do you want to avoid duplication? are you willing to sacrifice the readability of the code??
@@ -61,6 +62,21 @@ export function EditSourcePublicationTimeRange({
   // A source can't be written before the event happened (claudePlans/10). Derived on every
   // render from both the event's dates and this source's, so editing either updates it.
   const sourceBeforeEvent = !!editSource && isSourceBeforeEvent(eventTime, editSource.publicationTime)
+  // Name both dates in the message. "The event's earliest date" alone was read as this source's
+  // own earliest date (reported 2026-12-16), since the event's dates are in another panel.
+  // "event's" is bold so it stands apart from the source dates in this source's own panel
+  // (user request 2026-12-16).
+  const sourceBeforeEventMessage = sourceBeforeEvent
+    ? (
+      <>
+        {`This source's latest date (${convertTimeToGregorianYearMonthDayString(
+          editSource.publicationTime.latestYear, editSource.publicationTime.latestMonth, editSource.publicationTime.latestDay)}) is before the `}
+        <strong>{"event's"}</strong>
+        {` earliest date (${convertTimeToGregorianYearMonthDayString(
+          eventTime.earliestYear, eventTime.earliestMonth, eventTime.earliestDay)}, in "Event time" above). A source can't be written before the event happened.`}
+      </>
+    )
+    : null
 
   // Lower bound
   const pubDateLowerBoundContainerRef = useRef()
@@ -374,7 +390,7 @@ export function EditSourcePublicationTimeRange({
 
       {sourceBeforeEvent && (
         <label data-testid="source-before-event-error" className="text-left text-red-500 p-1">
-          {"This source's latest date is before the event's earliest date. A source can't be written before the event happened."}
+          {sourceBeforeEventMessage}
         </label>
       )}
 

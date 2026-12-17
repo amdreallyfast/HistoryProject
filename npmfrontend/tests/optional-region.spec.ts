@@ -145,6 +145,25 @@ test('removing a region submits the event with no region', async ({ page }) => {
   expect(posted[0].SpecificLocation).not.toBeNull()
 })
 
+// The ghost of the saved region turns dull red once the region is removed in the editor,
+// so it reads as "going away" instead of "still here" (reported 2026-12-16).
+test('the saved-region ghost turns dull red after Remove region', async ({ page }) => {
+  await serveEvents(page, fixtureEvents)
+  await page.goto('/')
+  await openEditFor(page, fixtureEvents[0].Title)
+
+  const eventId = fixtureEvents[0].EventId
+  const ghostColor = () => page.evaluate((id) => window.__globeTest!.displayRegionColor(id), eventId)
+  await expect.poll(ghostColor).toBe(0x00aaff) // selected blue while the region is being edited
+
+  await page.getByTestId('remove-region-button').click()
+  await expect.poll(ghostColor).toBe(0x8b2a2a)
+
+  // Putting a region back returns the ghost to the normal reference color.
+  await page.getByTestId('add-region-button').click()
+  await expect.poll(ghostColor).toBe(0x00aaff)
+})
+
 // A broken region blocks Submit; removing it is a way out, so it must unblock Submit.
 test('removing an invalid region unblocks Submit', async ({ page }) => {
   await serveEvents(page, gatingEvents)

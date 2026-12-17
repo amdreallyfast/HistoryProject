@@ -110,6 +110,11 @@ export const displayPinMeshInfo = {
   dimPrimaryPinColor: 0x555555,
   dimRegionPinColor:  0x444444,
   dimRegionColor:     0x333333,
+
+  // Ghost of the saved region after "Remove region", until the edit is submitted or
+  // cancelled: dull red says "this is going away" (claudePlans/11).
+  removedRegionColor:    0x8b2a2a,
+  removedRegionPinColor: 0x8b2a2a,
 }
 
 export const meshNames = {

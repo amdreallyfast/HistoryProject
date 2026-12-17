@@ -2,7 +2,8 @@
 // Run: npm run visual:region   (output in visual-output/optional-region/)
 //
 // Saves strip.png: with region, after Remove region (pin only, no polygon left behind),
-// after Add region (the default 8-point ring around the pin). Also asserts that the spot
+// after Add region (the default 8-point ring around the pin). After Remove, the ghost of the
+// saved shape should be dull red.. Also asserts that the spot
 // where the removed polygon was no longer reacts to the mouse (default cursor, not the
 // region's four-way arrows), i.e. the cleared mesh can't be grabbed.
 import { readFileSync } from 'node:fs'
