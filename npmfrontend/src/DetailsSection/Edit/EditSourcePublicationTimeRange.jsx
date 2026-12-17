@@ -64,12 +64,18 @@ export function EditSourcePublicationTimeRange({
   const sourceBeforeEvent = !!editSource && isSourceBeforeEvent(eventTime, editSource.publicationTime)
   // Name both dates in the message. "The event's earliest date" alone was read as this source's
   // own earliest date (reported 2026-12-16), since the event's dates are in another panel.
+  // "event's" is bold so it stands apart from the source dates in this source's own panel
+  // (user request 2026-12-16).
   const sourceBeforeEventMessage = sourceBeforeEvent
-    ? `This source's latest date (${convertTimeToGregorianYearMonthDayString(
-        editSource.publicationTime.latestYear, editSource.publicationTime.latestMonth, editSource.publicationTime.latestDay)})`
-      + ` is before the event's earliest date (${convertTimeToGregorianYearMonthDayString(
-        eventTime.earliestYear, eventTime.earliestMonth, eventTime.earliestDay)}, in "Event time" above).`
-      + " A source can't be written before the event happened."
+    ? (
+      <>
+        {`This source's latest date (${convertTimeToGregorianYearMonthDayString(
+          editSource.publicationTime.latestYear, editSource.publicationTime.latestMonth, editSource.publicationTime.latestDay)}) is before the `}
+        <strong>{"event's"}</strong>
+        {` earliest date (${convertTimeToGregorianYearMonthDayString(
+          eventTime.earliestYear, eventTime.earliestMonth, eventTime.earliestDay)}, in "Event time" above). A source can't be written before the event happened.`}
+      </>
+    )
     : null
 
   // Lower bound

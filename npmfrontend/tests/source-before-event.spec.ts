@@ -34,6 +34,7 @@ test('a source entirely before the event shows an error and blocks Submit', asyn
   // Both dates are named: "the event's earliest date" alone was misread as the source's own.
   await expect(error(page)).toContainText("latest date (1050 AD)")
   await expect(error(page)).toContainText("event's earliest date (1066 AD")
+  await expect(error(page).locator('strong')).toHaveText("event's")
   await expect(submit(page)).toBeDisabled()
 
   // Moving the event earlier makes the ranges overlap, which is allowed.
