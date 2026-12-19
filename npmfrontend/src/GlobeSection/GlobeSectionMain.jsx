@@ -8,6 +8,7 @@ import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
 import { CameraDragLock } from "./CameraDragLock"
 import { EditCursor } from "./EditCursor"
 import { GlobeTestHook } from "./GlobeTestHook"
+import { RedrawTriggers } from "./RedrawTriggers"
 import { clientToNdc, cursorRaycast } from "./cursorRaycast"
 
 // Middle-button drag pans (three.js default is DOLLY, which duplicated the wheel zoom); the wheel
@@ -106,7 +107,9 @@ export function GlobeSectionMain() {
 
   return (
     <div ref={canvasContainerDivRef} className='w-full h-full bg-black border-4 border-red-500'>
+      {/* Render on demand: see RedrawTriggers for what causes a redraw. */}
       <Canvas
+        frameloop="demand"
         onMouseMove={(e) => onCanvasMouseMove(e)}
         onMouseDown={(e) => onCanvasMouseDown(e)}
         onMouseUp={(e) => onCanvasMouseUp(e)}
@@ -114,6 +117,7 @@ export function GlobeSectionMain() {
         <PerspectiveCamera makeDefault position={[0, 0, 25]} fov={50} near={0.5} far={3000} />
         {/* Camera rotation/pan is frozen automatically while dragging a pin or the region (CameraDragLock). */}
         <OrbitControls makeDefault mouseButtons={ORBIT_MOUSE_BUTTONS} />
+        <RedrawTriggers />
         <CameraDragLock />
         <EditCursor />
         {!import.meta.env.PROD && <GlobeTestHook />}

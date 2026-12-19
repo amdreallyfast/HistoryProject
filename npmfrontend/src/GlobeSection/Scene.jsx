@@ -41,6 +41,23 @@ const parseIntersectionForState = (intersection, globePos) => {
   }
 }
 
+// True when two parsed raycasts hit the same meshes at (nearly) the same points. The per-frame
+// hover raycast only writes to state when this is false: rewriting an identical result every
+// frame re-rendered the scene every frame, which kept the on-demand Canvas drawing forever.
+// The tolerance is far below a pixel (~0.02 world units at the default zoom); it is needed
+// because OrbitControls' damping keeps nudging the camera by ever-smaller amounts that never
+// reach exactly zero, so an exact comparison would never settle.
+const HIT_TOLERANCE = 1e-3
+const sameIntersections = (a, b) => {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const p = a[i].absolute, q = b[i].absolute
+    if (a[i].mesh.uuid !== b[i].mesh.uuid) return false
+    if (Math.abs(p.x - q.x) > HIT_TOLERANCE || Math.abs(p.y - q.y) > HIT_TOLERANCE || Math.abs(p.z - q.z) > HIT_TOLERANCE) return false
+  }
+  return true
+}
+
 // Note: _Must_ be a child element of react-three/fiber "Canvas".
 export function Scene() {
   const mouseState = useSelector((state) => state.mouseInfoReducer)
@@ -175,12 +192,16 @@ export function Scene() {
     // Else if the mouse state still has intersections, update so that there are none.
     // Else skip.
     if (parsedIntersectionsForState.length > 0) {
-      reduxDispatch(mouseStateActions.setCursorRaycasting(parsedIntersectionsForState))
+      if (!sameIntersections(parsedIntersectionsForState, mouseState.cursorRaycasting.intersections)) {
+        reduxDispatch(mouseStateActions.setCursorRaycasting(parsedIntersectionsForState))
+      }
 
       let first = parsedIntersectionsForState[0]
       if (first.mesh.name == meshNames.PinBoundingBox) {
         let locId = first.mesh.userData.locationId
-        reduxDispatch(mouseStateActions.setHoverLocId(locId))
+        if (locId !== mouseState.hoverLocId) {
+          reduxDispatch(mouseStateActions.setHoverLocId(locId))
+        }
       }
       else if (mouseState.hoverLocId) {
         // Last hover no longer valid.

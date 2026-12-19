@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { useThree } from "@react-three/fiber"
+import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import { globeInfo, meshNames } from "./constValues"
 import { ConvertLatLongToVec3 } from "./convertLatLongXYZ"
@@ -10,8 +10,12 @@ import { ConvertLatLongToVec3 } from "./convertLatLongXYZ"
 // don't contain it.
 //
 // Note: _Must_ be a child of react-three/fiber "Canvas".
+// Frames rendered so far. With frameloop="demand" this stays flat while the globe is idle.
+let framesRendered = 0
+
 export function GlobeTestHook() {
   const getThreeJsState = useThree((state) => state.get)
+  useFrame(() => { framesRendered++ })
 
   useEffect(() => {
     // World-space point -> page (client) pixel coordinates, or null if behind the camera.
@@ -47,6 +51,9 @@ export function GlobeTestHook() {
     }
 
     window.__globeTest = {
+      frameCount() {
+        return framesRendered
+      },
       cameraPosition() {
         const p = getThreeJsState().camera.position
         return { x: p.x, y: p.y, z: p.z }
