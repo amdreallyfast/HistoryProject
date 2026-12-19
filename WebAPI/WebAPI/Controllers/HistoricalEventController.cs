@@ -183,6 +183,47 @@ namespace WebAPI.Controllers
             return Ok(latestRevisions);
         }
 
+        // Most events GetRandom returns in one call.
+        public const int MaxRandomCount = 50;
+
+        // `count` random events (latest revision each), for the search panel's "random 10"
+        // until real search and "event of the day" exist (claudePlans/13). Same response contract
+        // as GetFirst100: related entities included, image Id stubs, no image bytes. count is
+        // clamped to [1, MaxRandomCount]; fewer events than count returns all of them.
+        //
+        // Two queries on purpose: the random pick happens on the Ids first, then the chosen rows
+        // are loaded with their collections. A random ORDER BY can't be used with split queries
+        // (Program.cs), since each collection's query would re-run it and pick different events.
+        // Picking from all latest-revision Ids in memory is fine at this data size; revisit
+        // (e.g. TABLESAMPLE or ORDER BY NEWID() on an Id-only query) if the table grows large.
+        [Route("GetRandom/{count}")]
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<Event>>> GetRandom(int count)
+        {
+            count = Math.Clamp(count, 1, MaxRandomCount);
+
+            var latestIds = await dbContext.Events
+                .Where(e => !dbContext.Events.Any(e2 =>
+                    e2.EventId == e.EventId &&
+                    e2.Revision > e.Revision))
+                .Select(e => e.Id)
+                .ToListAsync();
+            var pickedIds = latestIds.OrderBy(_ => Random.Shared.Next()).Take(count).ToList();
+
+            var picked = await dbContext.Events
+                .Where(e => pickedIds.Contains(e.Id))
+                .OrderBy(e => e.Id)   // deterministic across split queries
+                .Include(x => x.Tags)
+                .Include(x => x.SpecificLocation)
+                .Include(x => x.Region)
+                .Include(x => x.Sources)
+                    .ThenInclude(source => source.Authors)
+                .AsNoTracking()
+                .ToListAsync();
+            await AttachImageIdStubs(picked);
+            return Ok(picked);
+        }
+
         [Route("GetEventOfTheDay")]
         [HttpGet]
         public async Task<ActionResult<Event>> GetEventOfTheDay()

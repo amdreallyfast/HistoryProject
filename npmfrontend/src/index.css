@@ -1,3 +1,85 @@
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Glass-panel look (claudePlans/13). --glass-blur is set to 0 on software renderers
+   (see Layout/renderQuality.js), where re-blurring the live canvas every frame is too slow. */
+:root {
+  --glass-rest: 0.55;
+  --glass-focus: 0.82;
+  --glass-blur: 14px;
+  --glass-tint: 13 18 32;
+}
+
+body {
+  @apply bg-[#03050b] font-sans text-ink;
+}
+
+@layer components {
+  .glass {
+    background-color: rgb(var(--glass-tint) / var(--glass-rest));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid rgb(255 255 255 / 0.08);
+    box-shadow: 0 10px 40px rgb(0 0 0 / 0.35);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  /* Blur off (software renderers): remove the filter entirely. blur(0px) still makes the
+     browser read back the moving canvas under every panel each frame, which measured as
+     costly as the blur itself on SwiftShader. */
+  html[data-glass-blur="off"] .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass:hover,
+  .glass:focus-within {
+    background-color: rgb(var(--glass-tint) / var(--glass-focus));
+    border-color: rgb(255 255 255 / 0.18);
+  }
+
+  .field {
+    @apply rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-ink outline-none placeholder:text-ink-faint;
+  }
+  .field:focus {
+    @apply border-accent ring-[3px] ring-accent/25;
+  }
+  .field-invalid {
+    @apply border-danger bg-danger/10;
+  }
+
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-accent font-semibold text-accent-ink hover:bg-[#8cc8ff];
+  }
+  .btn-secondary {
+    @apply btn border border-white/15 bg-transparent text-ink hover:bg-white/5;
+  }
+  .btn-quiet {
+    @apply btn bg-white/10 text-ink hover:bg-white/15;
+  }
+  .btn-danger {
+    @apply btn border border-danger/40 bg-transparent text-danger-soft hover:bg-danger/10;
+  }
+
+  .section-label {
+    @apply text-xs uppercase tracking-[0.08em] text-ink-muted;
+  }
+  .row-item {
+    @apply rounded-lg text-left transition-colors hover:bg-white/5;
+  }
+  .row-item-selected {
+    @apply bg-accent/15 font-semibold text-white hover:bg-accent/20;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass { transition: none; }
+}

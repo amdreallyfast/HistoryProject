@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // In edit mode, a press that starts on an editable pin or the editable region freezes the
 // camera until release (CameraDragLock), so dragging them never also rotates the globe.
@@ -39,7 +40,7 @@ events[0].Region = [
 ]
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(events) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>

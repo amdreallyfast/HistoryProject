@@ -8,6 +8,9 @@ import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
 import { CameraDragLock } from "./CameraDragLock"
 import { EditCursor } from "./EditCursor"
 import { GlobeTestHook } from "./GlobeTestHook"
+import { RedrawTriggers } from "./RedrawTriggers"
+import { ViewOffset } from "./ViewOffset"
+import { canvasDpr, webglRendererName } from "../Layout/renderQuality"
 import { clientToNdc, cursorRaycast } from "./cursorRaycast"
 
 // Middle-button drag pans (three.js default is DOLLY, which duplicated the wheel zoom); the wheel
@@ -15,7 +18,10 @@ import { clientToNdc, cursorRaycast } from "./cursorRaycast"
 // the same object on every render (this component re-renders on every mouse move).
 const ORBIT_MOUSE_BUTTONS = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }
 
-export function GlobeSectionMain() {
+// Render resolution: reduced on software rasterizers (see canvasDpr). Decided once at load.
+const CANVAS_DPR = canvasDpr(webglRendererName(), window.location.search, window.devicePixelRatio || 1)
+
+export function GlobeSectionMain({ freeAreaRef }) {
   const mouseState = useSelector((state) => state.mouseInfoReducer)
   const reduxDispatch = useDispatch()
 
@@ -105,8 +111,11 @@ export function GlobeSectionMain() {
   }
 
   return (
-    <div ref={canvasContainerDivRef} className='w-full h-full bg-black border-4 border-red-500'>
+    <div ref={canvasContainerDivRef} className='w-full h-full bg-[#03050b]'>
+      {/* Render on demand: see RedrawTriggers for what causes a redraw. */}
       <Canvas
+        frameloop="demand"
+        dpr={CANVAS_DPR}
         onMouseMove={(e) => onCanvasMouseMove(e)}
         onMouseDown={(e) => onCanvasMouseDown(e)}
         onMouseUp={(e) => onCanvasMouseUp(e)}
@@ -114,6 +123,8 @@ export function GlobeSectionMain() {
         <PerspectiveCamera makeDefault position={[0, 0, 25]} fov={50} near={0.5} far={3000} />
         {/* Camera rotation/pan is frozen automatically while dragging a pin or the region (CameraDragLock). */}
         <OrbitControls makeDefault mouseButtons={ORBIT_MOUSE_BUTTONS} />
+        <RedrawTriggers />
+        <ViewOffset freeAreaRef={freeAreaRef} />
         <CameraDragLock />
         <EditCursor />
         {!import.meta.env.PROD && <GlobeTestHook />}

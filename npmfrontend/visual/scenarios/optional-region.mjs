@@ -17,8 +17,9 @@ events[0].Region = [[30, 0], [30, 25], [50, 25], [50, 0]].map(([la, lo], i) => (
 const session = await openSession({
   name: 'optional-region',
   mockApi: async (page) => {
-    for (const path of ['GetFirst100', 'GetAllRevisions/**']) {
-      await page.route(`**/api/HistoricalEvent/${path}`, (route) =>
+    // The search panel loads GetRandom/{count}; GetFirst100 kept for safety (claudePlans/13).
+    for (const path of [/\/api\/HistoricalEvent\/(GetFirst100|GetRandom\/\d+)/, '**/api/HistoricalEvent/GetAllRevisions/**']) {
+      await page.route(path, (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(events) }))
     }
   },

@@ -36,14 +36,16 @@ The frontend is the primary development focus. The backend is wired up and servi
 
 ### Frontend Layout (App.jsx)
 
-Four main sections, matching the UI mockup:
+Glass panels floating over a full-window globe (2026-12, claudePlans/13; mock-up https://claude.ai/artifact/Lek9Nn1ay9LGVeYsX8LyRY). The 3D canvas fills the window; a `pointer-events-none` overlay grid (300px | free | 380px, timeline row across the bottom) holds the panels, each of which takes the mouse back, so the empty middle cell passes input through to the globe.
 
 | Section | Component | Purpose |
 |---------|-----------|---------|
-| Left | `SearchSection/SearchSectionMain` | Search interface, results list |
-| Center | `GlobeSection/GlobeSectionMain` | 3D globe with pins, regions, raycasting |
-| Right | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
-| Bottom | Timeline (placeholder) | Not yet implemented |
+| Behind everything | `GlobeSection/GlobeSectionMain` | 3D globe with pins, regions, raycasting; centered on the free middle cell by `ViewOffset` (camera `setViewOffset`), so it sits between the panels |
+| Left panel | `SearchSection/SearchSectionMain` | Search form (fixed) and results list (scrolls): 10 random events, each with its color swatch and years |
+| Right panel | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
+| Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis; overlapping events in separate rows; grows up to 25vh, then scrolls; clicking a block selects the event |
+
+**Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.55) opacity, `--glass-focus` (0.82) while hovered or focused (`:focus-within`), `backdrop-filter: blur(var(--glass-blur))` (14px), faint 1px border. See Styling Conventions.
 
 ---
 
@@ -185,7 +187,9 @@ DetailsSection/
 The Three.js scene hierarchy:
 
 ```
-GlobeSectionMain          — Canvas, camera (PerspectiveCamera), OrbitControls, mouse events
+GlobeSectionMain          — Canvas (frameloop="demand"), camera (PerspectiveCamera), OrbitControls, mouse events
+  RedrawTriggers          — What makes the on-demand Canvas draw a frame (see below)
+  ViewOffset              — Centers the globe on the free area between the panels
   Scene                   — Frame-by-frame raycasting, mesh management
     Globe                 — Earth sphere with custom GLSL shaders (vertex + fragment in src/assets/shaders/)
     Stars                 — Background star field
@@ -206,6 +210,10 @@ GlobeSectionMain          — Canvas, camera (PerspectiveCamera), OrbitControls,
 - **Pin sizing**: Display pins are ~0.25x the scale of edit pins (defined in `constValues.jsx` as `displayPinMeshInfo` vs `pinMeshInfo`).
 
 - **Pin scale follows camera zoom (2026-09).** Edit pins (primary and boundary) are scaled by camera distance so they hold a roughly constant *apparent* size — `pinZoomScale.js`, tuned by `pinZoomScaleInfo` in `constValues.jsx`, applied in `EditPinMesh`. Without it, pins are a fixed world size, so zooming in grows them on screen exactly as fast as the gaps between them and never helps separate crowded boundaries. That is a hard blocker for **Subdivide**: at the default region, 8 boundary pins sit ~0.55 world units apart while a pin's bounding box (the raycast grab target) is ~0.17 wide, so doubling to 32 pins drops spacing to ~0.14 and the targets overlap. It is applied as an **object** scale, not by re-baking geometry — the mesh origin is already the surface point, so a uniform scale shrinks the pin and its standoff together, and it multiplies on top of the baked geometry scale. `referenceDistance` is the camera's initial Z (25), so the default view renders exactly as it did pre-change. Three.js raycasting honours `matrixWorld`, so the hit target shrinks with the pin. Display pins are deliberately excluded (already ~0.25x, and dimmed during editing).
+
+- **Render on demand (2026-12, claudePlans/13).** The Canvas draws only when something changes; an idle globe draws nothing (asserted by `globe-render-on-demand.spec.ts` via `__globeTest.frameCount()`). R3F redraws on its own when React changes a three.js object's props and when OrbitControls moves the camera (damping included). `RedrawTriggers` adds pointer/wheel input over the canvas (hover highlighting and pin/region drags run in `useFrame`) and the app state those `useFrame`s or material-recoloring effects read (event, edit, sources, selected-event slices; hover and selected location/event ids). **Not every Redux change:** anything a `useFrame` writes back to the store every frame would keep it drawing forever. Scene's hover raycast therefore writes only when the hit changes beyond a sub-pixel tolerance (`sameIntersections`, 1e-3 world units): OrbitControls' damping nudges the camera by ever-smaller amounts that never reach exactly zero. A new per-frame dispatch is a regression to watch for; the idle spec catches it.
+
+- **Render quality on software rasterizers (2026-12).** `Layout/renderQuality.js` reads the WebGL renderer once at startup. On SwiftShader / llvmpipe / "Software" (the dev VM, headless test browsers) it removes the panels' backdrop filter entirely (`html[data-glass-blur="off"]`; note `blur(0px)` is *not* free, it still reads back the canvas under every panel each frame) and renders the canvas at 0.7 DPR. Real GPUs get full blur and the device pixel ratio. `?blur=on|off` and `?dpr=<n>` override. Measured on SwiftShader at 1920×1080, rotating: old layout 46 fps; new layout 44 fps (auto settings), 21 fps with blur forced on; idle 0 frames.
 
 - **Mesh names and group names**: Centralized in `constValues.jsx` for raycaster identification.
 
@@ -250,11 +258,11 @@ Antipodal or near-antipodal neighbours are skipped with a `console.error`: their
 
 ### Search Flow
 
-1. User clicks Search button
-2. `SearchSectionMain` fetches from the backend API (`GetFirst100` / search endpoint) via TanStack React Query
-3. Results are filtered to latest revisions per `eventId` (`getLatestRevisions.jsx`)
-4. All events render as `DisplayRegion` components on the globe
-5. Clicking a search result or globe region selects the event, populating Display components; clicking the already-selected event deselects it
+1. User clicks Search (or Shuffle). The text and year inputs are captured but not applied yet.
+2. `SearchSectionMain` fetches `GetRandom/10` (`getRandom` in `api/historyEventApi.js`): 10 random events, latest revision each, no image bytes. Revisit with "event of the day" / real search once there is more data.
+3. `useLoadedEvents` (shared by search and timeline) takes the latest revision per `eventId`, sorts by title, and gives each event a color from `EVENT_COLORS` by position (10 hues, repeating).
+4. All events render as `DisplayRegion` components on the globe and as blocks on the timeline.
+5. Clicking a search result, a timeline block or a globe region selects the event, populating Display components; clicking the already-selected event deselects it. Timeline and globe clicks go through `mouseInfoReducer.pendingGlobeEventSelection`, which `SearchSectionMain` handles, so all three share one selection path (edit-mode guard included).
 
 ---
 
@@ -269,7 +277,8 @@ Controller: `HistoricalEventController` at `api/HistoricalEvent/`
 | `GetLatestRevision/{eventId}` | GET | Latest revision of an event |
 | `GetAllRevisions/{eventId}` | GET | Full revision history |
 | `GetSpecificRevision/{eventId}/{revision}` | GET | Specific revision (filters on `EventId`; filtered on the `Id` PK until 2026-10 and could not work as documented) |
-| `GetFirst100` | GET | First 100 events |
+| `GetFirst100` | GET | First 100 events (latest revision each; image Id stubs, no bytes). No longer called by the UI; kept for live-E2E |
+| `GetRandom/{count}` | GET | `count` random events (clamped 1..50), same contract as `GetFirst100`. Picks Ids first, then loads them: a random `ORDER BY` can't be used with split queries |
 | `GetEventOfTheDay` | GET | Random/featured event |
 | `Create` | POST | New event or new revision; server assigns Revision/Id/timestamp |
 | `Update` | PUT | Update (new revision) |
@@ -429,7 +438,7 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 - `mouse.moveTo/down/up` move and press the **real** X pointer through XTest (`visual/xinput.py`, ctypes, no extra packages), and each move is verified against the page's own `mousemove` coordinates;
 - `capture.screen/aroundPointer/strip` grab the screen with `ffmpeg -f x11grab -draw_mouse 1`, so the OS cursor (Yaru theme) is in the image.
 
-Aiming uses `window.__globeTest`, so it runs against the dev server, not deployed builds. Scenario `edit-cursors.mjs` (`visual:cursors`) asserts the page's cursor at each step and saves a strip: hollow arrows / solid arrows over the region, open / closed hand on a pin, normal arrow on empty globe. It reproduced exactly what the user saw when confirming the cursors (2026-11-25). Scenario `optional-region.mjs` (`visual:region`) removes then re-adds an event's region in edit mode and saves a strip (with region / removed / added); it asserts the spot where the removed polygon was no longer shows the region cursor.
+Aiming uses `window.__globeTest`, so it runs against the dev server, not deployed builds. Scenario `edit-cursors.mjs` (`visual:cursors`) asserts the page's cursor at each step and saves a strip: hollow arrows / solid arrows over the region, open / closed hand on a pin, normal arrow on empty globe. It reproduced exactly what the user saw when confirming the cursors (2026-11-25). Scenario `optional-region.mjs` (`visual:region`) removes then re-adds an event's region in edit mode and saves a strip (with region / removed / added); it asserts the spot where the removed polygon was no longer shows the region cursor. Scenario `overhaul.mjs` (`visual:overhaul`) loads 10 color-coded events and saves the whole screen twice (automatic blur, then `?blur=on` with the cursor on the details panel); it asserts the canvas fills the screen, the three panels exist, the timeline stacks into 3 rows and the selected event is ringed. After a page navigation, call `mouse.recalibrate()`.
 
 **CI:** `.github/workflows/playwright.yml`, job `frontend-tests` (lint, Vitest, Playwright). Runs on every PR into `main`/`test` (no path filter, because it's a required check) and on pushes that touch `npmfrontend/**`.
 
@@ -555,6 +564,9 @@ This principle applies project-wide. `EditEventRegion` was also corrected during
 
 ---
 
+### Glass Panels Over a Full-Window Globe (2026-12)
+The UI was restyled from a fixed 10-column grid with bright outlines to translucent panels floating over a full-window globe (claudePlans/13, user-approved mock-up). The cost was measured before building it: on a software rasterizer the full-window canvas cost about a third of the frame rate and the blur about 40% more. The answers were render-on-demand (idle costs nothing) and turning the blur off, plus reducing resolution, on software renderers only. Search became "random 10" with per-event colors shared by a new timeline, as a stand-in until real search and "event of the day".
+
 ## Validation Rules
 
 ### EditEventHeader
@@ -572,7 +584,8 @@ This principle applies project-wide. `EditEventRegion` was also corrected during
 
 ## Styling Conventions
 
-- **Tailwind CSS** for all styling
-- **Display components**: No borders, `text-white` for primary text, `text-gray-400` for labels, `m-1` spacing, "NA" for missing values
-- **Edit components**: Bordered sections with validation-based border colors (red = error, green = valid), rounded corners
-- Dark theme throughout (the globe section dictates a dark background)
+- **Tailwind CSS** for all styling. Tokens live in `tailwind.config.js` (`ink`, `ink-soft/muted/faint`, `accent` #6cb8ff, `accent-ink`, `danger`, `pin`); shared classes in `index.css`: `.glass`, `.field` / `.field-invalid`, `.btn-primary` / `.btn-secondary` / `.btn-quiet` / `.btn-danger`, `.section-label`, `.row-item` / `.row-item-selected`. Change the look there, not per component.
+- **Fonts:** Inter (text) and Space Grotesk (`font-display`, headings), bundled via `@fontsource` (no request to Google).
+- **Color means something:** one accent for primary actions and selection, red only for errors, the 10 `EVENT_COLORS` only for telling loaded events apart. No decorative outlines: group with spacing and headings.
+- **Restyle in progress (2026-12):** the search panel, timeline and layout use the new style; the details panel (Display and Edit) still uses the old one until PR B of claudePlans/13. Old style: Display — no borders, `text-white` / `text-gray-400`, `m-1`, "NA" for missing values; Edit — bordered sections with validation-based border colors (red = error, green = valid).
+- Dark theme throughout (the globe dictates a dark background)

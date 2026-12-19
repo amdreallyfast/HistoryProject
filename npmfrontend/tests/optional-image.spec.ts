@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // No image is EventImage: null from the backend and no EventImage in a Create payload
 // (claudePlans/9), not an empty-bytes wrapper.
@@ -12,7 +13,7 @@ const imageless = {
 }
 
 test('an event with EventImage null shows "No image" and edits without an EventImage', async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([imageless]) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>

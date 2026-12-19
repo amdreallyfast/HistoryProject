@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import gatingEvents from './fixtures/events-region-gating.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Location required, region optional (claudePlans/11). An event always has a primary
 // location; a region is only added when the place is uncertain or covers an area.
@@ -28,7 +29,7 @@ function trackPageErrors(page: Page) {
 }
 
 async function serveEvents(page: Page, events: unknown[]) {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(events) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>

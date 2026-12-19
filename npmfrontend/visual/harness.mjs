@@ -109,6 +109,8 @@ function makeSession({ page, screen, outDir, close }) {
   }
 
   const mouse = {
+    // Call after the page navigates or reloads: the mousemove tracker lives in the page.
+    recalibrate() { toScreen = null },
     // Move the real pointer to a page (client) position; verifies the page saw it there.
     async moveTo(client, { settleMs = 250 } = {}) {
       if (!toScreen) await calibrate()

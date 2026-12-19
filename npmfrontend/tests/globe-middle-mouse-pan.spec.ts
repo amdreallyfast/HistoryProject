@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Middle-button drag pans the camera (left/right/up/down); the mouse wheel is the only zoom.
 // Previously middle-drag zoomed (three.js OrbitControls default MIDDLE = DOLLY), duplicating
@@ -38,8 +39,8 @@ async function middleDrag(page: Page, from: { x: number; y: number }, delta: { x
 }
 
 test.beforeEach(async ({ page }) => {
-  for (const path of ['GetFirst100', 'GetAllRevisions/**']) {
-    await page.route(`**/api/HistoricalEvent/${path}`, (route) =>
+  for (const path of [EVENT_LIST, '**/api/HistoricalEvent/GetAllRevisions/**']) {
+    await page.route(path, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) })
     )
   }

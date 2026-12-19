@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Edit-mode hover cursors (TODO "Globe: edit-mode hover cursors for region and pins"):
 //  region: hollow four-way arrows on hover, solid while pressed/dragging (custom SVG cursors)
@@ -39,8 +40,8 @@ async function canvasCenter(page: Page): Promise<XY> {
 }
 
 test.beforeEach(async ({ page }) => {
-  for (const path of ['GetFirst100', 'GetAllRevisions/**']) {
-    await page.route(`**/api/HistoricalEvent/${path}`, (route) =>
+  for (const path of [EVENT_LIST, '**/api/HistoricalEvent/GetAllRevisions/**']) {
+    await page.route(path, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(events) })
     )
   }
