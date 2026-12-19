@@ -212,7 +212,9 @@ export function EditEvent() {
   }
 
   return (
-    <div className="relative flex flex-col h-full">
+    // min-h-full (not h-full): the root must grow with its content, so the absolute
+    // "Submitting..." scrim covers the part of the panel reached by scrolling too.
+    <div className="relative flex flex-col min-h-full">
       <EditEventHeader />
       <EditEventType />
       <EditEventImage />
@@ -256,12 +258,15 @@ export function EditEvent() {
       {submitting && (
         <div
           data-testid="submit-overlay"
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-gray-500/60"
+          className="absolute inset-0 z-10 bg-gray-500/60"
         >
-          <div className="relative w-12 h-12 animate-spin">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_8px_2px_rgba(255,255,255,0.8)]" />
+          {/* Sticky so the label stays in view wherever the panel is scrolled. */}
+          <div className="sticky top-1/3 flex flex-col items-center gap-3 py-4">
+            <div className="relative w-12 h-12 animate-spin">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_8px_2px_rgba(255,255,255,0.8)]" />
+            </div>
+            <span className="text-white font-medium">Submitting...</span>
           </div>
-          <span className="text-white font-medium">Submitting...</span>
         </div>
       )}
     </div>

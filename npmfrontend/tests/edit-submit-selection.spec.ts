@@ -95,3 +95,33 @@ test('a failed Create keeps the edit panel open with an error and commits nothin
   // Nothing was appended/selected → no phantom entry in the search list.
   await expect(page.getByTestId('search-result-item')).toHaveCount(1)
 })
+
+test('the Submitting scrim covers the whole panel, even when scrolled to the bottom', async ({ page }) => {
+  // Hold Create open until the assertions are done.
+  let release: () => void = () => {}
+  const held = new Promise<void>((r) => { release = r })
+  await page.route('**/api/HistoricalEvent/Create', async (route) => {
+    await held
+    await route.fulfill({ status: 500, contentType: 'text/plain', body: 'held' })
+  })
+  // A short viewport forces the edit panel to scroll.
+  await page.setViewportSize({ width: 1280, height: 500 })
+  await page.goto('/')
+  await openEditMode(page)
+
+  await page.getByPlaceholder('Title').fill('Scrolled Submit')
+  const submit = page.getByTestId('submit-event-button')
+  await submit.scrollIntoViewIfNeeded()
+  await submit.click()
+
+  const overlay = page.getByTestId('submit-overlay')
+  await expect(overlay).toBeVisible()
+  const o = await overlay.boundingBox()
+  const b = await submit.boundingBox()
+  expect(o && b).toBeTruthy()
+  // The overlay's box extends down past the Submit/Cancel row.
+  expect(o!.y + o!.height).toBeGreaterThanOrEqual(b!.y + b!.height)
+  // And the label is on screen at this scroll position.
+  await expect(overlay.getByText('Submitting...')).toBeInViewport()
+  release()
+})
