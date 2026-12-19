@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 
   await eventYear(page, 0).fill('1066')
   await eventYear(page, 1).fill('1066')
-  await page.getByRole('button', { name: '+', exact: true }).click()
+  await page.getByTestId('add-source-button').click()
   await page.getByPlaceholder(/^Title \(max/).first().fill('Chronicle')
 })
 

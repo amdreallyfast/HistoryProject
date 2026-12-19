@@ -18,6 +18,10 @@ import { frontendToBackend, backendToFrontend } from "../../api/eventMapper";
 import { isDateRangeInverted, isMonthOutOfRange, isDayOutOfRange } from "./detailRestrictions";
 import { isSourceBeforeEvent } from "../../dates/partialDate";
 
+// Hard-coded until an account system supplies the logged-in user (see TODO.md's account
+// system discussion). Shown read-only in the editor and stored on submit.
+const REVISION_AUTHOR = "amdreallyfast"
+
 
 export function EditEvent() {
   const reduxDispatch = useDispatch()
@@ -141,7 +145,7 @@ export function EditEvent() {
     let newEvent = {
       eventId: editState.eventId,
       revision: maxRevision + 1,
-      revisionAuthor: "amdreallyfast",
+      revisionAuthor: REVISION_AUTHOR,
       title: editState.title,
       tags: editState.tags,
       summary: editState.summary,
@@ -212,7 +216,9 @@ export function EditEvent() {
   }
 
   return (
-    <div className="relative flex flex-col h-full">
+    // min-h-full (not h-full): the root must grow with its content, so the absolute
+    // "Submitting..." scrim covers the part of the panel reached by scrolling too.
+    <div className="relative flex flex-col min-h-full">
       <EditEventHeader />
       <EditEventType />
       <EditEventImage />
@@ -222,8 +228,11 @@ export function EditEvent() {
       <div>
         <EditEventSources />
       </div>
-      {/* Revision author fixed by whoever is logged in */}
-      <input className="m-2 text-black text-left" type="text" maxLength={128} placeholder="Revision author" />
+      {/* Revision author: read-only, shows what will be stored on submit. */}
+      <div className="m-2 text-left">
+        <span className="text-gray-400">Revision author: </span>
+        <span data-testid="edit-revision-author" className="text-white">{REVISION_AUTHOR}</span>
+      </div>
 
       {/* Inline error when the backend rejects the submit (panel stays open to retry). */}
       {submitError && (
@@ -256,12 +265,15 @@ export function EditEvent() {
       {submitting && (
         <div
           data-testid="submit-overlay"
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-gray-500/60"
+          className="absolute inset-0 z-10 bg-gray-500/60"
         >
-          <div className="relative w-12 h-12 animate-spin">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_8px_2px_rgba(255,255,255,0.8)]" />
+          {/* Sticky so the label stays in view wherever the panel is scrolled. */}
+          <div className="sticky top-1/3 flex flex-col items-center gap-3 py-4">
+            <div className="relative w-12 h-12 animate-spin">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_8px_2px_rgba(255,255,255,0.8)]" />
+            </div>
+            <span className="text-white font-medium">Submitting...</span>
           </div>
-          <span className="text-white font-medium">Submitting...</span>
         </div>
       )}
     </div>
