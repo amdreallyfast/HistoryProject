@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // The revision history (RevisionStack) renders in display mode for the selected event,
 // fetching GetAllRevisions. Each row is a 2-column layout: "Rev N — author" on the left and
@@ -7,7 +8,7 @@ import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 // right column has something deterministic to show.
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>
@@ -31,7 +32,7 @@ test('clicking an older revision loads its details and moves the highlight', asy
   // distinct titles so we can tell which one is loaded into the display panel.
   const revOne = { ...fixtureEvents[0], Revision: 1, Title: 'First Revision' }
   const revTwo = { ...fixtureEvents[0], Revision: 2, Title: 'Second Revision' }
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([revTwo]) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>

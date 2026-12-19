@@ -1,42 +1,26 @@
-import { useState, useEffect, useRef, useMemo } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useSelector, useDispatch } from "react-redux"
 import { eventStateActions } from "../AppState/stateSliceEvent"
 import { selectedEventStateActions } from "../AppState/stateSliceSelectedEvent"
 import { selectEvent } from "../AppState/selectEvent"
 import { getLatestRevisions } from "../AppState/getLatestRevisions"
-import { sortEventsByTitle } from "../AppState/sortEventsByTitle"
+import { useLoadedEvents, formatYearRange } from "../AppState/useLoadedEvents"
 import { editEventStateActions } from "../AppState/stateSliceEditEvent"
 import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
-import { getFirst100 } from "../api/historyEventApi"
+import { getRandom } from "../api/historyEventApi"
 import { backendToFrontend } from "../api/eventMapper"
 
-function ParseDateTimeStr(str) {
-  let dateTimePair = str.split("T")
-  let dateArr = dateTimePair[0].split("-")
-  let timeArr = dateTimePair[1].split(":")
-  return {
-    year: dateArr[0],
-    month: dateArr[1],
-    day: dateArr[2],
-    hour: timeArr[0],
-    min: timeArr[1]
-  }
-}
+// Search and Shuffle load this many random events (claudePlans/13).
+const RANDOM_COUNT = 10
 
 export function SearchSectionMain() {
   // The search filter values are captured from the inputs but not yet applied to the query.
   /* eslint-disable no-unused-vars */
   const [searchText, setSearchText] = useState()
   const [lowerBoundYear, setLowerBoundYear] = useState()
-  const [lowerBoundMon, setLowerBoundMon] = useState()
-  const [lowerBoundDay, setLowerBoundDay] = useState()
   const [upperBoundYear, setUpperBoundYear] = useState()
-  const [upperBoundMon, setUpperBoundMon] = useState()
-  const [upperBoundDay, setUpperBoundDay] = useState()
-  const [searchError, setSearchError] = useState(null)
   /* eslint-enable no-unused-vars */
-  const searchResultHtmlClassNameNormal = "w-full text-white text-left border-2 border-gray-400 rounded-md mb-1"
-  const searchResultHtmlClassNameHighlighted = "w-full text-white text-left border-2 border-gray-400 rounded-md mb-1 font-bold"
+  const [searchError, setSearchError] = useState(null)
 
   const selectedEvent = useSelector((state) => state.eventReducer.selectedEvent)
   const allEvents = useSelector((state) => state.eventReducer.allEvents)
@@ -82,25 +66,11 @@ export function SearchSectionMain() {
     }
   }
 
-  const onSearchLowerBoundDateChanged = (e) => {
-    let parsedDateTime = ParseDateTimeStr(e.target.value)
-    setLowerBoundYear(parsedDateTime.year)
-    setLowerBoundMon(parsedDateTime.month)
-    setLowerBoundDay(parsedDateTime.day)
-  }
-
-  const onSearchUpperBoundDateChanged = (e) => {
-    let parsedDateTime = ParseDateTimeStr(e.target.value)
-    setUpperBoundYear(parsedDateTime.year)
-    setUpperBoundMon(parsedDateTime.month)
-    setUpperBoundDay(parsedDateTime.day)
-  }
-
   const onSearchClicked = async () => {
     setSearchError(null)
 
     try {
-      const rawEvents = await getFirst100()
+      const rawEvents = await getRandom(RANDOM_COUNT)
       const frontendEvents = rawEvents.map(backendToFrontend)
       reduxDispatch(eventStateActions.setAllEvents(frontendEvents))
     }
@@ -137,73 +107,78 @@ export function SearchSectionMain() {
     selectEvent(reduxDispatch, latest)
   }, [allEvents, selectedEvent, reduxDispatch])
 
-  // Sorted by title so the list order does not depend on edit history. Without this,
-  // upsertEventRevisions rebuilds allEvents as [...others, ...revisions] after a submit and
-  // the event you just edited jumps to the BOTTOM of the results. Highlighting is keyed on
-  // eventId, not position, so the selected event stays highlighted as it moves into place.
-  const latestEvents = useMemo(
-    () => (allEvents ? sortEventsByTitle(getLatestRevisions(allEvents)) : null),
-    [allEvents])
+  // Latest revision per event, sorted by title, each with its color (shared with the
+  // timeline). Sorting keeps the order independent of edit history: without it,
+  // upsertEventRevisions rebuilds allEvents as [...others, ...revisions] after a submit and the
+  // event you just edited would jump to the bottom. Highlighting is keyed on eventId.
+  const loadedEvents = useLoadedEvents()
 
   return (
-    <div className="flex flex-col h-full border-2 border-green-500">
-      {/* Search info */}
-      <div className="flex flex-col border-2 border-gray-600">
-        <div className="flex flex-col items-start m-1">
-          <span>Search:</span>
-          <span>(titles, descriptions, sources, tags)</span>
-          <input type='text'
-            data-testid="search-input"
-            className='w-full bg-gray-700'
-            onChange={onSearchTextChanged}
-            onKeyUp={onSearchTextKeyUp}></input>
-        </div>
+    <div className="flex h-full flex-col gap-3.5 overflow-y-auto p-[18px] text-left">
+      <h2 className="m-0 font-display text-lg font-semibold tracking-[0.01em]">History Project</h2>
 
-        <div className="flex flex-col items-start m-1">
-          {/* TODO: set default value in the far past */}
-          <span>Date: Lower bound</span>
-          <input type='datetime-local'
-            className='w-full bg-gray-700'
-            onChange={onSearchLowerBoundDateChanged}></input>
-        </div>
+      <label className="flex flex-col gap-1.5 text-xs text-ink-muted">
+        Search titles, descriptions, sources, tags
+        <input type='search'
+          data-testid="search-input"
+          className='field text-sm'
+          placeholder='e.g. Carthage, 1762, treaty'
+          onChange={onSearchTextChanged}
+          onKeyUp={onSearchTextKeyUp} />
+      </label>
 
-        <div className="flex flex-col items-start m-1">
-          {/* TODO: set default value today */}
-          <span>Date: Upper bound</span>
-          <input type='datetime-local'
-            className='w-full bg-gray-700'
-            onChange={onSearchUpperBoundDateChanged}></input>
-        </div>
-
-        <div className="flex flex-col items-end m-1">
-          <input type='button'
-            data-testid="search-button"
-            className='p-1 text-white border-2 border-red-300'
-            value={"Search"}
-            onClick={onSearchClicked}></input>
-        </div>
+      {/* Year filters: captured, not applied yet (search runs "random 10" for now). */}
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1.5 text-xs text-ink-muted">
+          From
+          <input type='number' className='field text-sm' placeholder='Year'
+            onChange={(e) => setLowerBoundYear(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1.5 text-xs text-ink-muted">
+          To
+          <input type='number' className='field text-sm' placeholder='Year'
+            onChange={(e) => setUpperBoundYear(e.target.value)} />
+        </label>
       </div>
 
-      {/* Search results */}
-      <div className='flex flex-col items-start border-2 border-gray-600 m-1 h-full overflow-auto'>
-        {searchError && (
-          <p className="font-bold text-red-500 text-left">
-            Error loading events: {searchError}
-          </p>
-        )}
-        {latestEvents && latestEvents.map((eventJson) => (
-          <p
-            key={eventJson.eventId}
-            data-testid="search-result-item"
-            className={eventJson.eventId === selectedEvent?.eventId
-              ? searchResultHtmlClassNameHighlighted
-              : searchResultHtmlClassNameNormal}
-            onClick={() => onEventClicked(eventJson.eventId)}
-          >
-            {eventJson.title}
-          </p>
-        ))}
-      </div>
+      <button type='button' data-testid="search-button" className='btn-primary w-full' onClick={onSearchClicked}>
+        Search
+      </button>
+
+      {searchError && (
+        <p className="m-0 text-sm text-danger-soft">Error loading events: {searchError}</p>
+      )}
+
+      {loadedEvents && (
+        <>
+          <div className="flex items-center justify-between border-t border-white/10 pt-3 text-xs text-ink-faint">
+            <span data-testid="search-result-count">{loadedEvents.length} random events</span>
+            <button type='button' data-testid="shuffle-button" className='btn-secondary min-h-7 px-2.5 text-xs' onClick={onSearchClicked}>
+              Shuffle
+            </button>
+          </div>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {loadedEvents.map(({ event, color }) => {
+              const selected = event.eventId === selectedEvent?.eventId
+              return (
+                <li key={event.eventId}>
+                  <button
+                    type='button'
+                    data-testid="search-result-item"
+                    aria-current={selected ? "true" : undefined}
+                    className={`row-item flex w-full items-center gap-2.5 px-2.5 py-2 text-sm ${selected ? "row-item-selected" : "text-[#d7deec]"}`}
+                    onClick={() => onEventClicked(event.eventId)}
+                  >
+                    <span aria-hidden="true" data-testid="search-result-swatch" className="h-2.5 w-2.5 flex-none rounded-[3px]" style={{ background: color }} />
+                    <span data-testid="search-result-title" className="flex-1">{event.title}</span>
+                    <span className="whitespace-nowrap text-xs font-normal text-ink-faint">{formatYearRange(event.eventTime)}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
     </div>
   )
 }

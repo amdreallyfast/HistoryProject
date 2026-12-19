@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Subdivide doubles the region boundary ring in one press, inserting a point on the
 // great-circle arc between each adjacent pair. The geometry itself is unit-tested in
@@ -14,7 +15,7 @@ const FIXTURE_BOUNDARY_POINTS = fixtureEvents[0].Region.length
 const rowsFor = (boundaryPoints: number) => boundaryPoints + 1 // + the primary location
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>

@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { FIXTURE_PNG_BASE64 } from './fixtures/fixtureImage'
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Tab or Enter in the tag input adds the tag and keeps focus there (rapid entry). With the
 // input empty, Tab moves focus on as usual.
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>

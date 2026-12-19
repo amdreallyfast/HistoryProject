@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { FIXTURE_PNG_BASE64 } from './fixtures/fixtureImage'
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // The globe renders on demand (claudePlans/13): an idle globe draws no frames, and input or
 // app-state changes draw again. Uses window.__globeTest.frameCount (GlobeTestHook).
@@ -26,7 +27,7 @@ async function canvasCenter(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (r) =>
+  await page.route(EVENT_LIST, (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) }))
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) }))

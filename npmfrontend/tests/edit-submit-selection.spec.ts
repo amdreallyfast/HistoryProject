@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { FIXTURE_PNG_BASE64 } from './fixtures/fixtureImage'
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Submit is confirm-before-commit: while Create is in flight a scrim ("Submitting...")
 // covers the edit panel; only on success does the event get appended/selected and the
@@ -9,7 +10,7 @@ import { FIXTURE_PNG_BASE64 } from './fixtures/fixtureImage'
 // headlessly drivable, so these specs exercise the edit path (selection logic is shared).
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>
@@ -73,7 +74,7 @@ test('successful submit shows the overlay, then the new revision in place (insta
   await expect(page.getByTestId('details-event-title')).toHaveText('Edited Selected Title')
   await expect(page.getByTestId('submit-overlay')).toHaveCount(0)
   await expect(page.getByTestId('display-event-image')).toBeVisible()
-  await expect(page.getByTestId('search-result-item')).toHaveClass(/font-bold/)
+  await expect(page.getByTestId('search-result-item')).toHaveAttribute('aria-current', 'true')
 
   // The revision-history list shows BOTH revisions immediately (no separate refetch wait),
   // with the new Rev 2 highlighted as the current revision.

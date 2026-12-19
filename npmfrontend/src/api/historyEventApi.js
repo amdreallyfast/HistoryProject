@@ -9,6 +9,14 @@ export async function getFirst100() {
   return resp.json()
 }
 
+// `count` random events (latest revision each), same contract as getFirst100. The search
+// panel's Search and Shuffle buttons use this until real search exists (claudePlans/13).
+export async function getRandom(count) {
+  const resp = await fetch(`${baseUrl}/api/HistoricalEvent/GetRandom/${count}`)
+  if (!resp.ok) throw new Error(`GetRandom failed: ${resp.status}`)
+  return resp.json()
+}
+
 // Revisions come without image bytes: each has EventImage { Id, ImageBinary: "" }. Show an
 // image by fetching it with getImageDataUrl(EventImage.Id) (see useEventImageDataUrl).
 export async function getAllRevisions(eventId) {

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { FIXTURE_IMAGE_ID, FIXTURE_PNG_BASE64 } from './fixtures/fixtureImage'
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Search results carry only each event's image Id (claudePlans/12). The image is downloaded from
 // GetImage when an event is selected, once, and an edit that keeps it still sends a reference.
@@ -14,7 +15,7 @@ const second = {
 
 test('selecting a search result downloads only its image, once', async ({ page }) => {
   const imageRequests: string[] = []
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([fixtureEvents[0], second]) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // A source can't be written before its event happened (claudePlans/10). Rule: the event's
 // earliest date must be on or before the source's latest date. Overlap is allowed, and so is
@@ -10,7 +11,7 @@ const error = (page: Page) => page.getByTestId('source-before-event-error')
 const submit = (page: Page) => page.getByTestId('submit-event-button')
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   )
   await page.goto('/')

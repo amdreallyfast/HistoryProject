@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Real fixture images. The PNG/JPEG are genuine images; atomBohrModel.svg is a real
 // SVG; perfectlyNormalPng.png is HTML+script wearing a .png name (bytes start
@@ -13,7 +14,7 @@ const REAL_SVG = join(imagesDir, 'atomBohrModel.svg')
 const DISGUISED = join(imagesDir, 'perfectlyNormalPng.png')
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

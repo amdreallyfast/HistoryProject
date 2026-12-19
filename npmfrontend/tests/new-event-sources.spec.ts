@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Regression: starting a new event showed the sources of the event edited before it. The
 // sources editor only reloaded its slice when the event HAD sources, so a new event (no
@@ -14,7 +15,7 @@ async function startNewEvent(page: Page) {
 }
 
 test('a new event starts with no sources after cancelling one that had a source', async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   )
   await page.goto('/')
@@ -32,7 +33,7 @@ test('a new event starts with no sources after cancelling one that had a source'
 })
 
 test('a new source is headed "<no title>" until a title is typed, and the title is shown as text', async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   )
   await page.goto('/')

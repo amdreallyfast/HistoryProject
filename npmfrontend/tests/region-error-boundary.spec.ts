@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import badRegionEvents from './fixtures/events-with-bad-region.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // A clockwise-wound region makes EarClipping throw ("Iterated all points twice
 // with no triangles") from inside the react-three-fiber tree. Before the
@@ -8,7 +9,7 @@ import badRegionEvents from './fixtures/events-with-bad-region.json' with { type
 // setup). These tests assert the boundary contains the throw to just that one
 // region while the rest of the app keeps working.
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

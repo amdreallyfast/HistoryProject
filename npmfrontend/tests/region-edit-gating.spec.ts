@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test'
 import gatingEvents from './fixtures/events-region-gating.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // End-to-end edit-mode assertion for the region validity gate. The Submit button
 // follows `regionValid`, which EditRegionMesh publishes from TRIANGULATION success
@@ -10,7 +11,7 @@ import gatingEvents from './fixtures/events-region-gating.json' with { type: 'js
 //                     this huge-but-valid region as clockwise and wrongly blocked it,
 //                     so this case is the real bug-3 regression (fails pre-fix).
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

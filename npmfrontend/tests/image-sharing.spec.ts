@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { FIXTURE_PNG_BASE64 } from './fixtures/fixtureImage'
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Image sharing (claudePlans/8): revisions share an unchanged image.
 //  - Submitting an edit that keeps the image sends a reference (ExistingImageId), not the bytes.
@@ -19,7 +20,7 @@ const rev = (revision: number, title: string, bytes: string) => ({
 
 test('editing only the title sends the image by reference, not its bytes', async ({ page }) => {
   const latest = rev(1, 'Original title', imageBytes)
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([latest]) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>
@@ -52,7 +53,7 @@ test('revisions without bytes fetch their image by Id, once per shared image', a
   const latestInSearch = rev(2, 'Second', '')
   const revisions = [rev(2, 'Second', ''), rev(1, 'First', '')]
   let imageFetches = 0
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([latestInSearch]) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>
@@ -88,7 +89,7 @@ test('after submitting a new image, the new revision shows it without downloadin
   const latest = rev(1, 'Original title', '')
   let imageFetches = 0
   let created = false
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([latest]) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) => {
@@ -134,7 +135,7 @@ async function simulateWindowRefocus(page) {
 test('revision history is not refetched when the window regains focus, or right after a submit', async ({ page }) => {
   const latest = rev(1, 'Original title', imageBytes)
   let revisionFetches = 0
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([latest]) })
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) => {
