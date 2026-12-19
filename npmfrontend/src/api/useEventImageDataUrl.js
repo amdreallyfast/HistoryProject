@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
 import { getImageDataUrl } from "./historyEventApi"
 
-// The image to show for an event: its inline data URL if it has one (search results still carry
-// image bytes; an image just uploaded in the editor), otherwise fetched by image Id. Revisions
-// come without bytes (GetAllRevisions), and revisions sharing an image share the Id, so they
-// share one cache entry and the image is downloaded once. Image rows never change, so a fetched
+// The image to show for an event: its inline data URL if it has one (an image just uploaded in
+// the editor), otherwise fetched by image Id. Search results (GetFirst100) and revisions
+// (GetAllRevisions) come without bytes, so the image is downloaded only when an event is shown
+// (claudePlans/12). Revisions sharing an image share the Id, so they share one cache entry and
+// the image is downloaded once. Image rows never change, so a fetched
 // image never goes stale.
 export const eventImageQueryKey = (imageId) => ["eventImage", imageId]
 

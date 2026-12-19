@@ -1,13 +1,15 @@
 using System.Linq;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WebAPI.Models;
 
 namespace WebAPI.Tests
 {
     // Guards the read path the frontend depends on: GetFirst100 must return the latest
-    // revision per EventId and eager-load the related entities (Tags, EventImage,
-    // SpecificLocation, Region, Sources+Authors) that eventMapper.backendToFrontend reads.
+    // revision per EventId and eager-load the related entities (Tags, SpecificLocation, Region,
+    // Sources+Authors) that eventMapper.backendToFrontend reads. EventImage carries only the
+    // image Id, never the bytes (claudePlans/12); the client fetches them from GetImage.
     [TestClass]
     public class ReadEndpointContractTests
     {
@@ -44,9 +46,20 @@ namespace WebAPI.Tests
             Assert.AreEqual(2, a.Revision, "should return the latest revision of event A");
             Assert.AreEqual("A rev2", a.Title);
 
-            // Eager-loaded related entities (populated only because the controller .Includes them).
+            // Image: Id of the stored row, no bytes.
+            Guid storedImageId;
+            using (var check = TestSupport.NewInMemoryContext(dbName))
+            {
+                storedImageId = check.Events
+                    .Where(e => e.EventId == eventA && e.Revision == 2)
+                    .Select(e => EF.Property<Guid>(e, "EventImageId"))
+                    .Single();
+            }
             Assert.IsNotNull(a.EventImage);
-            Assert.IsTrue(a.EventImage!.ImageBinary.Length > 0);
+            Assert.AreEqual(storedImageId, a.EventImage!.Id);
+            Assert.AreEqual(0, a.EventImage.ImageBinary.Length, "GetFirst100 must not send image bytes");
+
+            // Eager-loaded related entities (populated only because the controller .Includes them).
             Assert.IsNotNull(a.SpecificLocation);
             Assert.IsNotNull(a.Region);
             Assert.AreEqual(3, a.Region!.Count);

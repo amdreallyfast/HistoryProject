@@ -31,15 +31,6 @@ async function openEditMode(page) {
   await expect(page.getByTestId('image-upload-input')).toBeVisible()
 }
 
-test('backend image bytes are rebuilt into a displayable data URL', async ({ page }) => {
-  // The fixture event carries EventImage.ImageBinary (base64 PNG). backendToFrontend
-  // must sniff the magic bytes and reconstruct a data:image/png URL for <img>.
-  await page.getByTestId('search-button').click()
-  await page.getByTestId('search-result-item').first().click()
-  const src = await page.getByTestId('display-event-image').getAttribute('src')
-  expect(src).toMatch(/^data:image\/png;base64,/)
-})
-
 test('a valid PNG upload shows a preview and no error', async ({ page }) => {
   await openEditMode(page)
   await page.getByTestId('image-upload-input').setInputFiles(GOOD_PNG)
