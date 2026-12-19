@@ -55,10 +55,11 @@ npm run test:e2e # Playwright E2E tests (boots Vite, API mocked; no backend need
 ## Frontend Architecture (`npmfrontend/`)
 
 ### Main Layout (App.jsx)
-- **SearchSection** (left): Search interface, loads events from `events.json`, displays clickable results
-- **GlobeSection** (center): 3D globe with react-three/fiber, handles raycasting and mouse interactions
-- **DetailsSection** (right): Shows/edits event details, toggles between Display and Edit modes
-- **Timeline** (bottom): Placeholder for timeline functionality
+The globe canvas fills the window; the other sections are glass panels floating over it (claudePlans/13, DESIGN.md "Frontend Layout").
+- **GlobeSection** (behind): 3D globe with react-three/fiber, handles raycasting and mouse interactions. Renders on demand (`frameloop="demand"`, see `RedrawTriggers`)
+- **SearchSection** (left panel): Search loads 10 random events (`GetRandom/10`), displays clickable, color-coded results
+- **DetailsSection** (right panel): Shows/edits event details, toggles between Display and Edit modes
+- **Timeline** (bottom panel): Loaded events as colored blocks, overlapping events stacked in rows
 
 ### State Management
 

@@ -17,8 +17,9 @@ events[0].Region = [[30, 0], [30, 25], [50, 25], [50, 0]].map(([la, lo], i) => (
 const session = await openSession({
   name: 'edit-cursors',
   mockApi: async (page) => {
-    for (const path of ['GetFirst100', 'GetAllRevisions/**']) {
-      await page.route(`**/api/HistoricalEvent/${path}`, (route) =>
+    // The search panel loads GetRandom/{count}; GetFirst100 kept for safety (claudePlans/13).
+    for (const path of [/\/api\/HistoricalEvent\/(GetFirst100|GetRandom\/\d+)/, '**/api/HistoricalEvent/GetAllRevisions/**']) {
+      await page.route(path, (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(events) }))
     }
   },
@@ -63,8 +64,10 @@ try {
   await check('4-pin-pressed', 'grabbing')
   await mouse.up()
 
-  const box = await page.locator('canvas').boundingBox()
-  await mouse.moveTo({ x: box.x + box.width / 2, y: box.y + box.height - 60 })
+  // Bare globe away from the pins and region (central Africa). Not "canvas bottom": since the
+  // canvas fills the window (claudePlans/13) its bottom edge is under the timeline panel.
+  const empty = await page.evaluate(() => window.__globeTest.latLongClientXY(-10, 20))
+  await mouse.moveTo(empty)
   await check('5-empty-globe', 'default')
 
   console.log(`\nstrip: ${capture.strip('strip', shots)}`)

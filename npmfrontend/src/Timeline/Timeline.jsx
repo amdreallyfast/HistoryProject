@@ -71,7 +71,7 @@ export function Timeline() {
 
       {layout && (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
             <div className="relative" style={{ height: TOP_PAD * 2 + layout.rows * ROW_HEIGHT }}>
               {layout.ticks.map((t) => (
                 <div key={t.y} aria-hidden="true" className="absolute inset-y-0 w-px bg-white/15" style={{ left: t.left }} />
