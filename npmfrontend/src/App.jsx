@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { SearchSectionMain } from './SearchSection/SearchSectionMain'
 import { GlobeSectionMain } from "./GlobeSection/GlobeSectionMain"
 import { DetailsMain } from './DetailsSection/DetailsMain'
+import { Timeline } from './Timeline/Timeline'
 import './App.css'
 
 // Layout (claudePlans/13): the globe canvas fills the window and the panels float over it as
@@ -28,8 +29,9 @@ function App() {
           <DetailsMain />
         </section>
 
-        <section aria-label='Timeline' className='glass pointer-events-auto col-span-3 rounded-2xl px-[18px] py-2.5'>
-          <span className='section-label'>Timeline</span>
+        {/* Grows with its rows, up to a quarter of the screen; then its rows scroll. */}
+        <section aria-label='Timeline' className='glass pointer-events-auto col-span-3 flex max-h-[25vh] min-h-0 flex-col rounded-2xl px-[18px] pb-2 pt-2.5'>
+          <Timeline />
         </section>
       </div>
     </div>

@@ -114,7 +114,8 @@ export function SearchSectionMain() {
   const loadedEvents = useLoadedEvents()
 
   return (
-    <div className="flex h-full flex-col gap-3.5 overflow-y-auto p-[18px] text-left">
+    // The form stays put; only the results list scrolls.
+    <div className="flex h-full min-h-0 flex-col gap-3.5 p-[18px] text-left">
       <h2 className="m-0 font-display text-lg font-semibold tracking-[0.01em]">History Project</h2>
 
       <label className="flex flex-col gap-1.5 text-xs text-ink-muted">
@@ -157,7 +158,7 @@ export function SearchSectionMain() {
               Shuffle
             </button>
           </div>
-          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+          <ul data-testid="search-results" className="-mx-1 m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto px-1 py-0">
             {loadedEvents.map(({ event, color }) => {
               const selected = event.eventId === selectedEvent?.eventId
               return (
