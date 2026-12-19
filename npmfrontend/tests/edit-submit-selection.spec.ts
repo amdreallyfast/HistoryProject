@@ -36,6 +36,13 @@ test('entering edit mode pre-fills the summary textarea', async ({ page }) => {
   await expect(page.getByPlaceholder(/^Summary/)).toHaveValue('A fixture event for Playwright tests.')
 })
 
+test('the revision author is a read-only label, not an input', async ({ page }) => {
+  await page.goto('/')
+  await openEditMode(page)
+  await expect(page.getByTestId('edit-revision-author')).toHaveText('amdreallyfast')
+  await expect(page.getByPlaceholder('Revision author')).toHaveCount(0)
+})
+
 test('successful submit shows the overlay, then the new revision in place (instant history)', async ({ page }) => {
   // Delay the Create response so the pending overlay is observable.
   await page.route('**/api/HistoricalEvent/Create', async (route) => {

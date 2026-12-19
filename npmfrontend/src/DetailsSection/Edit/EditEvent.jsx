@@ -18,6 +18,10 @@ import { frontendToBackend, backendToFrontend } from "../../api/eventMapper";
 import { isDateRangeInverted, isMonthOutOfRange, isDayOutOfRange } from "./detailRestrictions";
 import { isSourceBeforeEvent } from "../../dates/partialDate";
 
+// Hard-coded until an account system supplies the logged-in user (see TODO.md's account
+// system discussion). Shown read-only in the editor and stored on submit.
+const REVISION_AUTHOR = "amdreallyfast"
+
 
 export function EditEvent() {
   const reduxDispatch = useDispatch()
@@ -141,7 +145,7 @@ export function EditEvent() {
     let newEvent = {
       eventId: editState.eventId,
       revision: maxRevision + 1,
-      revisionAuthor: "amdreallyfast",
+      revisionAuthor: REVISION_AUTHOR,
       title: editState.title,
       tags: editState.tags,
       summary: editState.summary,
@@ -224,8 +228,11 @@ export function EditEvent() {
       <div>
         <EditEventSources />
       </div>
-      {/* Revision author fixed by whoever is logged in */}
-      <input className="m-2 text-black text-left" type="text" maxLength={128} placeholder="Revision author" />
+      {/* Revision author: read-only, shows what will be stored on submit. */}
+      <div className="m-2 text-left">
+        <span className="text-gray-400">Revision author: </span>
+        <span data-testid="edit-revision-author" className="text-white">{REVISION_AUTHOR}</span>
+      </div>
 
       {/* Inline error when the backend rejects the submit (panel stays open to retry). */}
       {submitError && (
