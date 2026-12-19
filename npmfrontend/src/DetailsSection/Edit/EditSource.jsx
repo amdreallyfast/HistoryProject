@@ -52,9 +52,7 @@ export function EditSource({
 
 
 
-  const titleCharCountLabelRef = useRef()
   const titleTextBoxRef = useRef()
-  const titleDetailsSummaryRef = useRef()
   const [, setTitleError] = useState(editSource?.title)
 
   const evaluateTitleComplete = () => {
@@ -87,29 +85,21 @@ export function EditSource({
   useEffect(() => {
     console.log({ "EditSource.useEffect[editSource.title]": editSource?.title })
     if (!editSource) return // deleted last frame from state machine
-    if (!titleCharCountLabelRef.current) return // not ready yet
     if (!titleTextBoxRef.current) return // not ready yet
-    if (!titleDetailsSummaryRef.current) return // not ready yet
-
-    // summary label for collapsible details
-    titleDetailsSummaryRef.current.innerHTML = editSource.title ? editSource.title : `title for '${editId}'`
 
     // text box
     titleTextBoxRef.current.value = editSource.title
-
-    // char counter
-    let titleLength = editSource.title ? editSource.title.length : 0
-    let charCountText = `${titleLength}/${detailRestrictions.maxSourceTitleLength}`
-    titleCharCountLabelRef.current.innerHTML = charCountText
 
     evaluateTitleComplete()
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deps deliberately narrow; widening them could re-run on every render and reset in-progress edits
   }, [
     editSource?.title,
-    titleCharCountLabelRef.current,
     titleTextBoxRef.current,
-    titleDetailsSummaryRef.current,
   ])
+
+  // Rendered from state (not written into the DOM): a user-typed title must never be
+  // parsed as HTML. The internal edit id is never shown.
+  const titleLength = editSource?.title ? editSource.title.length : 0
 
   // // Publication date (lower bound)
   // const pubDateLowerBoundContainerRef = useRef()
@@ -317,7 +307,8 @@ export function EditSource({
         </div>
 
         <details className="w-full" open>
-          <summary className="text-left" ref={titleDetailsSummaryRef}>
+          <summary className="text-left" data-testid="source-summary">
+            {editSource?.title ? editSource.title : "<no title>"}
           </summary>
           <div>
             {/* Title */}
@@ -335,7 +326,7 @@ export function EditSource({
                 onChange={onTitleChanged} />
 
               {/* char count */}
-              <label ref={titleCharCountLabelRef} className="text-right"></label>
+              <label className="text-right">{titleLength}/{detailRestrictions.maxSourceTitleLength}</label>
             </div>
           </div>
 
