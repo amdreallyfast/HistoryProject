@@ -118,15 +118,20 @@ export function EditEventSources() {
 
   return (
     <div className={`flex flex-col m-1 rounded-md overflow-auto ${getBorderClass()}`}>
-      <label className="text-xl">Sources</label>
-
-      {sources}
-
-      <div className="flex flex-row-reverse mt-auto h-full">
-        <button className="bg-gray-500 hover:bg-gray-700 text-white font-bold m-1 py-2 px-4 rounded " onClick={(e) => onAddSourceClicked(e)}>
-          +
+      {/* Header row. "Add source" lives here, not under the last source, so it can't be
+          read as "add something to that source". */}
+      <div className="flex flex-row items-center justify-between">
+        <label className="text-xl m-1">Sources</label>
+        <button
+          data-testid="add-source-button"
+          className="bg-gray-500 hover:bg-gray-700 text-white font-bold m-1 py-1 px-3 rounded"
+          onClick={(e) => onAddSourceClicked(e)}
+        >
+          + Add source
         </button>
       </div>
+
+      {sources}
 
       {/* Error display */}
       <label className="text-red-500 text-sm m-1 block text-left">{error}</label>

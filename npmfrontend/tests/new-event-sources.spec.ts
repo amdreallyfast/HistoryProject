@@ -22,7 +22,7 @@ test('a new event starts with no sources after cancelling one that had a source'
 
   await startNewEvent(page)
   await expect(sourceTitleInputs(page)).toHaveCount(0)
-  await page.getByRole('button', { name: '+', exact: true }).click()
+  await page.getByTestId('add-source-button').click()
   await sourceTitleInputs(page).first().fill('Leftover source')
   await expect(sourceTitleInputs(page)).toHaveCount(1)
   await page.getByRole('button', { name: 'Cancel' }).click()
@@ -39,7 +39,7 @@ test('a new source is headed "<no title>" until a title is typed, and the title 
   await page.waitForFunction(() => window.__globeTest !== undefined)
 
   await startNewEvent(page)
-  await page.getByRole('button', { name: '+', exact: true }).click()
+  await page.getByTestId('add-source-button').click()
   const summary = page.getByTestId('source-summary')
   await expect(summary).toHaveText('<no title>')
 
