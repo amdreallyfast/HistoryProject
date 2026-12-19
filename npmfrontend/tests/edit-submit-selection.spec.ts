@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { FIXTURE_PNG_BASE64 } from './fixtures/fixtureImage'
 
 // Submit is confirm-before-commit: while Create is in flight a scrim ("Submitting...")
 // covers the edit panel; only on success does the event get appended/selected and the
@@ -13,6 +14,9 @@ test.beforeEach(async ({ page }) => {
   )
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) })
+  )
+  await page.route('**/api/HistoricalEvent/GetImage/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(FIXTURE_PNG_BASE64, 'base64') })
   )
 })
 

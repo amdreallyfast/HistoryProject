@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { FIXTURE_PNG_BASE64 } from './fixtures/fixtureImage'
 
 // Image sharing (claudePlans/8): revisions share an unchanged image.
 //  - Submitting an edit that keeps the image sends a reference (ExistingImageId), not the bytes.
-//  - GetAllRevisions sends a shared image's bytes once (newest revision); older revisions with
-//    the same EventImage.Id are filled in on the client and still show the image.
+//  - GetFirst100 and GetAllRevisions send only EventImage.Id; the image is fetched from GetImage
+//    when shown, once per shared image.
 
 const base = fixtureEvents[0]
-const imageBytes = base.EventImage.ImageBinary
+const imageBytes = FIXTURE_PNG_BASE64
 const rev = (revision: number, title: string, bytes: string) => ({
   ...structuredClone(base),
   Id: `00000000-0000-0000-0000-00000000000${revision}`,
@@ -47,8 +48,8 @@ test('editing only the title sends the image by reference, not its bytes', async
 const pngBuffer = Buffer.from(imageBytes, 'base64')
 
 test('revisions without bytes fetch their image by Id, once per shared image', async ({ page }) => {
-  // Search results still carry the latest image inline; the revision list doesn't.
-  const latestInSearch = rev(2, 'Second', imageBytes)
+  // Neither search results nor the revision list carry image bytes (claudePlans/8, 12).
+  const latestInSearch = rev(2, 'Second', '')
   const revisions = [rev(2, 'Second', ''), rev(1, 'First', '')]
   let imageFetches = 0
   await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
