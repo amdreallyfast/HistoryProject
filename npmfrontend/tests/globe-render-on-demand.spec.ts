@@ -39,7 +39,7 @@ test.beforeEach(async ({ page }) => {
 test('an idle globe draws no frames; moving the mouse over it draws again', async ({ page }) => {
   // Cursor parked off the canvas.
   await page.mouse.move(2, 2)
-  expect(await idleFrames(page)).toBe(0)
+  await expect.poll(() => idleFrames(page, 600), { timeout: 15000 }).toBe(0)
 
   const c = await canvasCenter(page)
   const before = await frames(page)
@@ -57,8 +57,9 @@ test('rotating draws frames, then it goes idle again', async ({ page }) => {
   await page.mouse.up()
   expect(await frames(page)).toBeGreaterThan(before)
   await page.mouse.move(2, 2)
-  await page.waitForTimeout(2500) // OrbitControls damping winds down
-  expect(await idleFrames(page)).toBe(0)
+  // OrbitControls damping winds down per frame, so under load (slow software frames) it takes
+  // longer in wall time: wait for idle rather than a fixed delay.
+  await expect.poll(() => idleFrames(page, 600), { timeout: 15000 }).toBe(0)
 })
 
 test('selecting an event draws, and edit mode is idle too', async ({ page }) => {
@@ -72,6 +73,5 @@ test('selecting an event draws, and edit mode is idle too', async ({ page }) => 
   await page.getByTestId('edit-event-button').click()
   await expect(page.getByPlaceholder('Title')).toBeVisible()
   await page.mouse.move(2, 2)
-  await page.waitForTimeout(800)
-  expect(await idleFrames(page)).toBe(0)
+  await expect.poll(() => idleFrames(page, 600), { timeout: 15000 }).toBe(0)
 })

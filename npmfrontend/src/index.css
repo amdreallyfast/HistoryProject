@@ -9,7 +9,7 @@
 @tailwind utilities;
 
 /* Glass-panel look (claudePlans/13). --glass-blur is set to 0 on software renderers
-   (see glassBlur.js), where re-blurring the live canvas every frame is too slow. */
+   (see Layout/renderQuality.js), where re-blurring the live canvas every frame is too slow. */
 :root {
   --glass-rest: 0.55;
   --glass-focus: 0.82;
@@ -29,6 +29,13 @@ body {
     border: 1px solid rgb(255 255 255 / 0.08);
     box-shadow: 0 10px 40px rgb(0 0 0 / 0.35);
     transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  /* Blur off (software renderers): remove the filter entirely. blur(0px) still makes the
+     browser read back the moving canvas under every panel each frame, which measured as
+     costly as the blur itself on SwiftShader. */
+  html[data-glass-blur="off"] .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .glass:hover,
   .glass:focus-within {

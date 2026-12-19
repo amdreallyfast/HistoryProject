@@ -1,30 +1,38 @@
+import { useRef } from 'react'
 import { SearchSectionMain } from './SearchSection/SearchSectionMain'
 import { GlobeSectionMain } from "./GlobeSection/GlobeSectionMain"
 import { DetailsMain } from './DetailsSection/DetailsMain'
 import './App.css'
 
-// TODO: consider using Flowbit instead of plain Tailwind
-//  https://flowbite.com/docs/getting-started/introduction/
-
+// Layout (claudePlans/13): the globe canvas fills the window and the panels float over it as
+// glass cards. The overlay grid ignores the mouse (pointer-events-none) so the empty middle
+// cell passes input through to the globe; each panel takes the mouse back.
 function App() {
+  // The empty middle cell: the globe is centered on it (see GlobeSection/ViewOffset).
+  const freeAreaRef = useRef(null)
+
   return (
-    <>
-      <div className='grid grid-rows-5 grid-cols-10 w-screen h-screen bg-black border-4 border-yellow-500'>
-        <div className='row-span-4 col-span-2 border-2 border-red-500 text-white'>
-          <SearchSectionMain />
-        </div>
-        <div className='row-span-4 col-span-6 border-2 border-amber-500 text-white'>
-          {/* Globe */}
-          <GlobeSectionMain />
-        </div>
-        <div className='row-span-4 col-span-2 border-2 border-emerald-500 text-white overflow-hidden'>
-          <DetailsMain />
-        </div>
-        <div className='row-span-1 col-span-12 border-2 border-fuchsia-500 text-white'>
-          Timeline
-        </div>
+    <div className='relative w-screen h-screen overflow-hidden text-ink'>
+      <div className='absolute inset-0'>
+        <GlobeSectionMain freeAreaRef={freeAreaRef} />
       </div>
-    </>
+
+      <div className='pointer-events-none absolute inset-0 grid grid-cols-[300px_minmax(0,1fr)_380px] grid-rows-[minmax(0,1fr)_auto] gap-4 p-4'>
+        <section aria-label='Search' className='glass pointer-events-auto min-h-0 overflow-hidden rounded-2xl'>
+          <SearchSectionMain />
+        </section>
+
+        <div ref={freeAreaRef} data-testid='globe-free-area' aria-hidden='true' />
+
+        <section aria-label='Event details' className='glass pointer-events-auto min-h-0 overflow-hidden rounded-2xl'>
+          <DetailsMain />
+        </section>
+
+        <section aria-label='Timeline' className='glass pointer-events-auto col-span-3 rounded-2xl px-[18px] py-2.5'>
+          <span className='section-label'>Timeline</span>
+        </section>
+      </div>
+    </div>
   )
 }
 
