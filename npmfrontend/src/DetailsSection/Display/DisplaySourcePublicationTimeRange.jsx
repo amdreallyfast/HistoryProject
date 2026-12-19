@@ -20,7 +20,7 @@ export function DisplaySourcePublicationTimeRange({ source }) {
 
   return (
     <div>
-      <span className="text-gray-400">Published: </span>
+      <span className="text-gray-400">Estimated date of writing: </span>
       <span className="text-white">{timeString}</span>
     </div>
   )

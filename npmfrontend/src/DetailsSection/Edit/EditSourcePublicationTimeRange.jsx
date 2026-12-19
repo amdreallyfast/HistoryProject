@@ -349,7 +349,9 @@ export function EditSourcePublicationTimeRange({
 
   return (
     <div className="flex flex-col m-1">
-      <label className="text-left text-lg">Publication date</label>
+      {/* Many sources predate any formal publishing, so "publication date" is a misnomer. */}
+      <label className="text-left text-lg">Estimated date of writing</label>
+      <span className="text-left text-sm text-gray-400 ml-1">Publication date is close enough, if available.</span>
 
       {/* Exact date toggle */}
       <label className="flex items-center justify-between p-1">

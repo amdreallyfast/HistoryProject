@@ -42,6 +42,8 @@ test('a new source is headed "<no title>" until a title is typed, and the title 
   await page.getByTestId('add-source-button').click()
   const summary = page.getByTestId('source-summary')
   await expect(summary).toHaveText('<no title>')
+  await expect(page.getByText('Estimated date of writing')).toBeVisible()
+  await expect(page.getByText('Publication date is close enough, if available.')).toBeVisible()
 
   // Markup in a title is shown literally, never parsed into elements.
   await sourceTitleInputs(page).first().fill('<b>Bold</b> Chronicle')
