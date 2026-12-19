@@ -10,7 +10,6 @@ export function EditEventHeader() {
 
   const titleInputRef = useRef()
   const tagsInputRef = useRef()
-  const [tagReactElements, setTagReactElements] = useState()
   const [error, setError] = useState(null)
 
   // Populate title input and run validation when edit state loads
@@ -72,13 +71,13 @@ export function EditEventHeader() {
     e.target.focus()
   }
 
-  useEffect(() => {
-    console.log({ "new tag react elements": editState.tags })
+  // Hovering a tag shows an "X" that removes it immediately (no confirmation).
+  const onRemoveTagClicked = (tag) => {
+    reduxDispatch(editEventStateActions.setTags((editState.tags ?? []).filter((t) => t !== tag)))
+    tagsInputRef.current?.focus()
+  }
 
-    let newTagReactElements = editState.tags?.map((t) => (
-      <p className="mt-1 mr-1 border-2 border-gray-600" key={t}>{t}</p>
-    ))
-    setTagReactElements(newTagReactElements)
+  useEffect(() => {
     isComplete(titleInputRef?.current?.value, editState.tags)
   }, [editState.tags])
 
@@ -89,7 +88,20 @@ export function EditEventHeader() {
 
       {/* Tags */}
       <div className="flex flex-row items-start m-1 overflow-auto flex-wrap">
-        {tagReactElements}
+        {editState.tags?.map((t) => (
+          <div key={t} data-testid="edit-tag" className="group relative mt-1 mr-1 border-2 border-gray-600 pl-1 pr-4">
+            <span data-testid="edit-tag-text">{t}</span>
+            <button
+              type="button"
+              data-testid="remove-tag-button"
+              aria-label={`Remove tag ${t}`}
+              className="absolute top-0 right-0 w-4 h-4 flex items-center justify-center text-xs leading-none text-white bg-gray-600 hover:bg-red-600 opacity-0 group-hover:opacity-100 focus:opacity-100"
+              onClick={() => onRemoveTagClicked(t)}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
         <input ref={tagsInputRef} id="tagsInput" className="mt-1 mr-1 text-black text-left" type="text" maxLength={detailRestrictions.maxTagLength} placeholder="Tag (Tab or Enter to add)" data-testid="edit-tag-input" onKeyDown={(e) => tagTextCapture(e)} />
       </div>
 

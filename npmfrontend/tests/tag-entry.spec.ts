@@ -35,10 +35,34 @@ test('Tab and Enter add tags and keep focus; empty Tab moves on', async ({ page 
   await expect(input).toBeFocused()
   await expect(input).toHaveValue('')
 
-  await expect(page.getByText('zztagone', { exact: true })).toBeVisible()
-  await expect(page.getByText('zztagtwo', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('edit-tag-text').getByText('zztagone', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('edit-tag-text').getByText('zztagtwo', { exact: true })).toBeVisible()
 
   // Empty input: Tab is not trapped.
   await page.keyboard.press('Tab')
   await expect(input).not.toBeFocused()
+})
+
+test('hovering a tag shows an X that removes it without confirmation', async ({ page }) => {
+  const input = page.getByTestId('edit-tag-input')
+  await input.click()
+  await page.keyboard.type('zzdoomed')
+  await page.keyboard.press('Enter')
+
+  const tag = page.getByTestId('edit-tag').filter({ hasText: 'zzdoomed' })
+  const x = tag.getByTestId('remove-tag-button')
+  await expect(x).toHaveCSS('opacity', '0')
+  await tag.hover()
+  await expect(x).toHaveCSS('opacity', '1')
+  await x.click()
+  await expect(page.getByTestId('edit-tag').filter({ hasText: 'zzdoomed' })).toHaveCount(0)
+})
+
+test('removing every tag shows the at-least-one-tag error', async ({ page }) => {
+  const tags = page.getByTestId('edit-tag')
+  while (await tags.count() > 0) {
+    await tags.first().hover()
+    await tags.first().getByTestId('remove-tag-button').click()
+  }
+  await expect(page.getByText('Must have at least one tag')).toBeVisible()
 })
