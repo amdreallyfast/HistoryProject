@@ -2,6 +2,7 @@ import { imageBinaryToDataUrl } from "./imageDataUrl"
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL
 
+// Search results come without image bytes, like revisions below (claudePlans/12).
 export async function getFirst100() {
   const resp = await fetch(`${baseUrl}/api/HistoricalEvent/GetFirst100`)
   if (!resp.ok) throw new Error(`GetFirst100 failed: ${resp.status}`)

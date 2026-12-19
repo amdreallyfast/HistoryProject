@@ -20,6 +20,8 @@ export function backendToFrontend(e) {
     tags: e.Tags?.map(t => t.Value) ?? [],
     summary: e.Summary ?? "",
     eventIsCreationOfSource: e.EventIsCreationOfSource ?? false,
+    // Null for list reads (GetFirst100, GetAllRevisions send no bytes); the image is fetched
+    // by imageId when shown (useEventImageDataUrl), so allEvents holds no image data.
     imageDataUrl: imageBinaryToDataUrl(e.EventImage?.ImageBinary),
     // Backend image row id. Lets an edit that keeps the image send a reference
     // (ExistingImageId) instead of re-uploading the bytes; see frontendToBackend.

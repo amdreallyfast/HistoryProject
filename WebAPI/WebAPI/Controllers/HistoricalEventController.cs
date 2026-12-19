@@ -70,19 +70,30 @@ namespace WebAPI.Controllers
                 return NotFound($"Unknown HistoricalEvent EventId: '{eventId}'");
             }
 
-            var imageIdByRevisionId = await dbContext.Events
-                .Where(x => x.EventId == eventId)
-                .Select(x => new { x.Id, ImageId = EF.Property<Guid?>(x, "EventImageId") })
-                .ToDictionaryAsync(x => x.Id, x => x.ImageId);
-            foreach (var revision in eventRevisions)
-            {
-                revision.EventImage = imageIdByRevisionId[revision.Id] is Guid imageId
-                    ? new EventImage { Id = imageId }
-                    : null;
-            }
+            await AttachImageIdStubs(eventRevisions);
 
             //List<EventDto> dtos = eventRevisions.Select(x => x.ToDto()).ToList();
             return Ok(eventRevisions);
+        }
+
+        // Sets each event's EventImage to an Id-only stub ({ Id, ImageBinary: "" }), or null when
+        // it has no image, without loading any image bytes. Used by the list endpoints
+        // (GetFirst100, GetAllRevisions); the client fetches bytes from GetImage/{imageId} only
+        // for the image it shows. The events must have been loaded without .Include(EventImage)
+        // and AsNoTracking, so the stub is never mistaken for a real row.
+        private async Task AttachImageIdStubs(List<Event> events)
+        {
+            var revisionIds = events.Select(x => x.Id).ToList();
+            var imageIdByRevisionId = await dbContext.Events
+                .Where(x => revisionIds.Contains(x.Id))
+                .Select(x => new { x.Id, ImageId = EF.Property<Guid?>(x, "EventImageId") })
+                .ToDictionaryAsync(x => x.Id, x => x.ImageId);
+            foreach (var e in events)
+            {
+                e.EventImage = imageIdByRevisionId[e.Id] is Guid imageId
+                    ? new EventImage { Id = imageId }
+                    : null;
+            }
         }
 
         // An image's raw bytes, by image row Id (from an event's EventImage.Id). Image rows are
@@ -145,6 +156,10 @@ namespace WebAPI.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Event>>> GetFirst100()
         {
+            // RESPONSE CONTRACT: no image bytes, same as GetAllRevisions. Each event's EventImage is
+            // { Id, ImageBinary: "" }, or null when it has no image; the client fetches the image
+            // from GetImage/{imageId} when the event is selected (claudePlans/12). Sending the bytes
+            // made the initial search carry up to 100 full images.
             // Return only the latest revision per EventId. The NOT EXISTS subquery
             // filters out any row where a newer revision of the same EventId exists.
             var latestRevisions = await dbContext.Events
@@ -158,12 +173,13 @@ namespace WebAPI.Controllers
                 .OrderBy(e => e.Id)
                 .Take(100)
                 .Include(x => x.Tags)
-                .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)
+                .AsNoTracking()
                 .ToListAsync();
+            await AttachImageIdStubs(latestRevisions);
             return Ok(latestRevisions);
         }
 
