@@ -51,28 +51,25 @@ export function EditEventHeader() {
     isComplete(titleValue, editState.tags)
   }
 
-  // Tab complete for tags
+  // Tab or Enter adds the typed tag and keeps focus on this input, for rapid entry of
+  // several tags in a row. With nothing typed, Tab falls through to normal focus movement.
   const tagTextCapture = (e) => {
-    // console.log({ "tagTextCapture": e })
+    if (e.key !== "Tab" && e.key !== "Enter") return
+    let tagValue = tagsInputRef?.current.value?.trim()
+    if (!tagValue) return
 
-    let tagValue = tagsInputRef?.current.value
-    if (tagValue && e.code == "Tab") {
-      // Take unique combination.
-      // Note: Make a copy before working with the existing state.
-      let tags = []
-      for (let i = 0; i < editState.tags?.length; i++) {
-        tags.push(editState.tags[i])
-      }
-      tags.push(tagValue)
-      tags = [...new Set(tags)]
-      tags.sort()
-      reduxDispatch(editEventStateActions.setTags(tags))
+    // Stay on this input (Tab would advance; Enter could submit a form).
+    e.preventDefault()
 
-      // // Don't tab away from the input if the user just entered a valid tag. Often, a single tag is not alone and the user wants to enter multiple in a row (??avoid this non-standard behavior??)
-      // e.preventDefault()
+    // Take unique combination.
+    // Note: Make a copy before working with the existing state.
+    let tags = [...(editState.tags ?? []), tagValue]
+    tags = [...new Set(tags)]
+    tags.sort()
+    reduxDispatch(editEventStateActions.setTags(tags))
 
-      e.target.value = null
-    }
+    e.target.value = ""
+    e.target.focus()
   }
 
   useEffect(() => {
@@ -93,7 +90,7 @@ export function EditEventHeader() {
       {/* Tags */}
       <div className="flex flex-row items-start m-1 overflow-auto flex-wrap">
         {tagReactElements}
-        <input ref={tagsInputRef} id="tagsInput" className="mt-1 mr-1 text-black text-left" type="text" maxLength={detailRestrictions.maxTagLength} placeholder="Tag (tab to complete)" onKeyDown={(e) => tagTextCapture(e)} />
+        <input ref={tagsInputRef} id="tagsInput" className="mt-1 mr-1 text-black text-left" type="text" maxLength={detailRestrictions.maxTagLength} placeholder="Tag (Tab or Enter to add)" data-testid="edit-tag-input" onKeyDown={(e) => tagTextCapture(e)} />
       </div>
 
       {/* Error display */}
