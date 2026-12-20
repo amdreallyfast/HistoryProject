@@ -7,7 +7,10 @@ import { DisplayEventRegion } from "./DisplayEventRegion"
 import { DisplayEventSummary } from "./DisplayEventSummary"
 import { DisplayEventSources } from "./DisplayEventSources"
 import { RevisionStack } from "./RevisionStack"
+import { PanelHeader } from "../PanelHeader"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
+import { eventStateActions } from "../../AppState/stateSliceEvent"
+import { selectedEventStateActions } from "../../AppState/stateSliceSelectedEvent"
 
 // Read-only view of the selected event (claudePlans/13 style): a scrolling body of sections
 // separated by spacing, and a footer bar with the author and the Edit button that stays put.
@@ -19,8 +22,14 @@ export function DisplayEvent() {
     reduxDispatch(editEventStateActions.loadEvent(selectedEvent))
   }
 
+  const onCloseClick = () => {
+    reduxDispatch(eventStateActions.setSelectedEvent(null))
+    reduxDispatch(selectedEventStateActions.clear())
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col text-left">
+      <PanelHeader label="Event" closeLabel="Close event" onClose={onCloseClick} />
       <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-[18px] py-4">
         <DisplayEventHeader />
         <DisplayEventImage />

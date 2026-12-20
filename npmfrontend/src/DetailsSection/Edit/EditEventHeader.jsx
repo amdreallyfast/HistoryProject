@@ -1,53 +1,21 @@
 
-import { useEffect, useRef, useState } from "react"
+import { useRef } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { detailRestrictions } from "./detailRestrictions"
+import { hasField, selectEditProblems } from "./editValidation"
 
 export function EditEventHeader() {
   const editState = useSelector((state) => state.editEventReducer)
   const reduxDispatch = useDispatch()
 
-  const titleInputRef = useRef()
   const tagsInputRef = useRef()
-  const [error, setError] = useState(null)
-
-  // Populate title input and run validation when edit state loads
-  useEffect(() => {
-    if (titleInputRef.current && editState.title) {
-      titleInputRef.current.value = editState.title
-    }
-    isComplete(editState.title, editState.tags)
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- deps deliberately narrow; widening them could re-run on every render and reset in-progress edits
-  }, [editState.title])
-
-  // Validation function
-  const isComplete = (title, tags) => {
-    if (!title || title.trim() === "") {
-      setError("Missing required value: 'Title'")
-      return false
-    }
-    if (!tags || tags.length === 0) {
-      setError("Must have at least one tag")
-      return false
-    }
-    setError(null)
-    return true
-  }
-
-  // Determine border color based on validation state
-  const getBorderClass = () => {
-    if (error) {
-      return "edit-section-invalid"
-    } else {
-      return ""
-    }
-  }
+  const problems = useSelector(selectEditProblems).filter((p) => p.section === "header")
+  const titleInvalid = hasField(problems, "title")
+  const tagsInvalid = hasField(problems, "tags")
 
   const onTitleChanged = (e) => {
-    let titleValue = e.target.value
-    reduxDispatch(editEventStateActions.setTitle(titleValue))
-    isComplete(titleValue, editState.tags)
+    reduxDispatch(editEventStateActions.setTitle(e.target.value))
   }
 
   // Tab or Enter adds the typed tag and keeps focus on this input, for rapid entry of
@@ -77,14 +45,10 @@ export function EditEventHeader() {
     tagsInputRef.current?.focus()
   }
 
-  useEffect(() => {
-    isComplete(titleInputRef?.current?.value, editState.tags)
-  }, [editState.tags])
-
   return (
-    <div className={`edit-section ${getBorderClass()}`}>
+    <div className={`edit-section ${problems.length ? "edit-section-invalid" : ""}`}>
       {/* Title */}
-      <input ref={titleInputRef} data-testid="edit-event-title-input" className="field font-display text-xl font-semibold" type="text" maxLength={detailRestrictions.maxTitleLength} placeholder="Title" onChange={onTitleChanged} />
+      <input data-testid="edit-event-title-input" className={`field font-display text-xl font-semibold ${titleInvalid ? "field-invalid" : ""}`} aria-invalid={titleInvalid} type="text" value={editState.title ?? ""} maxLength={detailRestrictions.maxTitleLength} placeholder="Title" onChange={onTitleChanged} />
 
       {/* Tags */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -102,11 +66,11 @@ export function EditEventHeader() {
             </button>
           </div>
         ))}
-        <input ref={tagsInputRef} id="tagsInput" className="field w-44 rounded-full px-3 py-1 text-xs" type="text" maxLength={detailRestrictions.maxTagLength} placeholder="Tag (Tab or Enter to add)" data-testid="edit-tag-input" onKeyDown={(e) => tagTextCapture(e)} />
+        <input ref={tagsInputRef} id="tagsInput" className={`field w-44 rounded-full px-3 py-1 text-xs ${tagsInvalid ? "field-invalid" : ""}`} aria-invalid={tagsInvalid} type="text" maxLength={detailRestrictions.maxTagLength} placeholder="Tag (Tab or Enter to add)" data-testid="edit-tag-input" onKeyDown={(e) => tagTextCapture(e)} />
       </div>
 
       {/* Error display */}
-      {error && <p className="field-error">{error}</p>}
+      {problems.map((p) => <p key={p.slot} className="field-error">{p.message}</p>)}
     </div>
   )
 }

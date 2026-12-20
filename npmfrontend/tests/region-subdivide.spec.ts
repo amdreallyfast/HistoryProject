@@ -28,7 +28,7 @@ async function openEditMode(page: Page) {
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
-  await expect(page.getByPlaceholder('Title')).toBeVisible()
+  await expect(page.getByPlaceholder('Title', { exact: true })).toBeVisible()
 }
 
 test('one press doubles the boundary points listed in the Where panel', async ({ page }) => {

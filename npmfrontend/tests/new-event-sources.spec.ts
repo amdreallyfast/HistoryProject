@@ -27,6 +27,7 @@ test('a new event starts with no sources after cancelling one that had a source'
   await sourceTitleInputs(page).first().fill('Leftover source')
   await expect(sourceTitleInputs(page)).toHaveCount(1)
   await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Discard' }).click()
 
   await startNewEvent(page)
   await expect(sourceTitleInputs(page)).toHaveCount(0)

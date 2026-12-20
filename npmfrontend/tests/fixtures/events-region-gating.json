@@ -15,7 +15,7 @@
       { "Latitude": 43.0, "Longitude": 13.0, "OrderIndex": 2 },
       { "Latitude": 43.0, "Longitude": 12.0, "OrderIndex": 3 }
     ],
-    "Sources": []
+    "Sources": [{ "Title": "Fixture Chronicle", "ISBN": null, "Where": null, "Authors": [], "PublicationLBYear": 2000, "PublicationUBYear": 2000 }]
   },
   {
     "EventId": "gating-clockwise",
@@ -33,7 +33,7 @@
       { "Latitude": 47.0, "Longitude": 3.0, "OrderIndex": 2 },
       { "Latitude": 47.0, "Longitude": 2.0, "OrderIndex": 3 }
     ],
-    "Sources": []
+    "Sources": [{ "Title": "Fixture Chronicle", "ISBN": null, "Where": null, "Authors": [], "PublicationLBYear": 2000, "PublicationUBYear": 2000 }]
   },
   {
     "EventId": "gating-large-valid",
@@ -51,6 +51,6 @@
       { "Latitude": 40.0, "Longitude": 120.0, "OrderIndex": 2 },
       { "Latitude": 40.0, "Longitude": -120.0, "OrderIndex": 3 }
     ],
-    "Sources": []
+    "Sources": [{ "Title": "Fixture Chronicle", "ISBN": null, "Where": null, "Authors": [], "PublicationLBYear": 2000, "PublicationUBYear": 2000 }]
   }
 ]

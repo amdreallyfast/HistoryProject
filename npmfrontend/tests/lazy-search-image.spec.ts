@@ -43,7 +43,7 @@ test('selecting a search result downloads only its image, once', async ({ page }
   // Editing previews the cached image and, left unchanged, submits it by reference.
   await page.getByTestId('edit-event-button').click()
   await expect(page.getByTestId('edit-image-preview')).toHaveAttribute('src', /^data:image\/png;base64,/)
-  await page.getByPlaceholder('Title').fill('Edited title')
+  await page.getByPlaceholder('Title', { exact: true }).fill('Edited title')
   await page.getByTestId('submit-event-button').click()
   await expect.poll(() => posted).not.toBeNull()
   expect(posted.ExistingImageId).toBe(FIXTURE_IMAGE_ID)

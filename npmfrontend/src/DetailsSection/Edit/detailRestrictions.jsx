@@ -41,17 +41,3 @@ export function isExactDate(timeObj) {
     normalizeDateField(timeObj.earliestDay) === normalizeDateField(timeObj.latestDay)
   )
 }
-
-export function isMonthOutOfRange(month) {
-  if (!month || month.toString().trim() === "") return false
-  const m = Number(month)
-  if (isNaN(m)) return false
-  return m < 1 || m > 12
-}
-
-export function isDayOutOfRange(day) {
-  if (!day || day.toString().trim() === "") return false
-  const d = Number(day)
-  if (isNaN(d)) return false
-  return d < 1 || d > 31
-}

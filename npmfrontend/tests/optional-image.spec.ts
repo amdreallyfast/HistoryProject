@@ -38,7 +38,7 @@ test('an event with EventImage null shows "No image" and edits without an EventI
   await expect(page.getByText('No image')).toBeVisible()
 
   await page.getByTestId('edit-event-button').click()
-  await page.getByPlaceholder('Title').fill('Imageless, edited')
+  await page.getByPlaceholder('Title', { exact: true }).fill('Imageless, edited')
   await page.getByTestId('submit-event-button').click()
 
   await expect.poll(() => posted).not.toBeNull()

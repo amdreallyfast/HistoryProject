@@ -72,7 +72,7 @@ test('selecting an event draws, and edit mode is idle too', async ({ page }) => 
   await expect.poll(() => frames(page)).toBeGreaterThan(before)
 
   await page.getByTestId('edit-event-button').click()
-  await expect(page.getByPlaceholder('Title')).toBeVisible()
+  await expect(page.getByPlaceholder('Title', { exact: true })).toBeVisible()
   await page.mouse.move(2, 2)
   await expect.poll(() => idleFrames(page, 600), { timeout: 15000 }).toBe(0)
 })

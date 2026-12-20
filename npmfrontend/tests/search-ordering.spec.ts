@@ -51,7 +51,7 @@ test('an edited event sorts to its new title instead of jumping to the bottom', 
   await search(page)
   await page.getByTestId('search-result-item').filter({ hasText: 'Valid Small Region' }).click()
   await page.getByTestId('edit-event-button').click()
-  await page.getByPlaceholder('Title').fill('Aaa Renamed First')
+  await page.getByPlaceholder('Title', { exact: true }).fill('Aaa Renamed First')
 
   const submit = page.getByTestId('submit-event-button')
   await expect(submit).toBeEnabled()

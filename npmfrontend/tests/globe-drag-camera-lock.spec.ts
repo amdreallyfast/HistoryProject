@@ -54,7 +54,7 @@ async function openEditMode(page: Page) {
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
-  await expect(page.getByPlaceholder('Title')).toBeVisible()
+  await expect(page.getByPlaceholder('Title', { exact: true })).toBeVisible()
 }
 
 const cameraPosition = (page: Page) => page.evaluate(() => window.__globeTest!.cameraPosition())
@@ -92,7 +92,7 @@ async function rowTexts(page: Page): Promise<string[]> {
 test('dragging a pin moves the pin but not the camera, even with focus elsewhere', async ({ page }) => {
   await openEditMode(page)
   // Focus somewhere other than the canvas first (the original Ctrl bug's trigger).
-  await page.getByPlaceholder('Title').click()
+  await page.getByPlaceholder('Title', { exact: true }).click()
 
   // The (30, 25) corner: farthest from the primary pin.
   const pinId = (await boundaryRowIds(page))[1]

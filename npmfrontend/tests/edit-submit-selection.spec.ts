@@ -25,7 +25,7 @@ async function openEditMode(page) {
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
-  await expect(page.getByPlaceholder('Title')).toBeVisible()
+  await expect(page.getByPlaceholder('Title', { exact: true })).toBeVisible()
 }
 
 test('entering edit mode pre-fills the summary textarea', async ({ page }) => {
@@ -60,7 +60,7 @@ test('successful submit shows the overlay, then the new revision in place (insta
   await page.goto('/')
   await openEditMode(page)
 
-  await page.getByPlaceholder('Title').fill('Edited Selected Title')
+  await page.getByPlaceholder('Title', { exact: true }).fill('Edited Selected Title')
   const submit = page.getByTestId('submit-event-button')
   await expect(submit).toBeEnabled()
   await submit.click()
@@ -89,7 +89,7 @@ test('a failed Create keeps the edit panel open with an error and commits nothin
   await page.goto('/')
   await openEditMode(page)
 
-  await page.getByPlaceholder('Title').fill('Title That Fails To Save')
+  await page.getByPlaceholder('Title', { exact: true }).fill('Title That Fails To Save')
   const submit = page.getByTestId('submit-event-button')
   await expect(submit).toBeEnabled()
   await submit.click()
@@ -98,7 +98,7 @@ test('a failed Create keeps the edit panel open with an error and commits nothin
   // reason is surfaced inline.
   await expect(page.getByTestId('submit-error')).toBeVisible()
   await expect(page.getByTestId('submit-error')).toContainText('500')
-  await expect(page.getByPlaceholder('Title')).toBeVisible()
+  await expect(page.getByPlaceholder('Title', { exact: true })).toBeVisible()
   await expect(page.getByTestId('submit-overlay')).toHaveCount(0)
   // Nothing was appended/selected → no phantom entry in the search list.
   await expect(page.getByTestId('search-result-item')).toHaveCount(1)
@@ -117,7 +117,7 @@ test('the Submitting scrim covers the whole panel, even when scrolled to the bot
   await page.goto('/')
   await openEditMode(page)
 
-  await page.getByPlaceholder('Title').fill('Scrolled Submit')
+  await page.getByPlaceholder('Title', { exact: true }).fill('Scrolled Submit')
   const submit = page.getByTestId('submit-event-button')
   await submit.scrollIntoViewIfNeeded()
   await submit.click()

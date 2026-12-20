@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent";
 import { dataUrlToImageBinary, validateImageBase64 } from "../../api/imageDataUrl";
@@ -8,6 +8,7 @@ export function EditEventImage() {
   const editState = useSelector((state) => state.editEventReducer)
   const reduxDispatch = useDispatch()
   const [uploadError, setUploadError] = useState(null)
+  const fileInputRef = useRef(null)
 
   const imageUpload = (e) => {
     // console.log({ "read image file": e })
@@ -38,6 +39,14 @@ export function EditEventImage() {
     reader.readAsDataURL(file)
   }
 
+  const hasImage = !!(editState.imageDataUrl || editState.imageId)
+  const onRemoveClicked = () => {
+    reduxDispatch(editEventStateActions.removeImage())
+    setUploadError(null)
+    // Forget the chosen file, so picking the same one again counts as a new choice.
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
   // Preview: a newly uploaded image (editState.imageDataUrl), else the revision's existing image,
   // fetched by Id when it wasn't loaded with the revision. The fetched image is display-only;
   // it's not written into edit state, so leaving it unchanged still submits ExistingImageId.
@@ -53,9 +62,14 @@ export function EditEventImage() {
           :
           <span className="field-hint">No image</span>
       }
-      <div className="flex items-start">
+      <div className="flex items-center justify-between gap-2">
         {/* To load multiple, add the "multiple" field. */}
-        <input data-testid="image-upload-input" className="text-xs text-ink-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-ink hover:file:bg-white/15" type="file" onInput={(e) => imageUpload(e)} accept="image/png, image/jpeg" />
+        <input ref={fileInputRef} data-testid="image-upload-input" className="min-w-0 text-xs text-ink-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-ink hover:file:bg-white/15" type="file" onInput={(e) => imageUpload(e)} accept="image/png, image/jpeg" />
+        {hasImage && (
+          <button type="button" data-testid="remove-image-button" className="btn-danger min-h-8 shrink-0 px-2.5 text-xs" onClick={onRemoveClicked}>
+            Remove image
+          </button>
+        )}
       </div>
       {uploadError &&
         <div data-testid="image-upload-error" className="field-error">{uploadError}</div>
