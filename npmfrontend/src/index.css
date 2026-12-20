@@ -9,11 +9,13 @@
 @tailwind utilities;
 
 /* Glass-panel look (claudePlans/13). --glass-blur is set to 0 on software renderers
-   (see Layout/renderQuality.js), where re-blurring the live canvas every frame is too slow. */
+   (see Layout/renderQuality.js), where re-blurring the live canvas every frame is too slow.
+   Tuned 2026-12-19 at the user's request: more see-through, only a light blur, so the stars
+   behind a panel stay small dots (14px blur smeared them into big faint blobs). */
 :root {
-  --glass-rest: 0.55;
-  --glass-focus: 0.82;
-  --glass-blur: 14px;
+  --glass-rest: 0.35;
+  --glass-focus: 0.6;
+  --glass-blur: 3px;
   --glass-tint: 13 18 32;
 }
 

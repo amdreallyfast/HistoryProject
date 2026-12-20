@@ -45,7 +45,7 @@ Glass panels floating over a full-window globe (2026-12, claudePlans/13; mock-up
 | Right panel | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
 | Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis; overlapping events in separate rows; grows up to 25vh, then scrolls; clicking a block selects the event |
 
-**Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.55) opacity, `--glass-focus` (0.82) while hovered or focused (`:focus-within`), `backdrop-filter: blur(var(--glass-blur))` (14px), faint 1px border. See Styling Conventions.
+**Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.35) opacity, `--glass-focus` (0.6) while hovered or focused (`:focus-within`), `backdrop-filter: blur(var(--glass-blur))` (3px), faint 1px border. Started at 0.55 / 0.82 / 14px; the user found that blur smeared stars into big faint blobs and asked for more transparency and less blur (2026-12-19). See Styling Conventions.
 
 ---
 

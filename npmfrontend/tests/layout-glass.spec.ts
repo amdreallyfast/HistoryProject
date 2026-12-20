@@ -28,5 +28,5 @@ test('blur is off on a software renderer, with no backdrop filter at all', async
 test('?blur=on forces the blur', async ({ page }) => {
   await page.goto('/?blur=on')
   await expect(page.locator('html')).toHaveAttribute('data-glass-blur', 'on')
-  await expect(page.getByRole('region', { name: 'Search' })).toHaveCSS('backdrop-filter', 'blur(14px)')
+  await expect(page.getByRole('region', { name: 'Search' })).toHaveCSS('backdrop-filter', 'blur(3px)')
 })
