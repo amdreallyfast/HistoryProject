@@ -438,7 +438,7 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 - `mouse.moveTo/down/up` move and press the **real** X pointer through XTest (`visual/xinput.py`, ctypes, no extra packages), and each move is verified against the page's own `mousemove` coordinates;
 - `capture.screen/aroundPointer/strip` grab the screen with `ffmpeg -f x11grab -draw_mouse 1`, so the OS cursor (Yaru theme) is in the image.
 
-Aiming uses `window.__globeTest`, so it runs against the dev server, not deployed builds. Scenario `edit-cursors.mjs` (`visual:cursors`) asserts the page's cursor at each step and saves a strip: hollow arrows / solid arrows over the region, open / closed hand on a pin, normal arrow on empty globe. It reproduced exactly what the user saw when confirming the cursors (2026-11-25). Scenario `optional-region.mjs` (`visual:region`) removes then re-adds an event's region in edit mode and saves a strip (with region / removed / added); it asserts the spot where the removed polygon was no longer shows the region cursor. Scenario `overhaul.mjs` (`visual:overhaul`) loads 10 color-coded events and saves the whole screen twice (automatic blur, then `?blur=on` with the cursor on the details panel); it asserts the canvas fills the screen, the three panels exist, the timeline stacks into 3 rows and the selected event is ringed. After a page navigation, call `mouse.recalibrate()`.
+Aiming uses `window.__globeTest`, so it runs against the dev server, not deployed builds. Scenario `edit-cursors.mjs` (`visual:cursors`) asserts the page's cursor at each step and saves a strip: hollow arrows / solid arrows over the region, open / closed hand on a pin, normal arrow on empty globe. It reproduced exactly what the user saw when confirming the cursors (2026-11-25). Scenario `optional-region.mjs` (`visual:region`) removes then re-adds an event's region in edit mode and saves a strip (with region / removed / added); it asserts the spot where the removed polygon was no longer shows the region cursor. Scenario `overhaul.mjs` (`visual:overhaul`) loads 10 color-coded events and saves the whole screen three times (automatic blur; `?blur=on` with the cursor on the details panel; the same event in edit mode); it asserts the canvas fills the screen, the three panels exist, the timeline stacks into 3 rows and the selected event is ringed. After a page navigation, call `mouse.recalibrate()`.
 
 **CI:** `.github/workflows/playwright.yml`, job `frontend-tests` (lint, Vitest, Playwright). Runs on every PR into `main`/`test` (no path filter, because it's a required check) and on pushes that touch `npmfrontend/**`.
 
@@ -572,20 +572,19 @@ The UI was restyled from a fixed 10-column grid with bright outlines to transluc
 ### EditEventHeader
 - Title is required
 - At least one tag is required
-- Border changes color: red (with error) / green (valid)
-- Slightly rounded borders and input styling
+- With an error the section gets `.edit-section-invalid` (soft red outline and tint) and a `.field-error` message; when valid it has no outline (no green, since 2026-12)
 
 ### EditEventTime
 - Year is required for both earliest and latest
 - Year, month, day must be valid numbers if provided
-- Same red/green border behavior as header
+- Same red-outline-on-error behavior as header
 
 ---
 
 ## Styling Conventions
 
-- **Tailwind CSS** for all styling. Tokens live in `tailwind.config.js` (`ink`, `ink-soft/muted/faint`, `accent` #6cb8ff, `accent-ink`, `danger`, `pin`); shared classes in `index.css`: `.glass`, `.field` / `.field-invalid`, `.btn-primary` / `.btn-secondary` / `.btn-quiet` / `.btn-danger`, `.section-label`, `.row-item` / `.row-item-selected`. Change the look there, not per component.
+- **Tailwind CSS** for all styling. Tokens live in `tailwind.config.js` (`ink`, `ink-soft/muted/faint`, `accent` #6cb8ff, `accent-ink`, `danger`, `pin`); shared classes in `index.css`: `.glass`, `.field` / `.field-invalid`, `.btn-primary` / `.btn-secondary` / `.btn-quiet` / `.btn-danger` / `.btn-icon`, `.section-label` (uppercase panel label), `.section-heading` (When, Where, Sources...), `.chip` (tags), `.card` (one source), `.row-item` / `.row-item-selected`, and for the editor `.edit-section` / `.edit-section-invalid`, `.field-error`, `.field-hint`. Change the look there, not per component.
 - **Fonts:** Inter (text) and Space Grotesk (`font-display`, headings), bundled via `@fontsource` (no request to Google).
 - **Color means something:** one accent for primary actions and selection, red only for errors, the 10 `EVENT_COLORS` only for telling loaded events apart. No decorative outlines: group with spacing and headings.
-- **Restyle in progress (2026-12):** the search panel, timeline and layout use the new style; the details panel (Display and Edit) still uses the old one until PR B of claudePlans/13. Old style: Display — no borders, `text-white` / `text-gray-400`, `m-1`, "NA" for missing values; Edit — bordered sections with validation-based border colors (red = error, green = valid).
+- **Details panel layout:** Display and Edit both have a body that scrolls between a fixed top (title / "Editing · new revision" label) and a fixed footer bar (author plus Edit, or Cancel and Submit), so the main actions never scroll away. Pin and region rows show a dot in the globe's pin color (red pin, amber region corner).
 - Dark theme throughout (the globe dictates a dark background)
