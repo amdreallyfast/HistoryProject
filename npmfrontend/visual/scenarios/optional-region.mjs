@@ -31,7 +31,7 @@ try {
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
-  await page.getByPlaceholder('Title').waitFor()
+  await page.getByPlaceholder('Title', { exact: true }).waitFor()
   await page.waitForTimeout(500)
 
   const isRegionCursor = () => page.locator('canvas').evaluate((c) => c.style.cursor.startsWith('url('))

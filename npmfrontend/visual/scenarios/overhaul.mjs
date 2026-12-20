@@ -5,6 +5,8 @@
 //   1-auto.png     blur chosen automatically (off under Xvfb's software renderer)
 //   2-blur-on.png  ?blur=on, cursor resting on the details panel (its focused, more opaque look)
 //   3-edit.png     the same event in edit mode (blur on)
+//   4-errors.png, 5-source-errors.png   a bad month and a source with no year
+//   6-discard-prompt.png   the X with unsaved changes
 // Checks: the canvas fills the screen, the three panels are present, the timeline stacks the
 // overlapping events into 3 rows, and the selected event is ringed on the timeline.
 import { readFileSync } from 'node:fs'
@@ -76,6 +78,21 @@ try {
   await page.waitForTimeout(500)
   await mouse.moveTo({ x: vp.w / 2, y: vp.h / 3 })
   shots.push(capture.screen('3-edit'))
+
+  // A bad month and a source dated before the event: red field, card and sections.
+  await page.getByTestId('event-earliest-subsection').getByRole('textbox').nth(1).fill('13')
+  await page.getByTestId('source-earliest-subsection').getByRole('textbox').nth(0).fill('')
+  await page.waitForTimeout(300)
+  shots.push(capture.screen('4-errors'))
+  await page.getByTestId('edit-sources-section').scrollIntoViewIfNeeded()
+  await page.getByTestId('source-card').evaluate((el) => el.scrollIntoView({ block: 'end' }))
+  await page.waitForTimeout(300)
+  shots.push(capture.screen('5-source-errors'))
+
+  await page.getByTestId('close-details-button').click()
+  await page.getByTestId('discard-prompt').waitFor()
+  await page.waitForTimeout(300)
+  shots.push(capture.screen('6-discard-prompt'))
 
   console.log(`\nstrip: ${capture.strip('strip', shots)}`)
 } finally {

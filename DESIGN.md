@@ -140,13 +140,15 @@ Key design: Edit and Display use **separate Redux slices**. Editing copies data 
 
 The app starts in display mode (`editModeOn: false`). Entering edit mode copies the selected event into the edit slices. Canceling discards changes. Submitting creates a new revision.
 
-**Confirmation guard**: If the user selects a different event while editing, a confirmation dialog asks whether to discard unsaved changes.
+**Leaving the panel** (claudePlans/14): an X in the fixed top bar (`PanelHeader`) deselects the event in display mode and leaves the editor in edit mode, like Cancel. If there are unsaved changes, `DiscardPrompt` asks in the page (never the browser's `confirm()`); without changes nothing asks. The X, Cancel, and clicking another event in the list or timeline all use it: `requestExit({ eventId? })` sets `pendingExit` in the edit slice, and Discard ends edit mode and goes on to that event through `pendingGlobeEventSelection`.
 
-**Change detection**: Submit is disabled when the edit state matches the original event (deep comparison).
+**Change detection**: Submit is disabled when the edit state matches the original event (deep comparison, `Edit/editHasChanges.js`). The discard prompt uses the same check. A new event counts as changed once something besides its first pin is entered.
+
+**Image**: "unchanged" means both the bytes and the backend image Id are. Removing an image clears both, because an image loaded by Id has no bytes to compare. Submitting then sends neither `EventImage` nor `ExistingImageId`.
 
 **Deselection**: Clicking an already-selected search result or globe region again deselects the event — the details section returns to "no event selected".
 
-**Edit mode globe behavior**: While editing, all other events' display regions and pins render in gray and are non-interactive (hover suppressed, clicks blocked). The event being edited shows its display region as a blue ghost for visual reference. Clicking on other regions or search results during edit triggers the confirmation guard rather than switching events.
+**Edit mode globe behavior**: While editing, all other events' display regions and pins render in gray and are non-interactive (hover suppressed, clicks blocked). The event being edited shows its display region as a blue ghost for visual reference. Clicking on other regions or search results during edit doesn't switch events silently: regions do nothing, and search results go through the discard prompt.
 
 ### Component Organization
 
@@ -170,7 +172,11 @@ DetailsSection/
     EditEventHeader.jsx     — Title + tags editing
     EditEventType.jsx       — Source creation checkbox
     EditEventImage.jsx      — Image upload
-    EditEventTime.jsx       — Time range inputs with validation
+    EditEventTime.jsx       — Event's date range (uses EditDateRange)
+    EditDateRange.jsx       — Shared date range editor with the "Exact date" toggle
+    editValidation.js       — The one list of what is wrong with the edit
+    editHasChanges.js       — Does the edit differ from the loaded event
+    DiscardPrompt.jsx       — "Discard your changes?"
     EditEventRegion.jsx     — Region boundary management
     EditEventSummary.jsx    — Summary textarea
     EditEventSources.jsx    — Sources list management
@@ -569,15 +575,18 @@ The UI was restyled from a fixed 10-column grid with bright outlines to transluc
 
 ## Validation Rules
 
-### EditEventHeader
-- Title is required
-- At least one tag is required
-- With an error the section gets `.edit-section-invalid` (soft red outline and tint) and a `.field-error` message; when valid it has no outline (no green, since 2026-12)
+One list of rules decides everything (2026-12, claudePlans/14): `Edit/editValidation.js`. `validateEdit` is a pure function from edit state to a list of problems; components read it through the memoized `selectEditProblems`. The red fields, source cards and sections **and** the Submit button all use that list, so they can't disagree (before, each component had its own checks and Submit a shorter list, so a blank year was shown as an error yet submitted as -99999). Add a rule there, never in a component.
 
-### EditEventTime
-- Year is required for both earliest and latest
-- Year, month, day must be valid numbers if provided
-- Same red-outline-on-error behavior as header
+**Submit requires:**
+- Title, summary, at least one tag, a primary location
+- At least one source (user decision 2026-12-20; checked in the editor only, the backend accepts none)
+- Event and source dates: integer year for both bounds; month 1-12 and day 1-31 if given; latest not before earliest
+- Each source: a title, and a latest date not before the event's earliest date (claudePlans/10)
+- A region that can be triangulated, if there is one (`regionValid`, published by `EditRegionMesh`)
+
+**Display:** red spreads outward from the field (`.field-invalid`, `aria-invalid`) to its source card (`.card-invalid`) to its section (`.edit-section-invalid`). A line above Submit counts the problems. In "Exact date" mode a problem counts once though both bounds hold it.
+
+The editor's inputs are controlled from Redux: no component keeps its own copy of a value or an error. Undo/redo will rely on this. `EditDateRange` is the date editor for both the event and its sources.
 
 ---
 
