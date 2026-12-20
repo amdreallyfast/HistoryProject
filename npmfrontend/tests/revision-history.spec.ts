@@ -45,11 +45,11 @@ test('clicking an older revision loads its details and moves the highlight', asy
 
   // Default selection is the latest revision.
   await expect(page.getByTestId('details-event-title')).toHaveText('Second Revision')
-  await expect(page.getByTestId('revision-row').filter({ hasText: 'Rev 2' })).toHaveClass(/bg-gray-600/)
+  await expect(page.getByTestId('revision-row').filter({ hasText: 'Rev 2' })).toHaveAttribute('aria-current', 'true')
 
   // Clicking the older revision loads its details and shifts the highlight to it.
   await page.getByTestId('revision-row').filter({ hasText: 'Rev 1' }).click()
   await expect(page.getByTestId('details-event-title')).toHaveText('First Revision')
-  await expect(page.getByTestId('revision-row').filter({ hasText: 'Rev 1' })).toHaveClass(/bg-gray-600/)
-  await expect(page.getByTestId('revision-row').filter({ hasText: 'Rev 2' })).not.toHaveClass(/bg-gray-600/)
+  await expect(page.getByTestId('revision-row').filter({ hasText: 'Rev 1' })).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByTestId('revision-row').filter({ hasText: 'Rev 2' })).not.toHaveAttribute('aria-current', 'true')
 })

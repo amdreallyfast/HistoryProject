@@ -215,64 +215,50 @@ export function EditEvent() {
     reduxDispatch(editEventStateActions.endEditMode())
   }
 
+  const canSubmit = hasChanges && !hasDateErrors && !hasRegionError && !submitting
+
   return (
-    // min-h-full (not h-full): the root must grow with its content, so the absolute
-    // "Submitting..." scrim covers the part of the panel reached by scrolling too.
-    <div className="relative flex flex-col min-h-full">
-      <EditEventHeader />
-      <EditEventType />
-      <EditEventImage />
-      <EditEventTime />
-      <EditEventRegion />
-      <EditEventSummary />
-      <div>
-        <EditEventSources />
+    // Fixed header and footer, scrolling body (claudePlans/13). The root is exactly the panel's
+    // height, so the absolute "Submitting..." scrim covers all of it wherever the body is scrolled.
+    <div className="relative flex h-full min-h-0 flex-col text-left">
+      <div className="border-b border-white/[0.08] px-[18px] py-3.5">
+        <span className="section-label">{editState.originalEvent?.title ? "Editing · new revision" : "New event"}</span>
       </div>
-      {/* Revision author: read-only, shows what will be stored on submit. */}
-      <div className="m-2 text-left">
-        <span className="text-gray-400">Revision author: </span>
-        <span data-testid="edit-revision-author" className="text-white">{REVISION_AUTHOR}</span>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1.5 py-2">
+        <EditEventHeader />
+        <EditEventType />
+        <EditEventImage />
+        <EditEventTime />
+        <EditEventRegion />
+        <EditEventSummary />
+        <EditEventSources />
       </div>
 
       {/* Inline error when the backend rejects the submit (panel stays open to retry). */}
       {submitError && (
-        <div data-testid="submit-error" className="text-red-500 text-sm text-left m-2">{submitError}</div>
+        <div data-testid="submit-error" className="field-error border-t border-white/[0.08] px-[18px] pt-2">{submitError}</div>
       )}
 
-      {/* Use "mt-auto" to auto grow the top margin until it fills the space.
-    Source:
-      https://stackoverflow.com/questions/31000885/align-an-element-to-bottom-with-flexbox
-  */}
-      <div className="flex justify-end gap-2 mt-auto m-2">
-        <button
-          className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded disabled:opacity-50 disabled:cursor-not-allowed"
-          onClick={onCancelClick}
-          disabled={submitting}
-        >
+      <div className="flex items-center gap-2 border-t border-white/[0.08] px-[18px] py-3">
+        {/* Revision author: read-only, shows what will be stored on submit. */}
+        <span className="text-xs text-ink-faint">by <span data-testid="edit-revision-author">{REVISION_AUTHOR}</span></span>
+        <button className="btn-secondary ml-auto" onClick={onCancelClick} disabled={submitting}>
           Cancel
         </button>
-        <button
-          data-testid="submit-event-button"
-          className={`font-bold py-2 px-4 rounded text-white ${hasChanges && !hasDateErrors && !hasRegionError && !submitting ? "bg-gray-500 hover:bg-gray-700" : "bg-gray-700 opacity-50 cursor-not-allowed"}`}
-          onClick={onSubmitClick}
-          disabled={!hasChanges || hasDateErrors || hasRegionError || submitting}
-        >
+        <button data-testid="submit-event-button" className="btn-primary" onClick={onSubmitClick} disabled={!canSubmit}>
           Submit
         </button>
       </div>
 
       {/* Pending overlay: scrim + orbiting comet while the backend Create is in flight. */}
       {submitting && (
-        <div
-          data-testid="submit-overlay"
-          className="absolute inset-0 z-10 bg-gray-500/60"
-        >
-          {/* Sticky so the label stays in view wherever the panel is scrolled. */}
-          <div className="sticky top-1/3 flex flex-col items-center gap-3 py-4">
-            <div className="relative w-12 h-12 animate-spin">
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_8px_2px_rgba(255,255,255,0.8)]" />
+        <div data-testid="submit-overlay" className="absolute inset-0 z-10 flex justify-center rounded-2xl bg-[#03050b]/60">
+          <div className="mt-[33%] flex flex-col items-center gap-3 py-4">
+            <div className="relative h-12 w-12 animate-spin">
+              <div className="absolute left-1/2 top-0 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_8px_2px_rgba(255,255,255,0.8)]" />
             </div>
-            <span className="text-white font-medium">Submitting...</span>
+            <span className="font-medium text-ink">Submitting...</span>
           </div>
         </div>
       )}

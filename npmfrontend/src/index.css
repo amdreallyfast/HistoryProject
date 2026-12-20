@@ -9,16 +9,28 @@
 @tailwind utilities;
 
 /* Glass-panel look (claudePlans/13). --glass-blur is set to 0 on software renderers
-   (see Layout/renderQuality.js), where re-blurring the live canvas every frame is too slow. */
+   (see Layout/renderQuality.js), where re-blurring the live canvas every frame is too slow.
+   Tuned 2026-12-19 at the user's request: more see-through, only a light blur, so the stars
+   behind a panel stay small dots (14px blur smeared them into big faint blobs). */
 :root {
-  --glass-rest: 0.55;
-  --glass-focus: 0.82;
-  --glass-blur: 14px;
+  --glass-rest: 0.35;
+  --glass-focus: 0.6;
+  --glass-blur: 3px;
   --glass-tint: 13 18 32;
 }
 
 body {
   @apply bg-[#03050b] font-sans text-ink;
+}
+
+/* Thin, faint scrollbars that suit the dark glass (the default is a bright gray bar). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+}
+
+input[type="checkbox"] {
+  accent-color: theme("colors.accent.DEFAULT");
 }
 
 @layer components {
@@ -69,6 +81,35 @@ body {
     @apply btn border border-danger/40 bg-transparent text-danger-soft hover:bg-danger/10;
   }
 
+  /* Heading of a group inside a panel (When, Where, Sources...). Groups are separated by
+     spacing, not outlines. */
+  .section-heading {
+    @apply m-0 text-[13px] font-semibold text-ink-soft;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/15 px-2.5 py-0.5 text-xs text-ink;
+  }
+  /* A grouped block inside a section, e.g. one source. */
+  .card {
+    @apply flex flex-col gap-1 rounded-[10px] bg-white/[0.04] p-3;
+  }
+  /* One group of the editor. Outlined (red) only when it has a problem; no "valid" color. */
+  .edit-section {
+    @apply flex flex-col gap-2 rounded-[10px] border border-transparent p-3 text-left;
+  }
+  .edit-section-invalid {
+    @apply border-danger/55 bg-danger/[0.06];
+  }
+  .field-error {
+    @apply m-0 text-xs text-danger-soft;
+  }
+  .field-hint {
+    @apply text-xs text-ink-faint;
+  }
+  /* Square icon button (delete, edit) */
+  .btn-icon {
+    @apply inline-flex size-7 items-center justify-center rounded-md bg-white/[0.06] text-ink transition-colors hover:bg-white/15;
+  }
   .section-label {
     @apply text-xs uppercase tracking-[0.08em] text-ink-muted;
   }

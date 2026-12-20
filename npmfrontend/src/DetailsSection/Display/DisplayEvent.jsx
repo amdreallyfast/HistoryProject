@@ -9,6 +9,8 @@ import { DisplayEventSources } from "./DisplayEventSources"
 import { RevisionStack } from "./RevisionStack"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 
+// Read-only view of the selected event (claudePlans/13 style): a scrolling body of sections
+// separated by spacing, and a footer bar with the author and the Edit button that stays put.
 export function DisplayEvent() {
   const selectedEvent = useSelector((state) => state.selectedEventReducer)
   const reduxDispatch = useDispatch()
@@ -18,26 +20,23 @@ export function DisplayEvent() {
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <DisplayEventHeader />
-      <DisplayEventType />
-      <DisplayEventImage />
-      <DisplayEventTime />
-      <DisplayEventRegion />
-      <DisplayEventSummary />
-      <DisplayEventSources />
-      <RevisionStack eventId={selectedEvent.eventId} />
-
-      <div className="m-2 text-left text-sm text-gray-400">
-        Last edited by: {selectedEvent.revisionAuthor || "unknown"}
+    <div className="flex h-full min-h-0 flex-col text-left">
+      <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-[18px] py-4">
+        <DisplayEventHeader />
+        <DisplayEventImage />
+        <div className="flex flex-col gap-1.5">
+          <DisplayEventTime />
+          <DisplayEventType />
+        </div>
+        <DisplayEventSummary />
+        <DisplayEventRegion />
+        <DisplayEventSources />
+        <RevisionStack eventId={selectedEvent.eventId} />
       </div>
 
-      <div className="flex justify-end mt-auto m-2">
-        <button
-          data-testid="edit-event-button"
-          className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded"
-          onClick={onEditClick}
-        >
+      <div className="flex items-center gap-2 border-t border-white/[0.08] px-[18px] py-3">
+        <span className="text-xs text-ink-faint">Last edited by: {selectedEvent.revisionAuthor || "unknown"}</span>
+        <button data-testid="edit-event-button" className="btn-primary ml-auto" onClick={onEditClick}>
           Edit
         </button>
       </div>

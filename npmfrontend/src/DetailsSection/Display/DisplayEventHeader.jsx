@@ -1,30 +1,20 @@
-import { useEffect, useState } from "react"
 import { useSelector } from "react-redux"
 
 export function DisplayEventHeader() {
   const selectedEventState = useSelector((state) => state.selectedEventReducer)
-  const [tagReactElements, setTagReactElements] = useState()
-
-  useEffect(() => {
-    console.log({ "new tag react elements": selectedEventState.tags })
-
-    let newTagReactElements = selectedEventState.tags?.map((t) => (
-      <p className="m-1 border-2 border-gray-600" key={t}>{t}</p>
-    ))
-    setTagReactElements(newTagReactElements)
-  }, [selectedEventState.tags])
 
   return (
-    <div className="flex flex-col">
-      {/* Title */}
-      <label data-testid="details-event-title" className="m-2 text-white text-2xl text-left">
+    <div className="flex flex-col gap-2.5">
+      <h2 data-testid="details-event-title" className="m-0 font-display text-xl font-semibold leading-snug text-ink">
         {selectedEventState.title}
-      </label>
-
-      {/* Tags */}
-      <div className="flex flex-row items-start border-2 border-gray-600 m-1 overflow-auto flex-wrap">
-        {tagReactElements}
-      </div>
+      </h2>
+      {selectedEventState.tags?.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selectedEventState.tags.map((t) => (
+            <span key={t} data-testid="display-tag" className="chip">{t}</span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

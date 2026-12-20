@@ -52,6 +52,8 @@ test('hovering a tag shows an X that removes it without confirmation', async ({ 
 
   const tag = page.getByTestId('edit-tag').filter({ hasText: 'zzdoomed' })
   const x = tag.getByTestId('remove-tag-button')
+  // Tags sit inline before the input, so the new tag can land under the mouse: move it away.
+  await page.mouse.move(5, 5)
   await expect(x).toHaveCSS('opacity', '0')
   await tag.hover()
   await expect(x).toHaveCSS('opacity', '1')

@@ -31,17 +31,18 @@ export function EditEventRegion() {
   // Determine border color based on validation state
   const getBorderClass = () => {
     if (error) {
-      return "border-red-500 border-opacity-80 border-2"
+      return "edit-section-invalid"
     } else {
-      return "border-green-600 border-opacity-80 border-2"
+      return ""
     }
   }
 
   const htmlClass = {
-    PrimaryLoc: "w-full text-red-400 text-left border-2 border-gray-400 rounded-md mb-1 pl-2",
-    PrimaryLocHighlighted: "w-full text-red-500 text-left border-2 border-gray-400 rounded-md mb-1 font-bold pl-2",
-    RegionBoundary: "w-full text-yellow-300 text-left border-2 border-gray-400 rounded-md mb-1 pl-2",
-    RegionBoundaryHighlighted: "w-full text-yellow-300 text-left border-2 border-gray-400 rounded-md mb-1 font-bold pl-2"
+    // Dot color matches the pin on the globe; the selected pin's row is highlighted.
+    PrimaryLoc: "row-item flex cursor-pointer items-center gap-2.5 px-2 py-1",
+    PrimaryLocHighlighted: "row-item row-item-selected flex cursor-pointer items-center gap-2.5 px-2 py-1",
+    RegionBoundary: "row-item flex cursor-pointer items-center gap-2.5 px-2 py-1",
+    RegionBoundaryHighlighted: "row-item row-item-selected flex cursor-pointer items-center gap-2.5 px-2 py-1"
   }
 
   useEffect(() => {
@@ -145,7 +146,9 @@ export function EditEventRegion() {
           className={className}
           onClick={() => onLocationTextClicked(location)}
         >
-          {`${roundedLat}, ${roundedLong}`}
+          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${isPrimary ? "bg-pin-primary" : "bg-pin-boundary"}`} />
+          <span>{`${roundedLat}, ${roundedLong}`}</span>
+          <span className="ml-auto text-[11px] font-normal text-ink-faint">{isPrimary ? "pin" : "region"}</span>
         </p>
       )
     })
@@ -154,26 +157,26 @@ export function EditEventRegion() {
   const locationRows = buildLocationRows()
 
   return (
-    <div className={`flex flex-col m-1 rounded-md ${getBorderClass()}`}>
+    <div className={`edit-section ${getBorderClass()}`}>
       {/* Header: title and note - always visible */}
-      <div className="w-full">
-        <h3 className="text-white font-medium w-full text-center">Where</h3>
-        <span className="text-white text-sm text-left block mb-2 pl-1">Lat, long. Red == primary location. A region is optional: add one only when the place is uncertain or covers an area.</span>
+      <div className="flex flex-col gap-1">
+        <h3 className="section-heading">Where</h3>
+        <span className="field-hint">Lat, long. Red dot = the event pin. A region is optional: add one only when the place is uncertain or covers an area.</span>
       </div>
 
       {/* Region items - renders only if there are items */}
       {locationRows && locationRows.length > 0 && (
-        <div className="w-full">
+        <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto text-[13px] tabular-nums">
           {locationRows}
         </div>
       )}
 
       {/* No region yet: offer to add one */}
       {editState.primaryLoc && boundaryCount === 0 && (
-        <div className="w-full flex justify-center my-2">
+        <div className="flex gap-2">
           <button
             data-testid="add-region-button"
-            className="text-white text-sm font-bold py-1 px-3 rounded bg-gray-500 hover:bg-gray-700"
+            className="btn-secondary min-h-9 px-3 text-[13px]"
             onClick={onAddRegionClicked}
           >
             Add region
@@ -183,10 +186,10 @@ export function EditEventRegion() {
 
       {/* Subdivide - only meaningful once there's a boundary ring to double */}
       {hasRegion && (
-        <div className="w-full flex justify-center gap-2 my-2">
+        <div className="flex gap-2">
           <button
             data-testid="subdivide-region-button"
-            className={`text-white text-sm font-bold py-1 px-3 rounded ${subdivideDisabled ? "bg-gray-700 opacity-50 cursor-not-allowed" : "bg-gray-500 hover:bg-gray-700"}`}
+            className="btn-secondary min-h-9 px-3 text-[13px]"
             onClick={onSubdivideClicked}
             disabled={subdivideDisabled}
           >
@@ -194,7 +197,7 @@ export function EditEventRegion() {
           </button>
           <button
             data-testid="remove-region-button"
-            className="text-white text-sm font-bold py-1 px-3 rounded bg-gray-500 hover:bg-gray-700"
+            className="btn-danger min-h-9 px-3 text-[13px]"
             onClick={onRemoveRegionClicked}
           >
             Remove region
@@ -203,9 +206,7 @@ export function EditEventRegion() {
       )}
 
       {/* Error display - renders only if there's an error */}
-      {error && (
-        <label className="text-red-500 text-sm m-1 block text-left">{error}</label>
-      )}
+      {error && <p className="field-error">{error}</p>}
     </div>
   )
 }

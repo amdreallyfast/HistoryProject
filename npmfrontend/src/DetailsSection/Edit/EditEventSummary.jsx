@@ -24,9 +24,9 @@ export function EditEventSummary() {
   // Determine border color based on validation state
   const getBorderClass = () => {
     if (error) {
-      return "border-red-500 border-opacity-80 border-2"
+      return "edit-section-invalid"
     } else {
-      return "border-green-600 border-opacity-80 border-2"
+      return ""
     }
   }
 
@@ -58,20 +58,21 @@ export function EditEventSummary() {
   }
 
   return (
-    <div className={`flex flex-col m-1 rounded-md ${getBorderClass()}`}>
+    <div className={`edit-section ${getBorderClass()}`}>
+      <h3 className="section-heading">Summary</h3>
       {/* Summary */}
       <textarea ref={summaryInputRef}
-        className="m-2 text-black overflow-auto "
+        className="field resize-y overflow-auto"
         rows={6}
         maxLength={detailRestrictions.maxSummaryLength}
         placeholder={`Summary (max ${detailRestrictions.maxSummaryLength})`}
         onChange={(e) => summaryTextChanged(e)} />
 
       {/* char count */}
-      <label ref={charCountLabelRef} className="text-right mr-2"></label>
+      <label ref={charCountLabelRef} className="field-hint text-right"></label>
 
       {/* Error display */}
-      <label className="text-red-500 text-sm m-1 block text-left">{error}</label>
+      {error && <p className="field-error">{error}</p>}
     </div>
   )
 }

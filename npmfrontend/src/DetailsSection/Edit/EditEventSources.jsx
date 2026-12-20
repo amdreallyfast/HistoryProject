@@ -27,9 +27,9 @@ export function EditEventSources() {
   // Determine border color based on validation state
   const getBorderClass = () => {
     if (error) {
-      return "border-red-500 border-opacity-80 border-2"
+      return "edit-section-invalid"
     } else {
-      return "border-green-600 border-opacity-80 border-2"
+      return ""
     }
   }
 
@@ -78,7 +78,7 @@ export function EditEventSources() {
 
     let editIds = Object.keys(editSources).filter(editId => editId != "sources")
     let reactElements = editIds.map((editId) => (
-      <div key={editId} className="flex flex-col">
+      <div key={editId} className="card">
         <EditSource editId={editId} deleteCallback={deleteCallback} />
       </div>
     ))
@@ -117,14 +117,14 @@ export function EditEventSources() {
   }
 
   return (
-    <div className={`flex flex-col m-1 rounded-md overflow-auto ${getBorderClass()}`}>
+    <div className={`edit-section ${getBorderClass()}`}>
       {/* Header row. "Add source" lives here, not under the last source, so it can't be
           read as "add something to that source". */}
       <div className="flex flex-row items-center justify-between">
-        <label className="text-xl m-1">Sources</label>
+        <h3 className="section-heading">Sources</h3>
         <button
           data-testid="add-source-button"
-          className="bg-gray-500 hover:bg-gray-700 text-white font-bold m-1 py-1 px-3 rounded"
+          className="btn-quiet min-h-8 px-2.5 text-xs"
           onClick={(e) => onAddSourceClicked(e)}
         >
           + Add source
@@ -134,7 +134,7 @@ export function EditEventSources() {
       {sources}
 
       {/* Error display */}
-      <label className="text-red-500 text-sm m-1 block text-left">{error}</label>
+      {error && <p className="field-error">{error}</p>}
     </div>
   )
 }

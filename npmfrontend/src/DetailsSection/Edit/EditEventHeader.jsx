@@ -38,9 +38,9 @@ export function EditEventHeader() {
   // Determine border color based on validation state
   const getBorderClass = () => {
     if (error) {
-      return "border-red-500 border-opacity-80 border-2"
+      return "edit-section-invalid"
     } else {
-      return "border-green-600 border-opacity-80 border-2"
+      return ""
     }
   }
 
@@ -82,31 +82,31 @@ export function EditEventHeader() {
   }, [editState.tags])
 
   return (
-    <div className={`flex flex-col m-1 rounded-md ${getBorderClass()}`}>
+    <div className={`edit-section ${getBorderClass()}`}>
       {/* Title */}
-      <input ref={titleInputRef} data-testid="edit-event-title-input" className="m-1 text-black text-2xl text-left" type="text" maxLength={detailRestrictions.maxTitleLength} placeholder="Title" onChange={onTitleChanged} />
+      <input ref={titleInputRef} data-testid="edit-event-title-input" className="field font-display text-xl font-semibold" type="text" maxLength={detailRestrictions.maxTitleLength} placeholder="Title" onChange={onTitleChanged} />
 
       {/* Tags */}
-      <div className="flex flex-row items-start m-1 overflow-auto flex-wrap">
+      <div className="flex flex-wrap items-center gap-1.5">
         {editState.tags?.map((t) => (
-          <div key={t} data-testid="edit-tag" className="group relative mt-1 mr-1 border-2 border-gray-600 pl-1 pr-4">
+          <div key={t} data-testid="edit-tag" className="chip group relative pr-5">
             <span data-testid="edit-tag-text">{t}</span>
             <button
               type="button"
               data-testid="remove-tag-button"
               aria-label={`Remove tag ${t}`}
-              className="absolute top-0 right-0 w-4 h-4 flex items-center justify-center text-xs leading-none text-white bg-gray-600 hover:bg-red-600 opacity-0 group-hover:opacity-100 focus:opacity-100"
+              className="absolute right-1 top-1/2 flex size-4 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-[10px] leading-none text-ink opacity-0 hover:bg-danger hover:text-accent-ink focus:opacity-100 group-hover:opacity-100"
               onClick={() => onRemoveTagClicked(t)}
             >
               ✕
             </button>
           </div>
         ))}
-        <input ref={tagsInputRef} id="tagsInput" className="mt-1 mr-1 text-black text-left" type="text" maxLength={detailRestrictions.maxTagLength} placeholder="Tag (Tab or Enter to add)" data-testid="edit-tag-input" onKeyDown={(e) => tagTextCapture(e)} />
+        <input ref={tagsInputRef} id="tagsInput" className="field w-44 rounded-full px-3 py-1 text-xs" type="text" maxLength={detailRestrictions.maxTagLength} placeholder="Tag (Tab or Enter to add)" data-testid="edit-tag-input" onKeyDown={(e) => tagTextCapture(e)} />
       </div>
 
       {/* Error display */}
-      <label className="text-red-500 text-sm m-1 block text-left">{error}</label>
+      {error && <p className="field-error">{error}</p>}
     </div>
   )
 }

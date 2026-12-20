@@ -4,6 +4,7 @@
 // Ten color-coded events loaded through Search, one selected. Saves:
 //   1-auto.png     blur chosen automatically (off under Xvfb's software renderer)
 //   2-blur-on.png  ?blur=on, cursor resting on the details panel (its focused, more opaque look)
+//   3-edit.png     the same event in edit mode (blur on)
 // Checks: the canvas fills the screen, the three panels are present, the timeline stacks the
 // overlapping events into 3 rows, and the selected event is ringed on the timeline.
 import { readFileSync } from 'node:fs'
@@ -69,6 +70,12 @@ try {
   await mouse.moveTo({ x: details.x + details.width / 2, y: details.y + details.height - 40 })
   await page.waitForTimeout(400)
   shots.push(capture.screen('2-blur-on'))
+
+  await page.getByTestId('edit-event-button').click()
+  await page.getByTestId('edit-event-title-input').waitFor()
+  await page.waitForTimeout(500)
+  await mouse.moveTo({ x: vp.w / 2, y: vp.h / 3 })
+  shots.push(capture.screen('3-edit'))
 
   console.log(`\nstrip: ${capture.strip('strip', shots)}`)
 } finally {

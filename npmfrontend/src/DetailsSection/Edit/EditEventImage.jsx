@@ -44,20 +44,21 @@ export function EditEventImage() {
   const preview = useEventImageDataUrl(editState.imageId, editState.imageDataUrl)
 
   return (
-    <div className="m-1 p-2 rounded-md border-2 border-gray-600">
+    <div className="edit-section">
+      <h3 className="section-heading">Image</h3>
       {preview.dataUrl ?
-        <img data-testid="edit-image-preview" style={{ "maxWidth": "100%", "maxHeight": "200px", display: "block", margin: "auto" }} src={preview.dataUrl} alt="ERROR: Bad dataUrl." />
+        <img data-testid="edit-image-preview" className="mx-auto block max-h-[200px] max-w-full rounded-lg" src={preview.dataUrl} alt="ERROR: Bad dataUrl." />
         : preview.loading ?
-          <span>Loading image…</span>
+          <span className="field-hint">Loading image…</span>
           :
-          <span>No image</span>
+          <span className="field-hint">No image</span>
       }
-      <div className="items-start flex mt-auto">
+      <div className="flex items-start">
         {/* To load multiple, add the "multiple" field. */}
-        <input data-testid="image-upload-input" className="m-2" type="file" onInput={(e) => imageUpload(e)} accept="image/png, image/jpeg" />
+        <input data-testid="image-upload-input" className="text-xs text-ink-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-ink hover:file:bg-white/15" type="file" onInput={(e) => imageUpload(e)} accept="image/png, image/jpeg" />
       </div>
       {uploadError &&
-        <div data-testid="image-upload-error" className="m-2 text-red-400 text-sm">{uploadError}</div>
+        <div data-testid="image-upload-error" className="field-error">{uploadError}</div>
       }
     </div>
   )
