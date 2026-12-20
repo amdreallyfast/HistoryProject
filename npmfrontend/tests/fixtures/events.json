@@ -18,6 +18,12 @@
       { "Latitude": 43.0, "Longitude": 13.0, "OrderIndex": 2 },
       { "Latitude": 43.0, "Longitude": 12.0, "OrderIndex": 3 }
     ],
-    "Sources": []
+    "Sources": [
+      {
+        "Title": "Fixture Chronicle", "ISBN": null, "Where": null, "Authors": [],
+        "PublicationLBYear": 2000, "PublicationLBMonth": null, "PublicationLBDay": null,
+        "PublicationUBYear": 2000, "PublicationUBMonth": null, "PublicationUBDay": null
+      }
+    ]
   }
 ]

@@ -64,6 +64,9 @@ input[type="checkbox"] {
   .field-invalid {
     @apply border-danger bg-danger/10;
   }
+  .field-invalid:focus {
+    @apply border-danger ring-danger/25;
+  }
 
   .btn {
     @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
@@ -92,6 +95,9 @@ input[type="checkbox"] {
   /* A grouped block inside a section, e.g. one source. */
   .card {
     @apply flex flex-col gap-1 rounded-[10px] bg-white/[0.04] p-3;
+  }
+  .card-invalid {
+    @apply bg-danger/[0.06] ring-1 ring-danger/55;
   }
   /* One group of the editor. Outlined (red) only when it has a problem; no "valid" color. */
   .edit-section {

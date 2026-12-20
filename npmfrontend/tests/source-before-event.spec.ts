@@ -21,6 +21,11 @@ test.beforeEach(async ({ page }) => {
   await page.mouse.click(at.x, at.y)
   await expect(submit(page)).toBeVisible()
 
+  // Everything else Submit requires, so only the source's date decides it.
+  await page.getByTestId('edit-event-title-input').fill('Hastings')
+  await page.getByTestId('edit-tag-input').fill('battle')
+  await page.getByTestId('edit-tag-input').press('Enter')
+  await page.getByPlaceholder(/^Summary/).fill('A battle.')
   await eventYear(page, 0).fill('1066')
   await eventYear(page, 1).fill('1066')
   await page.getByTestId('add-source-button').click()

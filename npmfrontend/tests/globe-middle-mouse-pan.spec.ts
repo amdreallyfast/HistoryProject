@@ -83,7 +83,7 @@ test('middle-button drag starting on a pin in edit mode pans instead of moving t
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
-  await expect(page.getByPlaceholder('Title')).toBeVisible()
+  await expect(page.getByPlaceholder('Title', { exact: true })).toBeVisible()
 
   const rows = page.getByTestId('region-location-row')
   const primaryId = await rows.first().getAttribute('id')

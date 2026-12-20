@@ -36,7 +36,7 @@ test('editing only the title sends the image by reference, not its bytes', async
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
-  await page.getByPlaceholder('Title').fill('Edited title')
+  await page.getByPlaceholder('Title', { exact: true }).fill('Edited title')
   await page.getByTestId('submit-event-button').click()
 
   await expect.poll(() => posted).not.toBeNull()
@@ -112,7 +112,7 @@ test('after submitting a new image, the new revision shows it without downloadin
   const fetchesBeforeUpload = imageFetches
   await page.getByTestId('image-upload-input').setInputFiles('tests/fixtures/images/colloseumStockPhoto.png')
   await expect(page.getByTestId('edit-image-preview')).toBeVisible()
-  await page.getByPlaceholder('Title').fill('With new image')
+  await page.getByPlaceholder('Title', { exact: true }).fill('With new image')
   await page.getByTestId('submit-event-button').click()
 
   await expect(page.getByTestId('details-event-title')).toHaveText('With new image')
@@ -158,7 +158,7 @@ test('revision history is not refetched when the window regains focus, or right 
 
   // Submit: EditEvent fetches the revisions once to confirm; the list shouldn't fetch again.
   await page.getByTestId('edit-event-button').click()
-  await page.getByPlaceholder('Title').fill('Edited title')
+  await page.getByPlaceholder('Title', { exact: true }).fill('Edited title')
   await page.getByTestId('submit-event-button').click()
   await expect(page.getByTestId('revision-row')).toHaveCount(1)
   await page.waitForTimeout(500)

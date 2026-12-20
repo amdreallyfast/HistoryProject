@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { mouseStateActions } from "../../AppState/stateSliceMouseInfo"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
@@ -6,36 +6,14 @@ import { subdivideRegionBoundaries } from "../../GlobeSection/Region/regionSubdi
 import { createDefaultRegionBoundaries } from "../../GlobeSection/Region/regionDefault"
 import { globeInfo, regionInfo } from "../../GlobeSection/constValues"
 import { roundFloat } from "../RoundFloat";
+import { selectEditProblems } from "./editValidation"
 
 export function EditEventRegion() {
   const editState = useSelector((state) => state.editEventReducer)
   const mouseState = useSelector((state) => state.mouseInfoReducer)
   const reduxDispatch = useDispatch()
 
-  const [error, setError] = useState(null)
-
-  // Validation function
-  const isComplete = (primaryLoc) => {
-    if (!primaryLoc || primaryLoc.lat === undefined || primaryLoc.long === undefined) {
-      setError("Missing required value: 'Primary location'")
-      return false
-    }
-    if (primaryLoc.lat === null || primaryLoc.long === null) {
-      setError("Primary location must have valid latitude and longitude")
-      return false
-    }
-    setError(null)
-    return true
-  }
-
-  // Determine border color based on validation state
-  const getBorderClass = () => {
-    if (error) {
-      return "edit-section-invalid"
-    } else {
-      return ""
-    }
-  }
+  const problems = useSelector(selectEditProblems).filter((p) => p.section === "region")
 
   const htmlClass = {
     // Dot color matches the pin on the globe; the selected pin's row is highlighted.
@@ -44,10 +22,6 @@ export function EditEventRegion() {
     RegionBoundary: "row-item flex cursor-pointer items-center gap-2.5 px-2 py-1",
     RegionBoundaryHighlighted: "row-item row-item-selected flex cursor-pointer items-center gap-2.5 px-2 py-1"
   }
-
-  useEffect(() => {
-    isComplete(editState.primaryLoc)
-  }, [editState.primaryLoc])
 
   // Scroll to selected location when selection changes
   useEffect(() => {
@@ -157,7 +131,7 @@ export function EditEventRegion() {
   const locationRows = buildLocationRows()
 
   return (
-    <div className={`edit-section ${getBorderClass()}`}>
+    <div className={`edit-section ${problems.length ? "edit-section-invalid" : ""}`}>
       {/* Header: title and note - always visible */}
       <div className="flex flex-col gap-1">
         <h3 className="section-heading">Where</h3>
@@ -206,7 +180,7 @@ export function EditEventRegion() {
       )}
 
       {/* Error display - renders only if there's an error */}
-      {error && <p className="field-error">{error}</p>}
+      {problems.map((p) => <p key={p.slot} className="field-error">{p.message}</p>)}
     </div>
   )
 }

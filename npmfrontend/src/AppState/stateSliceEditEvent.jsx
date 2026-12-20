@@ -95,6 +95,10 @@ const initialState = {
 
   // Snapshot of the event as it was when Edit was clicked, for change detection
   originalEvent: null,
+
+  // Set while the "Discard your changes?" prompt is open (claudePlans/14): where the user was
+  // going. { eventId } = to that event; {} = just out of the editor. null = no prompt.
+  pendingExit: null,
 }
 
 export const stateSliceEditEvent = createSlice({
@@ -123,6 +127,10 @@ export const stateSliceEditEvent = createSlice({
       // console.log("stateSliceEditEvent.endEditMode")
       return initialState
     },
+
+    requestExit: (state, action) => ({ ...state, pendingExit: action.payload ?? {} }),
+
+    cancelExit: (state) => ({ ...state, pendingExit: null }),
 
     loadEvent: (state, action) => {
       console.log({ "stateSliceEditEvent.loadEvent": action.payload })
@@ -167,7 +175,16 @@ export const stateSliceEditEvent = createSlice({
 
     startNewEvent: (state, action) => {
       let spherePoint = action.payload
-      // Empty snapshot so EditEvent.hasChanges fires as soon as the user types anything.
+      let primaryLoc = {
+        id: spherePoint.id,
+        lat: spherePoint.lat,
+        long: spherePoint.long,
+        x: spherePoint.x,
+        y: spherePoint.y,
+        z: spherePoint.z,
+      }
+      // Empty snapshot except for the pin just placed, so the event counts as changed as soon
+      // as the user enters anything, but leaving right after placing the pin doesn't ask.
       let blankSnapshot = {
         eventId: null,
         title: null,
@@ -184,7 +201,7 @@ export const stateSliceEditEvent = createSlice({
           latestDay: null,
         },
         sources: [],
-        primaryLoc: null,
+        primaryLoc,
         regionBoundaries: [],
       }
       return {
@@ -192,14 +209,7 @@ export const stateSliceEditEvent = createSlice({
         editModeOn: true,
         newEventAwaitingPlacement: false,
         eventId: uuid(),
-        primaryLoc: {
-          id: spherePoint.id,
-          lat: spherePoint.lat,
-          long: spherePoint.long,
-          x: spherePoint.x,
-          y: spherePoint.y,
-          z: spherePoint.z,
-        },
+        primaryLoc,
         originalEvent: blankSnapshot,
       }
     },
@@ -249,6 +259,10 @@ export const stateSliceEditEvent = createSlice({
         imageDataUrl: dataUrl
       }
     },
+
+    // Clears the backend image Id as well as any uploaded bytes: an image loaded by Id has no
+    // bytes here, so clearing only those would change nothing.
+    removeImage: (state) => ({ ...state, imageDataUrl: null, imageId: null }),
 
     setSummary: (state, action) => {
       console.log({ "stateSliceEditEvent.setSummary": action.payload })
