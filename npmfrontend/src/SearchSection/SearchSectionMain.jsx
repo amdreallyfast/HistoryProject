@@ -21,6 +21,9 @@ export function SearchSectionMain() {
   const [upperBoundYear, setUpperBoundYear] = useState()
   /* eslint-enable no-unused-vars */
   const [searchError, setSearchError] = useState(null)
+  const [loading, setLoading] = useState(false)
+  // Only the newest request may update the list (startup load and quick re-clicks overlap).
+  const latestRequestRef = useRef(0)
 
   const selectedEvent = useSelector((state) => state.eventReducer.selectedEvent)
   const allEvents = useSelector((state) => state.eventReducer.allEvents)
@@ -67,18 +70,31 @@ export function SearchSectionMain() {
   }
 
   const onSearchClicked = async () => {
+    const request = ++latestRequestRef.current
     setSearchError(null)
+    setLoading(true)
 
     try {
       const rawEvents = await getRandom(RANDOM_COUNT)
+      if (request !== latestRequestRef.current) return
       const frontendEvents = rawEvents.map(backendToFrontend)
       reduxDispatch(eventStateActions.setAllEvents(frontendEvents))
     }
     catch (error) {
+      if (request !== latestRequestRef.current) return
       console.error({ "SearchSectionMain.onSearchClicked": error.message })
       setSearchError(error.message)
     }
+    finally {
+      if (request === latestRequestRef.current) setLoading(false)
+    }
   }
+
+  // Load a random sample on startup, so the globe and timeline aren't empty until Search.
+  useEffect(() => {
+    onSearchClicked()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, [])
 
   // Bridge globe clicks to event selection. MouseHandler sets pendingGlobeEventSelection
   // with just the eventId; this component owns the full selection logic (sphere point
@@ -142,9 +158,16 @@ export function SearchSectionMain() {
         </label>
       </div>
 
-      <button type='button' data-testid="search-button" className='btn-primary w-full' onClick={onSearchClicked}>
-        Search
+      <button type='button' data-testid="search-button" className='btn-primary w-full' onClick={onSearchClicked} disabled={loading}>
+        {loading && <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-accent-ink/30 border-t-accent-ink" />}
+        {loading ? "Loading…" : "Search"}
       </button>
+
+      {loading && (
+        <p data-testid="search-loading" role="status" className="m-0 text-xs text-ink-faint">
+          Loading events… The server can take a while to wake up.
+        </p>
+      )}
 
       {searchError && (
         <p className="m-0 text-sm text-danger-soft">Error loading events: {searchError}</p>
@@ -154,7 +177,7 @@ export function SearchSectionMain() {
         <>
           <div className="flex items-center justify-between border-t border-white/10 pt-3 text-xs text-ink-faint">
             <span data-testid="search-result-count">{loadedEvents.length} random events</span>
-            <button type='button' data-testid="shuffle-button" className='btn-secondary min-h-7 px-2.5 text-xs' onClick={onSearchClicked}>
+            <button type='button' data-testid="shuffle-button" className='btn-secondary min-h-7 px-2.5 text-xs' onClick={onSearchClicked} disabled={loading}>
               Shuffle
             </button>
           </div>

@@ -20,6 +20,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
+  await expect(page.getByTestId('edit-tag-input')).toBeVisible()
 })
 
 test('Tab and Enter add tags and keep focus; empty Tab moves on', async ({ page }) => {

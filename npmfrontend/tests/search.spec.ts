@@ -45,6 +45,8 @@ test('clicking a result shows the event in the details panel', async ({ page }) 
 })
 
 test('Search asks for 10 random events; Shuffle asks again', async ({ page }) => {
+  // Let the startup load finish first, then count only what Search and Shuffle ask for.
+  await expect(page.getByTestId('search-button')).toHaveText('Search')
   const calls: string[] = []
   page.on('request', (r) => { if (r.url().includes('/api/HistoricalEvent/Get')) calls.push(new URL(r.url()).pathname) })
   await page.getByTestId('search-button').click()
@@ -60,4 +62,26 @@ test('each result has a color swatch and its year', async ({ page }) => {
   const row = page.getByTestId('search-result-item').first()
   await expect(row).toContainText('100–200')
   await expect(row.getByTestId('search-result-swatch')).toHaveCSS('background-color', 'rgb(108, 184, 255)')
+})
+
+test('a random sample loads on startup, with a loading indicator meanwhile', async ({ page }) => {
+  let release: () => void = () => {}
+  const held = new Promise<void>((r) => { release = r })
+  let calls = 0
+  await page.unrouteAll()
+  await page.route(EVENT_LIST, async (route) => {
+    calls++
+    await held
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureEvents) })
+  })
+  await page.goto('/')
+  // No click: the startup load is in flight.
+  await expect(page.getByTestId('search-loading')).toBeVisible()
+  await expect(page.getByTestId('search-button')).toBeDisabled()
+  await expect(page.getByTestId('search-button')).toHaveText('Loading…')
+  release()
+  await expect(page.getByTestId('search-result-item').first()).toBeVisible()
+  await expect(page.getByTestId('search-loading')).toHaveCount(0)
+  await expect(page.getByTestId('search-button')).toHaveText('Search')
+  expect(calls).toBeGreaterThanOrEqual(1)
 })
