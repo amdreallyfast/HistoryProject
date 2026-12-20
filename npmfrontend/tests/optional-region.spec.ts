@@ -151,6 +151,7 @@ test('removing a region submits the event with no region', async ({ page }) => {
 test('the saved-region ghost turns dull red after Remove region', async ({ page }) => {
   await serveEvents(page, fixtureEvents)
   await page.goto('/')
+  await page.waitForFunction(() => window.__globeTest !== undefined)
   await openEditFor(page, fixtureEvents[0].Title)
 
   const eventId = fixtureEvents[0].EventId

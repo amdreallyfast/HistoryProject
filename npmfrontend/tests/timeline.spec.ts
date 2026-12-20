@@ -34,7 +34,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('before a search the timeline invites one', async ({ page }) => {
+test('while nothing is loaded the timeline invites a search', async ({ page }) => {
+  // Events load on startup; make that load fail so nothing is loaded.
+  await page.unroute(EVENT_LIST)
+  await page.route(EVENT_LIST, (r) => r.fulfill({ status: 500, body: 'down' }))
+  await page.reload()
   await expect(page.getByText('Search to see events on the timeline.')).toBeVisible()
   await expect(page.getByTestId('timeline-block')).toHaveCount(0)
 })

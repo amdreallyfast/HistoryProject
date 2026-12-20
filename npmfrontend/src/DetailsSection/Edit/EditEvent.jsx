@@ -17,6 +17,7 @@ import { eventImageQueryKey } from "../../api/useEventImageDataUrl";
 import { frontendToBackend, backendToFrontend } from "../../api/eventMapper";
 import { isDateRangeInverted, isMonthOutOfRange, isDayOutOfRange } from "./detailRestrictions";
 import { isSourceBeforeEvent } from "../../dates/partialDate";
+import { sourcesDiffer } from "./comparableSource";
 
 // Hard-coded until an account system supplies the logged-in user (see TODO.md's account
 // system discussion). Shown read-only in the editor and stored on submit.
@@ -63,21 +64,12 @@ export function EditEvent() {
       if (editState.regionBoundaries[i].long !== orig.regionBoundaries[i].long) return true
     }
 
-    // Compare sources from editSources slice (extract only comparable fields)
+    // Compare sources from editSources slice. sourcesDiffer normalizes both sides: the
+    // editor and the loaded snapshot write empty values differently (null vs "").
     let editSourceKeys = Object.keys(editSources)
     if (editSourceKeys.length !== orig.sources.length) return true
-    let editSourcesArr = editSourceKeys.map(k => {
-      let s = editSources[k]
-      return {
-        title: s.title,
-        isbn: s.isbn,
-        whereInSource: s.whereInSource,
-        publicationTime: s.publicationTime,
-        authors: s.authors,
-      }
-    })
-    for (let i = 0; i < editSourcesArr.length; i++) {
-      if (JSON.stringify(editSourcesArr[i]) !== JSON.stringify(orig.sources[i])) return true
+    for (let i = 0; i < editSourceKeys.length; i++) {
+      if (sourcesDiffer(editSources[editSourceKeys[i]], orig.sources[i])) return true
     }
 
     return false

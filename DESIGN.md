@@ -258,7 +258,7 @@ Antipodal or near-antipodal neighbours are skipped with a `console.error`: their
 
 ### Search Flow
 
-1. User clicks Search (or Shuffle). The text and year inputs are captured but not applied yet.
+1. The page loads a random sample on startup; after that, the user clicks Search (or Shuffle). The text and year inputs are captured but not applied yet. While a load is in flight the Search button shows a spinner ("Loading…") and a status line notes the server may be waking up; only the newest request updates the list.
 2. `SearchSectionMain` fetches `GetRandom/10` (`getRandom` in `api/historyEventApi.js`): 10 random events, latest revision each, no image bytes. Revisit with "event of the day" / real search once there is more data.
 3. `useLoadedEvents` (shared by search and timeline) takes the latest revision per `eventId`, sorts by title, and gives each event a color from `EVENT_COLORS` by position (10 hues, repeating).
 4. All events render as `DisplayRegion` components on the globe and as blocks on the timeline.
