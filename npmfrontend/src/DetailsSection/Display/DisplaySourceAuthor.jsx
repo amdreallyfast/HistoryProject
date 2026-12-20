@@ -1,5 +1,5 @@
 export function DisplaySourceAuthor({ author }) {
   return (
-    <span className="text-white">{author?.name || "NA"}</span>
+    <span className="text-ink-soft">{author?.name || "NA"}</span>
   )
 }

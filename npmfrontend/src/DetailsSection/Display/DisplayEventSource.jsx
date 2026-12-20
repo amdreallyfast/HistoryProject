@@ -3,14 +3,11 @@ import { DisplaySourcePublicationTimeRange } from "./DisplaySourcePublicationTim
 
 export function DisplayEventSource({ source }) {
   return (
-    <div className="m-1">
-      <div>
-        <span className="text-gray-400">Title: </span>
-        <span className="text-white">{source.title || "NA"}</span>
-      </div>
+    <div className="card text-xs text-ink-muted">
+      <div className="text-sm font-semibold text-ink">{source.title || "NA"}</div>
 
       <div>
-        <span className="text-gray-400">Authors: </span>
+        <span>Authors: </span>
         {source.authors?.length > 0
           ? source.authors.map((author, index) => (
               <span key={index}>
@@ -18,21 +15,21 @@ export function DisplayEventSource({ source }) {
                 {index < source.authors.length - 1 && ", "}
               </span>
             ))
-          : <span className="text-white">NA</span>
+          : <span className="text-ink-soft">NA</span>
         }
       </div>
 
       <DisplaySourcePublicationTimeRange source={source} />
 
       <div>
-        <span className="text-gray-400">Where in source: </span>
-        <span className="text-white">{source.whereInSource || "NA"}</span>
+        <span>Where in source: </span>
+        <span className="text-ink-soft">{source.whereInSource || "NA"}</span>
       </div>
 
       {source.isbn && (
         <div>
-          <span className="text-gray-400">ISBN: </span>
-          <span className="text-white">{source.isbn}</span>
+          <span>ISBN: </span>
+          <span className="text-ink-soft">{source.isbn}</span>
         </div>
       )}
     </div>

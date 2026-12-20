@@ -71,6 +71,18 @@ body {
     @apply btn border border-danger/40 bg-transparent text-danger-soft hover:bg-danger/10;
   }
 
+  /* Heading of a group inside a panel (When, Where, Sources...). Groups are separated by
+     spacing, not outlines. */
+  .section-heading {
+    @apply m-0 text-[13px] font-semibold text-ink-soft;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/15 px-2.5 py-0.5 text-xs text-ink;
+  }
+  /* A grouped block inside a section, e.g. one source. */
+  .card {
+    @apply flex flex-col gap-1 rounded-[10px] bg-white/[0.04] p-3;
+  }
   .section-label {
     @apply text-xs uppercase tracking-[0.08em] text-ink-muted;
   }

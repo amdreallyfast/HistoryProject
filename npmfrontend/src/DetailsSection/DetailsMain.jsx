@@ -108,17 +108,9 @@ export function DetailsMain() {
   if (!selectedEventId || selectedEventId < 0) {
     if (newEventAwaitingPlacement) {
       return (
-        <div className="h-full flex flex-col items-center justify-center gap-3">
-          <button
-            className="bg-gray-700 text-white font-bold py-2 px-4 rounded opacity-50 cursor-not-allowed"
-            disabled
-          >
-            Click on globe
-          </button>
-          <button
-            className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded"
-            onClick={() => reduxDispatch(editEventStateActions.endEditMode())}
-          >
+        <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <span className="text-sm text-ink-muted">Click on the globe to place the new event.</span>
+          <button className="btn-quiet" onClick={() => reduxDispatch(editEventStateActions.endEditMode())}>
             Cancel
           </button>
         </div>
@@ -126,21 +118,14 @@ export function DetailsMain() {
     }
 
     return (
-      <div className="h-full flex flex-col items-center justify-center gap-3">
-        <span className="text-gray-400">No event selected</span>
-        <button
-          className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded"
-          onClick={() => reduxDispatch(editEventStateActions.prepareNewEvent())}
-        >
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <span className="text-sm text-ink-muted">No event selected</span>
+        <button className="btn-secondary" onClick={() => reduxDispatch(editEventStateActions.prepareNewEvent())}>
           Create New Event
         </button>
       </div>
     )
   }
 
-  return (
-    <div className="h-full overflow-y-auto">
-      <DisplayEvent />
-    </div>
-  )
+  return <DisplayEvent />
 }

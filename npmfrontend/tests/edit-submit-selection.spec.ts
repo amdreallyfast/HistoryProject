@@ -79,7 +79,7 @@ test('successful submit shows the overlay, then the new revision in place (insta
   // The revision-history list shows BOTH revisions immediately (no separate refetch wait),
   // with the new Rev 2 highlighted as the current revision.
   await expect(page.getByTestId('revision-row')).toHaveCount(2)
-  await expect(page.getByTestId('revision-row').filter({ hasText: 'Rev 2' })).toHaveClass(/bg-gray-600/)
+  await expect(page.getByTestId('revision-row').filter({ hasText: 'Rev 2' })).toHaveAttribute('aria-current', 'true')
 })
 
 test('a failed Create keeps the edit panel open with an error and commits nothing', async ({ page }) => {
