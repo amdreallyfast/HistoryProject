@@ -209,19 +209,19 @@ export function EditEventTime() {
   const getBorderClass = () => {
     const hasErrors = earliestError || latestError
     if (hasErrors) {
-      return "border-red-500 border-opacity-80 border-2"
+      return "edit-section-invalid"
     } else {
-      return "border-green-600 border-opacity-80 border-2"
+      return ""
     }
   }
 
   return (
-    <div className={`flex flex-col m-1 rounded-md ${getBorderClass()}`}>
-      <h3 className="text-white font-medium">Event time</h3>
+    <div className={`edit-section ${getBorderClass()}`}>
+      <h3 className="section-heading">When</h3>
 
       {/* Exact date toggle */}
-      <label className="flex items-center justify-between m-1">
-        <span className="text-white text-sm">Exact date</span>
+      <label className="flex items-center justify-between">
+        <span className="text-sm text-ink-muted">Exact date</span>
         <input
           data-testid="event-exact-date-checkbox"
           type="checkbox"
@@ -232,26 +232,26 @@ export function EditEventTime() {
       </label>
 
       {/* Earliest subsection (the only date row in exact mode) */}
-      <div className="m-1">
-        <span className="text-white text-sm text-left block">{exactDate ? "Date:" : "Earliest possible:"}</span>
-        <div className="grid grid-cols-3 gap-1">
-          <input ref={earliestYearInputRef} className="text-black text-center rounded-md border border-gray-300 px-2 py-1" type="text" value={earliestYear} onChange={onEarliestYearChanged} placeholder="YYYY (ex: -500)" />
-          <input ref={earliestMonthInputRef} className="text-black text-center rounded-md border border-gray-300 px-2 py-1" type="text" value={earliestMonth} onChange={onEarliestMonthChanged} placeholder="MM (optional)" />
-          <input ref={earliestDayInputRef} className="text-black text-center rounded-md border border-gray-300 px-2 py-1" type="text" value={earliestDay} onChange={onEarliestDayChanged} placeholder="DD (optional)" />
+      <div>
+        <span className="mb-1 block text-xs text-ink-muted">{exactDate ? "Date:" : "Earliest possible:"}</span>
+        <div className="grid grid-cols-3 gap-2">
+          <input ref={earliestYearInputRef} className="field min-w-0 text-center" type="text" value={earliestYear} onChange={onEarliestYearChanged} placeholder="YYYY (ex: -500)" />
+          <input ref={earliestMonthInputRef} className="field min-w-0 text-center" type="text" value={earliestMonth} onChange={onEarliestMonthChanged} placeholder="MM (optional)" />
+          <input ref={earliestDayInputRef} className="field min-w-0 text-center" type="text" value={earliestDay} onChange={onEarliestDayChanged} placeholder="DD (optional)" />
         </div>
-        <label className="text-red-500 text-sm mt-1 block text-left">{earliestError}</label>
+        {earliestError && <p className="field-error mt-1">{earliestError}</p>}
       </div>
 
       {/* Latest subsection — hidden in exact mode (begin==end is mirrored automatically) */}
       {!exactDate && (
-        <div className="m-1" data-testid="event-latest-subsection">
-          <span className="text-white text-sm text-left block">Latest possible:</span>
-          <div className="grid grid-cols-3 gap-1">
-            <input ref={latestYearInputRef} className="text-black text-center rounded-md border border-gray-300 px-2 py-1" type="text" value={latestYear} onChange={onLatestYearChanged} placeholder="YYYY (ex: -500)" />
-            <input ref={latestMonthInputRef} className="text-black text-center rounded-md border border-gray-300 px-2 py-1" type="text" value={latestMonth} onChange={onLatestMonthChanged} placeholder="MM (optional)" />
-            <input ref={latestDayInputRef} className="text-black text-center rounded-md border border-gray-300 px-2 py-1" type="text" value={latestDay} onChange={onLatestDayChanged} placeholder="DD (optional)" />
+        <div data-testid="event-latest-subsection">
+          <span className="mb-1 block text-xs text-ink-muted">Latest possible:</span>
+          <div className="grid grid-cols-3 gap-2">
+            <input ref={latestYearInputRef} className="field min-w-0 text-center" type="text" value={latestYear} onChange={onLatestYearChanged} placeholder="YYYY (ex: -500)" />
+            <input ref={latestMonthInputRef} className="field min-w-0 text-center" type="text" value={latestMonth} onChange={onLatestMonthChanged} placeholder="MM (optional)" />
+            <input ref={latestDayInputRef} className="field min-w-0 text-center" type="text" value={latestDay} onChange={onLatestDayChanged} placeholder="DD (optional)" />
           </div>
-          <label className="text-red-500 text-sm mt-1 block text-left">{latestError}</label>
+          {latestError && <p className="field-error mt-1">{latestError}</p>}
         </div>
       )}
     </div>

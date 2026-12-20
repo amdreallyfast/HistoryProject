@@ -98,11 +98,7 @@ export function DetailsMain() {
   const reduxDispatch = useDispatch()
 
   if (editModeOn) {
-    return (
-      <div className="h-full overflow-y-auto">
-        <EditEvent />
-      </div>
-    )
+    return <EditEvent />
   }
 
   if (!selectedEventId || selectedEventId < 0) {

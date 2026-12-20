@@ -57,7 +57,7 @@ export function EditSource({
 
   const evaluateTitleComplete = () => {
     // assume bad
-    titleContainerRef.current.style.border = "2px solid red"
+    titleContainerRef.current.style.outline = "1px solid rgb(255 122 122 / 0.55)"
 
     if (!titleTextBoxRef.current.value) {
       setTitleError("Missing title")
@@ -66,7 +66,7 @@ export function EditSource({
 
     // Ok
     setTitleError("")
-    titleContainerRef.current.style.border = "2px solid transparent"
+    titleContainerRef.current.style.outline = "none"
   }
 
   const onTitleChanged = (e) => {
@@ -293,11 +293,11 @@ export function EditSource({
 
   return (
     <div>
-      <div key={editId} className={`flex flex-col m-1 `}>
+      <div key={editId} className="flex flex-col gap-1">
         {/* Header */}
         <div className="flex flex-row-reverse">
           {/* Delete */}
-          <button type="button" className="inline-flex items-center rounded-md bg-gray-600 hover:bg-gray-800 dark:bg-gray-800 dark:hover:bg-gray-700" onClick={(e) => onDeleteClicked(e)}>
+          <button type="button" className="btn-icon hover:bg-danger/25" aria-label="Delete source" onClick={(e) => onDeleteClicked(e)}>
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -307,26 +307,26 @@ export function EditSource({
         </div>
 
         <details className="w-full" open>
-          <summary className="text-left" data-testid="source-summary">
+          <summary className="cursor-pointer text-left text-sm font-semibold" data-testid="source-summary">
             {editSource?.title ? editSource.title : "<no title>"}
           </summary>
           <div>
             {/* Title */}
-            <div ref={titleContainerRef} className="flex flex-col m-1">
+            <div ref={titleContainerRef} className="mt-2 flex flex-col gap-1 rounded-lg p-1">
               {/* header */}
-              <label className="text-left text-lg">Title</label>
+              <label className="text-xs text-ink-muted">Title</label>
 
               {/* content */}
               <textarea
                 ref={titleTextBoxRef}
-                className="ml-1 text-black"
+                className="field resize-y"
                 rows={2}
                 maxLength={detailRestrictions.maxSourceTitleLength}
                 placeholder={`Title (max ${detailRestrictions.maxSourceTitleLength})`}
                 onChange={onTitleChanged} />
 
               {/* char count */}
-              <label className="text-right">{titleLength}/{detailRestrictions.maxSourceTitleLength}</label>
+              <label className="field-hint text-right">{titleLength}/{detailRestrictions.maxSourceTitleLength}</label>
             </div>
           </div>
 

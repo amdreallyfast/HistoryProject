@@ -94,15 +94,15 @@ export function EditSourcePublicationTimeRange({
   const [exactDate, setExactDate] = useState(false)
 
   // const setLowerBoundErrorStyle = () => {
-  //   pubDateLowerBoundContainerRef.current.style.border = "2px solid red"
+  //   pubDateLowerBoundContainerRef.current.style.outline = "1px solid rgb(255 122 122 / 0.55)"
   // }
 
   // const clearLowerBoundErrorStyle = () => {
-  //   pubDateLowerBoundContainerRef.current.style.border = "2px solid transparent"
+  //   pubDateLowerBoundContainerRef.current.style.outline = "none"
   // }
 
   const evaluateLowerBoundComplete = () => {
-    pubDateLowerBoundContainerRef.current.style.border = "2px solid red"
+    pubDateLowerBoundContainerRef.current.style.outline = "1px solid rgb(255 122 122 / 0.55)"
 
     let year = pubDateLowerBoundYearRef.current.value
     if (isNaN(Number(year))) {
@@ -140,7 +140,7 @@ export function EditSourcePublicationTimeRange({
       return false
     }
 
-    pubDateLowerBoundContainerRef.current.style.border = "2px solid transparent"
+    pubDateLowerBoundContainerRef.current.style.outline = "none"
     setLowerBoundError("")
     return true
   }
@@ -252,7 +252,7 @@ export function EditSourcePublicationTimeRange({
   const pubDateUpperBoundContainerRef = useRef()
 
   const evaluateUpperBoundComplete = () => {
-    pubDateUpperBoundContainerRef.current.style.border = "2px solid red"
+    pubDateUpperBoundContainerRef.current.style.outline = "1px solid rgb(255 122 122 / 0.55)"
 
     let year = pubDateUpperBoundYearRef.current.value
     if (isNaN(Number(year))) {
@@ -290,7 +290,7 @@ export function EditSourcePublicationTimeRange({
       return false
     }
 
-    pubDateUpperBoundContainerRef.current.style.border = "2px solid transparent"
+    pubDateUpperBoundContainerRef.current.style.outline = "none"
     setUpperBoundError("")
 
     if (isDateRangeInverted(
@@ -299,7 +299,7 @@ export function EditSourcePublicationTimeRange({
       pubDateLowerBoundDayRef.current.value,
       year, month, day
     )) {
-      pubDateUpperBoundContainerRef.current.style.border = "2px solid red"
+      pubDateUpperBoundContainerRef.current.style.outline = "1px solid rgb(255 122 122 / 0.55)"
       setRangeError("Latest cannot be earlier than earliest")
       return false
     }
@@ -348,14 +348,14 @@ export function EditSourcePublicationTimeRange({
   ])
 
   return (
-    <div className="flex flex-col m-1">
+    <div className="mt-2 flex flex-col gap-1.5">
       {/* Many sources predate any formal publishing, so "publication date" is a misnomer. */}
-      <label className="text-left text-lg">Estimated date of writing</label>
-      <span className="text-left text-sm text-gray-400 ml-1">Publication date is close enough, if available.</span>
+      <label className="text-xs text-ink-muted">Estimated date of writing</label>
+      <span className="field-hint">Publication date is close enough, if available.</span>
 
       {/* Exact date toggle */}
-      <label className="flex items-center justify-between p-1">
-        <span>Exact date</span>
+      <label className="flex items-center justify-between">
+        <span className="text-xs text-ink-muted">Exact date</span>
         <input
           data-testid="source-exact-date-checkbox"
           type="checkbox"
@@ -366,32 +366,32 @@ export function EditSourcePublicationTimeRange({
       </label>
 
       {/* Earliest (the only date row in exact mode) */}
-      <div ref={pubDateLowerBoundContainerRef} className="flex flex-col p-1">
-        <label className="text-left">{exactDate ? "Date" : "Earliest possible"}</label>
-        <div className="grid grid-cols-3 auto-rows-min gap-1">
-          <input ref={pubDateLowerBoundYearRef} className="text-black" type="text" placeholder="YYYY" onChange={onPubDateLowerBoundYearChanged}></input>
-          <input ref={pubDateLowerBoundMonthRef} className="text-black" type="text" placeholder="MM (optional)" onChange={onPubDateLowerBoundMonthChanged}></input>
-          <input ref={pubDateLowerBoundDayRef} className="text-black" type="text" placeholder="DD (optional)" onChange={onPubDateLowerBoundDayChanged}></input>
+      <div ref={pubDateLowerBoundContainerRef} className="flex flex-col gap-1 rounded-lg p-1">
+        <label className="text-xs text-ink-muted">{exactDate ? "Date" : "Earliest possible"}</label>
+        <div className="grid auto-rows-min grid-cols-3 gap-2">
+          <input ref={pubDateLowerBoundYearRef} className="field min-w-0 text-center" type="text" placeholder="YYYY" onChange={onPubDateLowerBoundYearChanged}></input>
+          <input ref={pubDateLowerBoundMonthRef} className="field min-w-0 text-center" type="text" placeholder="MM (optional)" onChange={onPubDateLowerBoundMonthChanged}></input>
+          <input ref={pubDateLowerBoundDayRef} className="field min-w-0 text-center" type="text" placeholder="DD (optional)" onChange={onPubDateLowerBoundDayChanged}></input>
         </div>
-        <label className="text-left text-red-500">{lowerBoundError}</label>
+        {lowerBoundError && <p className="field-error">{lowerBoundError}</p>}
       </div>
 
       {/* Latest — hidden in exact mode (begin==end is mirrored automatically) */}
       {!exactDate && (
-        <div ref={pubDateUpperBoundContainerRef} className="flex flex-col p-1" data-testid="source-latest-subsection">
-          <label className="text-left">Latest possible</label>
-          <div className="grid grid-cols-3 auto-rows-min gap-1">
-            <input ref={pubDateUpperBoundYearRef} className="text-black" type="text" placeholder="YYYY" onChange={onPubDateUpperBoundYearChanged}></input>
-            <input ref={pubDateUpperBoundMonthRef} className="text-black" type="text" placeholder="MM (optional)" onChange={onPubDateUpperBoundMonthChanged}></input>
-            <input ref={pubDateUpperBoundDayRef} className="text-black" type="text" placeholder="DD (optional)" onChange={onPubDateUpperBoundDayChanged}></input>
+        <div ref={pubDateUpperBoundContainerRef} className="flex flex-col gap-1 rounded-lg p-1" data-testid="source-latest-subsection">
+          <label className="text-xs text-ink-muted">Latest possible</label>
+          <div className="grid auto-rows-min grid-cols-3 gap-2">
+            <input ref={pubDateUpperBoundYearRef} className="field min-w-0 text-center" type="text" placeholder="YYYY" onChange={onPubDateUpperBoundYearChanged}></input>
+            <input ref={pubDateUpperBoundMonthRef} className="field min-w-0 text-center" type="text" placeholder="MM (optional)" onChange={onPubDateUpperBoundMonthChanged}></input>
+            <input ref={pubDateUpperBoundDayRef} className="field min-w-0 text-center" type="text" placeholder="DD (optional)" onChange={onPubDateUpperBoundDayChanged}></input>
           </div>
-          <label className="text-left text-red-500">{upperBoundError}</label>
-          <label className="text-left text-red-500">{rangeError}</label>
+          {upperBoundError && <p className="field-error">{upperBoundError}</p>}
+          {rangeError && <p className="field-error">{rangeError}</p>}
         </div>
       )}
 
       {sourceBeforeEvent && (
-        <label data-testid="source-before-event-error" className="text-left text-red-500 p-1">
+        <label data-testid="source-before-event-error" className="field-error">
           {sourceBeforeEventMessage}
         </label>
       )}

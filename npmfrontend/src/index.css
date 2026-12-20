@@ -23,6 +23,16 @@ body {
   @apply bg-[#03050b] font-sans text-ink;
 }
 
+/* Thin, faint scrollbars that suit the dark glass (the default is a bright gray bar). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+}
+
+input[type="checkbox"] {
+  accent-color: theme("colors.accent.DEFAULT");
+}
+
 @layer components {
   .glass {
     background-color: rgb(var(--glass-tint) / var(--glass-rest));
@@ -82,6 +92,23 @@ body {
   /* A grouped block inside a section, e.g. one source. */
   .card {
     @apply flex flex-col gap-1 rounded-[10px] bg-white/[0.04] p-3;
+  }
+  /* One group of the editor. Outlined (red) only when it has a problem; no "valid" color. */
+  .edit-section {
+    @apply flex flex-col gap-2 rounded-[10px] border border-transparent p-3 text-left;
+  }
+  .edit-section-invalid {
+    @apply border-danger/55 bg-danger/[0.06];
+  }
+  .field-error {
+    @apply m-0 text-xs text-danger-soft;
+  }
+  .field-hint {
+    @apply text-xs text-ink-faint;
+  }
+  /* Square icon button (delete, edit) */
+  .btn-icon {
+    @apply inline-flex size-7 items-center justify-center rounded-md bg-white/[0.06] text-ink transition-colors hover:bg-white/15;
   }
   .section-label {
     @apply text-xs uppercase tracking-[0.08em] text-ink-muted;

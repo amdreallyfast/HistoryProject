@@ -24,10 +24,10 @@ export function EditEventType() {
   }
 
   return (
-    <div className="flex flex-col m-1 p-2 rounded-md border-2 border-gray-600">
+    <div className="edit-section">
       <div>
         <label className="flex items-center justify-between">
-          <span className="text-white">This event is the creation of a record</span>
+          <span className="text-sm text-ink">This event is the creation of a record</span>
           <input
             type="checkbox"
             checked={isCreationOfSource}
