@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useSelector } from "react-redux"
-import { login } from "../api/accountApi"
+import { AccountError, login } from "../api/accountApi"
 import { CodeField, FormButtons, FormError, RecoveryCodeField, SecretField, TextField } from "./formParts"
 import { useFinishSignIn } from "./useFinishSignIn"
 import { useSubmit } from "./useSubmit"
@@ -26,6 +26,11 @@ export function SignInForm() {
           recoveryCode: step === "recovery" ? code : undefined,
         })
       } catch (err) {
+        if (step === "code" && !(err instanceof AccountError)) {
+          // The code will have run out by the time the server is back.
+          setCode("")
+          throw new AccountError("NoAnswer", "The server didn't answer. It may be starting up. Try again in a moment, with the code your app shows then.")
+        }
         if (err.code !== "RequiresTwoFactor") throw err
         setStep("code")
         return
