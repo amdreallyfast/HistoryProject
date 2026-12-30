@@ -1,0 +1,68 @@
+import { clearTokens, fetchWithLogin, saveTokens } from "./loginTokens"
+
+const url = (path) => `${import.meta.env.VITE_API_BASE_URL}/api/Account/${path}`
+
+// A refusal the server explained. `code` is its fixed word for it, e.g. "RequiresTwoFactor".
+export class AccountError extends Error {
+  constructor(code, message) {
+    super(message)
+    this.name = "AccountError"
+    this.code = code
+  }
+}
+
+const post = (body) => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body ?? {}),
+})
+
+async function throwIfRefused(resp) {
+  if (resp.ok) return resp
+  const body = await resp.json().catch(() => null)
+  throw new AccountError(body?.Error ?? "Unknown", body?.Message ?? `The server answered with an error (${resp.status}).`)
+}
+
+// Code fields are only sent when given; the server says "RequiresTwoFactor" if one is needed.
+export async function login({ email, password, twoFactorCode, recoveryCode }) {
+  const resp = await throwIfRefused(await fetch(url("Login"), post({
+    Email: email, Password: password, TwoFactorCode: twoFactorCode, RecoveryCode: recoveryCode,
+  })))
+  saveTokens(await resp.json())
+}
+
+export function logout() {
+  clearTokens()
+}
+
+export async function createOwnerAccount({ setupCode, email, password, displayName }) {
+  await throwIfRefused(await fetch(url("Setup"), post({
+    SetupCode: setupCode, Email: email, Password: password, DisplayName: displayName,
+  })))
+}
+
+export async function getAccount() {
+  const info = await (await throwIfRefused(await fetchWithLogin(url("Me")))).json()
+  return {
+    email: info.Email,
+    displayName: info.DisplayName,
+    twoFactorEnabled: info.TwoFactorEnabled,
+    recoveryCodesLeft: info.RecoveryCodesLeft,
+  }
+}
+
+export async function getTwoFactorSetup() {
+  const setup = await (await throwIfRefused(await fetchWithLogin(url("TwoFactor/Setup"), post()))).json()
+  return { sharedKey: setup.SharedKey, authenticatorUri: setup.AuthenticatorUri }
+}
+
+// Turning on 2FA ends older logins, so the server returns a new one.
+export async function enableTwoFactor(code) {
+  const resp = await throwIfRefused(await fetchWithLogin(url("TwoFactor/Enable"), post({ Code: code })))
+  saveTokens(await resp.json())
+}
+
+export async function createRecoveryCodes() {
+  const resp = await throwIfRefused(await fetchWithLogin(url("TwoFactor/RecoveryCodes"), post()))
+  return (await resp.json()).Codes
+}

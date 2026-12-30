@@ -4,6 +4,7 @@ import { stateSliceEditEvent } from "./stateSliceEditEvent";
 import { stateSliceMouseInfo } from "./stateSliceMouseInfo";
 import { stateSliceSelectedEvent } from "./stateSliceSelectedEvent";
 import { stateSliceEditSources } from "./stateSliceEditSources";
+import { stateSliceAccount } from "./stateSliceAccount";
 
 export const stateStore = configureStore({
   reducer: {
@@ -11,6 +12,7 @@ export const stateStore = configureStore({
     editEventReducer: stateSliceEditEvent.reducer,
     editSources: stateSliceEditSources.reducer,
     mouseInfoReducer: stateSliceMouseInfo.reducer,
-    selectedEventReducer: stateSliceSelectedEvent.reducer
+    selectedEventReducer: stateSliceSelectedEvent.reducer,
+    accountReducer: stateSliceAccount.reducer
   }
 })

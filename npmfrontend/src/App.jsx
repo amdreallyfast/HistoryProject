@@ -3,6 +3,7 @@ import { SearchSectionMain } from './SearchSection/SearchSectionMain'
 import { GlobeSectionMain } from "./GlobeSection/GlobeSectionMain"
 import { DetailsMain } from './DetailsSection/DetailsMain'
 import { Timeline } from './Timeline/Timeline'
+import { AccountDialog } from './Account/AccountDialog'
 import './App.css'
 
 // Layout (claudePlans/13): the globe canvas fills the window and the panels float over it as
@@ -34,6 +35,7 @@ function App() {
           <Timeline />
         </section>
       </div>
+      <AccountDialog />
     </div>
   )
 }

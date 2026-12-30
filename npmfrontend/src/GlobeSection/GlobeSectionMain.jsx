@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { Suspense, useRef } from "react"
 import { MOUSE } from "three"
 import { useDispatch, useSelector } from "react-redux"
 import { Canvas } from '@react-three/fiber'
@@ -127,9 +127,14 @@ export function GlobeSectionMain({ freeAreaRef }) {
         <ViewOffset freeAreaRef={freeAreaRef} />
         <CameraDragLock />
         <EditCursor />
-        {!import.meta.env.PROD && <GlobeTestHook />}
         <spotLight position={[10, 15, 10]} angle={0.3} intensity={0.2} />
-        <Scene />
+        {/* Waits here for the earth texture. Without this boundary, Canvas holds back updates to the
+            whole page while it loads, which wiped text typed into the sign-in form. */}
+        <Suspense fallback={null}>
+          <Scene />
+          {/* In here so that tests, which wait for it, find the globe loaded. */}
+          {!import.meta.env.PROD && <GlobeTestHook />}
+        </Suspense>
       </Canvas>
     </div>
   )

@@ -1,0 +1,186 @@
+import { test, expect, type Page } from '@playwright/test'
+import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
+
+// Signing in, 2FA setup and staying signed in (claudePlans/15), against a small stand-in for
+// api/Account. The real one is covered by the backend's AccountTests.
+
+const PASSWORD = 'correct horse battery'
+const CODE = '123456'
+const RECOVERY_CODE = 'AAAAA-BBBBB'
+
+type Server = { twoFactor: boolean; recoveryCodesLeft: number; exists: boolean; loginEnded: boolean; createAuth: (string | undefined)[]; refreshes: number }
+let server: Server
+
+const button = (page: Page) => page.getByTestId('account-button')
+const dialog = (page: Page) => page.getByTestId('account-dialog')
+const tokens = () => ({ tokenType: 'Bearer', accessToken: 'access', refreshToken: 'refresh', expiresIn: 3600 })
+
+test.beforeEach(async ({ page }) => {
+  server = { twoFactor: true, recoveryCodesLeft: 10, exists: true, loginEnded: false, createAuth: [], refreshes: 0 }
+  await page.route(EVENT_LIST, (r) => r.fulfill({ json: [fixtureEvents[0]] }))
+  await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (r) => r.fulfill({ json: [fixtureEvents[0]] }))
+  await page.route('**/api/HistoricalEvent/GetImage/**', (r) => r.fulfill({ status: 404 }))
+  await page.route('**/api/HistoricalEvent/Create', (r) => {
+    server.createAuth.push(r.request().headers()['authorization'])
+    return r.fulfill({ json: {} })
+  })
+  await page.route('**/api/Account/**', (r) => {
+    const refuse = (status: number, Error: string) => r.fulfill({ status, json: { Error, Message: `refused: ${Error}` } })
+    const body = r.request().postDataJSON()
+    switch (r.request().url().split('/api/Account/')[1]) {
+      case 'Setup':
+        if (body.SetupCode !== 'the-setup-code') return refuse(403, 'WrongSetupCode')
+        server.exists = true
+        return r.fulfill({ status: 200 })
+      case 'Login':
+        if (!server.exists || body.Password !== PASSWORD) return refuse(401, 'WrongLogin')
+        if (server.twoFactor && !body.TwoFactorCode && !body.RecoveryCode) return refuse(401, 'RequiresTwoFactor')
+        if (server.twoFactor && body.TwoFactorCode !== CODE && body.RecoveryCode !== RECOVERY_CODE) return refuse(401, 'WrongCode')
+        server.loginEnded = false
+        return r.fulfill({ json: tokens() })
+      case 'Refresh':
+        server.refreshes++
+        return server.loginEnded ? refuse(401, 'LoginExpired') : r.fulfill({ json: tokens() })
+      case 'Me':
+        if (!r.request().headers()['authorization']) return r.fulfill({ status: 401 })
+        return r.fulfill({ json: { Email: 'owner@example.com', DisplayName: 'owner', IsAdmin: true, TwoFactorEnabled: server.twoFactor, RecoveryCodesLeft: server.recoveryCodesLeft } })
+      case 'TwoFactor/Setup':
+        return r.fulfill({ json: { SharedKey: 'ABCDEFGH', AuthenticatorUri: 'otpauth://totp/x?secret=ABCDEFGH' } })
+      case 'TwoFactor/Enable':
+        if (body.Code !== CODE) return refuse(422, 'WrongCode')
+        server.twoFactor = true
+        return r.fulfill({ json: tokens() })
+      case 'TwoFactor/RecoveryCodes':
+        server.recoveryCodesLeft = 10
+        return r.fulfill({ json: { Codes: [RECOVERY_CODE, 'CCCCC-DDDDD'] } })
+    }
+    return r.fulfill({ status: 404 })
+  })
+})
+
+const enterPassword = async (page: Page, password = PASSWORD) => {
+  await dialog(page).getByLabel('Email').fill('owner@example.com')
+  await dialog(page).getByLabel('Password').fill(password)
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click()
+}
+const signIn = async (page: Page) => {
+  await button(page).click()
+  await enterPassword(page)
+  await page.getByTestId('two-factor-code').fill(CODE)
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click()
+  await expect(button(page)).toHaveText('owner')
+  await expect(dialog(page)).toHaveCount(0)
+}
+// As if the browser was closed for a while: the stored access token has run out.
+const expireAccessToken = (page: Page) => page.evaluate(() => {
+  const login = JSON.parse(localStorage.getItem('historyproject.login')!)
+  localStorage.setItem('historyproject.login', JSON.stringify({ ...login, expiresAt: 0 }))
+})
+
+test('signing in asks for the code after the password, and survives a reload', async ({ page }) => {
+  await page.goto('/')
+  await expect(button(page)).toHaveText('Sign in')
+  await signIn(page)
+  await page.reload()
+  await expect(button(page)).toHaveText('owner')
+  expect(server.refreshes).toBe(0)
+})
+
+test('a wrong password and a wrong code show the reason', async ({ page }) => {
+  await page.goto('/')
+  await button(page).click()
+  await enterPassword(page, 'wrong')
+  await expect(page.getByTestId('account-error')).toHaveText('refused: WrongLogin')
+  await enterPassword(page)
+  await page.getByTestId('two-factor-code').fill('000000')
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByTestId('account-error')).toHaveText('refused: WrongCode')
+})
+
+test('a recovery code signs in instead of the app', async ({ page }) => {
+  await page.goto('/')
+  await button(page).click()
+  await enterPassword(page)
+  await page.getByRole('button', { name: 'Use a recovery code instead' }).click()
+  await dialog(page).getByLabel('Recovery code').fill(RECOVERY_CODE)
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click()
+  await expect(button(page)).toHaveText('owner')
+})
+
+test('a later visit renews the login by itself', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await expireAccessToken(page)
+  await page.reload()
+  await expect(button(page)).toHaveText('owner')
+  expect(server.refreshes).toBe(1)
+})
+
+test('after too long away you are signed out, without a window in the way', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await expireAccessToken(page)
+  server.loginEnded = true
+  await page.reload()
+  await expect(button(page)).toHaveText('Sign in')
+  await expect(dialog(page)).toHaveCount(0)
+})
+
+test('signing out forgets the login', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await button(page).click()
+  await dialog(page).getByRole('button', { name: 'Sign out' }).click()
+  await expect(button(page)).toHaveText('Sign in')
+  await page.reload()
+  await expect(button(page)).toHaveText('Sign in')
+})
+
+test('the ?setup page creates the account, then sets up 2FA and recovery codes', async ({ page }) => {
+  Object.assign(server, { exists: false, twoFactor: false, recoveryCodesLeft: 0 })
+  await page.goto('/?setup')
+  await dialog(page).getByLabel('Setup code').fill('the-setup-code')
+  await dialog(page).getByLabel('Email').fill('owner@example.com')
+  await dialog(page).getByLabel('Public name').fill('owner')
+  await dialog(page).getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await dialog(page).getByLabel('Password again').fill('something else')
+  await dialog(page).getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByTestId('account-error')).toHaveText('The two passwords are not the same.')
+  await dialog(page).getByLabel('Password again').fill(PASSWORD)
+  await dialog(page).getByRole('button', { name: 'Create account' }).click()
+
+  await expect(page.getByTestId('two-factor-qr').locator('svg')).toBeVisible()
+  await expect(page.getByTestId('two-factor-key')).toHaveText('ABCD EFGH')
+  expect(new URL(page.url()).search).toBe('')
+  await page.getByTestId('two-factor-code').fill(CODE)
+  await dialog(page).getByRole('button', { name: 'Turn on' }).click()
+
+  await dialog(page).getByRole('button', { name: 'Create codes' }).click()
+  await expect(page.getByTestId('recovery-codes').getByRole('listitem')).toHaveCount(2)
+  await dialog(page).getByRole('button', { name: "I've saved them" }).click()
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(button(page)).toHaveText('owner')
+})
+
+test('if the login ends during an edit, you sign in over the editor and lose nothing', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await page.getByTestId('search-result-item').first().click()
+  await page.getByTestId('edit-event-button').click()
+  await page.getByTestId('edit-event-title-input').fill('Half-finished')
+  await expireAccessToken(page)
+  server.loginEnded = true
+
+  await page.getByTestId('submit-event-button').click()
+  await expect(page.getByTestId('login-ended')).toBeVisible()
+  expect(server.createAuth).toEqual([])
+
+  await enterPassword(page)
+  await page.getByTestId('two-factor-code').fill(CODE)
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click()
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.getByTestId('edit-event-title-input')).toHaveValue('Half-finished')
+  await page.getByTestId('submit-event-button').click()
+  await expect.poll(() => server.createAuth).toEqual(['Bearer access'])
+})
