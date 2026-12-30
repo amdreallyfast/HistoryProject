@@ -1,8 +1,11 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using WebAPI;
+using WebAPI.Accounts;
 using WebAPI.ModelDTOs;
 using WebAPI.Models;
 using WebAPI.Validation;
@@ -264,8 +267,19 @@ namespace WebAPI.Controllers
 
         [Route("Create")]
         [HttpPost]
+        [Authorize(AccountSetup.CanEdit)]
         public async Task<ActionResult<CreatedRevision>> Create(Event e)
         {
+            // Read from the database rather than the token: the name may have changed, or the
+            // account may be gone, since the token was issued.
+            var author = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var authorId)
+                ? await dbContext.Users.FindAsync(authorId)
+                : null;
+            if (author is null)
+            {
+                return Unauthorized();
+            }
+
             // The client is untrusted: every rule the UI enforces is re-enforced here before
             // anything is persisted. See EventValidation for what is checked and why.
             var validationError = EventValidation.Validate(e);
@@ -332,6 +346,8 @@ namespace WebAPI.Controllers
             e.Revision = (highestRevision ?? 0) + 1;
             e.Id = Guid.NewGuid();
             e.RevisionDateTime = DateTime.UtcNow;
+            e.RevisionAuthor = author.DisplayName;
+            e.RevisionAuthorId = author.Id;
 
             // IMAGE SHARING (claudePlans/8). Revisions are full snapshots, but an image that
             // didn't change is shared with earlier revisions instead of stored again, so an edit
@@ -392,6 +408,7 @@ namespace WebAPI.Controllers
 
         [Route("Update")]
         [HttpPost]
+        [Authorize(AccountSetup.CanEdit)]
         public async Task<ActionResult<Event>> Update(Event e)
         {
             var existingEvent = await dbContext.Events
@@ -425,12 +442,12 @@ namespace WebAPI.Controllers
 
         [Route("Delete/{eventId}")]
         [HttpDelete]
+        [Authorize(AccountSetup.CanDelete)]
         public async Task<ActionResult> Delete(Guid eventId)
         {
             // There is no user-facing delete: the app is append-only (editing always creates a
-            // new revision), so this endpoint exists purely for test/admin cleanup. Until a real
-            // account/permission system exists, gate it to dev/test environments so prod events
-            // cannot be destroyed through the public API. (TODO: replace with admin permission.)
+            // new revision), so this endpoint exists purely for test/admin cleanup. It needs an admin
+            // login, and is still kept out of production, where nothing should erase history.
             if (!webHostEnvironment.IsDevelopment() && !webHostEnvironment.IsTesting())
             {
                 return StatusCode(StatusCodes.Status403Forbidden,

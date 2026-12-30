@@ -7,7 +7,7 @@ import { useSubmit } from "./useSubmit"
 
 // Email and password first; the code is asked for only once those are right.
 export function SignInForm() {
-  const loginEnded = useSelector((state) => state.accountReducer.loginEnded)
+  const { loginEnded, neededToEdit } = useSelector((state) => state.accountReducer)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [step, setStep] = useState("password") // "password", "code" or "recovery"
@@ -46,6 +46,10 @@ export function SignInForm() {
         <p data-testid="login-ended" className="m-0 text-sm text-ink-muted">
           Your login has ended. Sign in again to go on; nothing you entered is lost.
         </p>
+      )}
+
+      {neededToEdit && step === "password" && (
+        <p className="m-0 text-sm text-ink-muted">Sign in to create and edit events.</p>
       )}
 
       {step === "password" && (

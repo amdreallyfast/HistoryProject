@@ -45,6 +45,13 @@ namespace WebAPI.Models
                 .HasForeignKey("EventImageId")
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.ClientSetNull);
+
+            // Deleting an account keeps its revisions; they still have the author's name.
+            modelBuilder.Entity<Event>()
+                .HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(e => e.RevisionAuthorId)
+                .OnDelete(DeleteBehavior.SetNull);
         }
 
         // Note: The "!" will tell the compiler, "this isn't null, trust me", but it is not a

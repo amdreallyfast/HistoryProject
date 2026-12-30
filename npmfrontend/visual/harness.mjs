@@ -81,7 +81,12 @@ export async function openSession({ name, port = 5199, mockApi } = {}) {
         .filter(([key]) => !['WAYLAND_DISPLAY', 'XDG_SESSION_TYPE'].includes(key))),
       args: ['--ozone-platform=x11', '--window-position=0,0', `--window-size=${SCREEN.width},${SCREEN.height}`],
     })
-    const page = await browser.newPage({ viewport: null })
+    // Signed in, since the scenarios edit events. Same shape as tests/fixtures/signedIn.ts.
+    const localStorage = Object.entries({
+      'historyproject.login': { accessToken: 'test-access', refreshToken: 'test-refresh', expiresAt: 4102444800000 },
+      'historyproject.account': { email: 'owner@example.com', displayName: 'amdreallyfast', canEdit: true, twoFactorEnabled: true, recoveryCodesLeft: 10 },
+    }).map(([key, value]) => ({ name: key, value: JSON.stringify(value) }))
+    const page = await browser.newPage({ viewport: null, storageState: { cookies: [], origins: [{ origin: new URL(server.url).origin, localStorage }] } })
     if (mockApi) await mockApi(page)
     await page.goto(server.url)
     await page.waitForFunction(() => window.__globeTest !== undefined)

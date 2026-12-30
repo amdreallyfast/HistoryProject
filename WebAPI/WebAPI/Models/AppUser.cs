@@ -8,7 +8,7 @@ namespace WebAPI.Models
     public class AppUser : IdentityUser<Guid>
     {
         // The public name shown as a revision's author.
-        [MaxLength(100)]
+        [MaxLength(64)] // as Event.RevisionAuthor
         public string DisplayName { get; set; } = string.Empty;
     }
 }

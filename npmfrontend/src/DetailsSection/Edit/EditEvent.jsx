@@ -22,17 +22,15 @@ import { DiscardPrompt } from "./DiscardPrompt";
 import { imageUnchanged, selectEditHasChanges } from "./editHasChanges";
 import { selectEditProblems } from "./editValidation";
 
-// Hard-coded until an account system supplies the logged-in user (see TODO.md's account
-// system discussion). Shown read-only in the editor and stored on submit.
-const REVISION_AUTHOR = "amdreallyfast"
-
-
 export function EditEvent() {
   const reduxDispatch = useDispatch()
   const queryClient = useQueryClient()
   const editState = useSelector((state) => state.editEventReducer)
   const allEvents = useSelector((state) => state.eventReducer.allEvents)
   const editSources = useSelector((state) => state.editSources)
+  // Shown read-only. The server stores the signed-in name whatever is sent. Empty only while
+  // the login has ended and the sign-in window is open over the editor.
+  const revisionAuthor = useSelector((state) => state.accountReducer.account?.displayName ?? "")
 
   // Submit is confirm-before-commit: while the backend Create is in flight we show a scrim
   // and keep the edit panel open; only on success do we append/select/exit. A failure
@@ -73,7 +71,7 @@ export function EditEvent() {
     let newEvent = {
       eventId: editState.eventId,
       revision: maxRevision + 1,
-      revisionAuthor: REVISION_AUTHOR,
+      revisionAuthor,
       title: editState.title,
       tags: editState.tags,
       summary: editState.summary,
@@ -183,7 +181,7 @@ export function EditEvent() {
 
       <div className={`flex items-center gap-2 px-[18px] py-3 ${hasChanges && problems.length > 0 ? "" : "border-t border-white/[0.08]"}`}>
         {/* Revision author: read-only, shows what will be stored on submit. */}
-        <span className="text-xs text-ink-faint">by <span data-testid="edit-revision-author">{REVISION_AUTHOR}</span></span>
+        <span className="text-xs text-ink-faint">by <span data-testid="edit-revision-author">{revisionAuthor}</span></span>
         <button className="btn-secondary ml-auto" onClick={onLeaveClick} disabled={submitting}>
           Cancel
         </button>

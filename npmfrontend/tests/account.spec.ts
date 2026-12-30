@@ -1,9 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { EVENT_LIST } from './fixtures/apiRoutes'
+import { SIGNED_OUT } from './fixtures/signedIn'
 
 // Signing in, 2FA setup and staying signed in (claudePlans/15), against a small stand-in for
 // api/Account. The real one is covered by the backend's AccountTests.
+
+test.use({ storageState: SIGNED_OUT })
 
 const PASSWORD = 'correct horse battery'
 const CODE = '123456'
@@ -44,7 +47,7 @@ test.beforeEach(async ({ page }) => {
         return server.loginEnded ? refuse(401, 'LoginExpired') : r.fulfill({ json: tokens() })
       case 'Me':
         if (!r.request().headers()['authorization']) return r.fulfill({ status: 401 })
-        return r.fulfill({ json: { Email: 'owner@example.com', DisplayName: 'owner', IsAdmin: true, TwoFactorEnabled: server.twoFactor, RecoveryCodesLeft: server.recoveryCodesLeft } })
+        return r.fulfill({ json: { Email: 'owner@example.com', DisplayName: 'owner', IsAdmin: true, CanEdit: server.twoFactor, TwoFactorEnabled: server.twoFactor, RecoveryCodesLeft: server.recoveryCodesLeft } })
       case 'TwoFactor/Setup':
         return r.fulfill({ json: { SharedKey: 'ABCDEFGH', AuthenticatorUri: 'otpauth://totp/x?secret=ABCDEFGH' } })
       case 'TwoFactor/Enable':
@@ -160,6 +163,44 @@ test('the ?setup page creates the account, then sets up 2FA and recovery codes',
   await expect(page.getByTestId('recovery-codes').getByRole('listitem')).toHaveCount(2)
   await dialog(page).getByRole('button', { name: "I've saved them" }).click()
   await expect(dialog(page)).toHaveCount(0)
+  await expect(button(page)).toHaveText('owner')
+})
+
+test('editing needs a login, and starts working once signed in', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create New Event' }).click()
+  await expect(dialog(page)).toContainText('Sign in to create and edit events.')
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toHaveCount(0)
+
+  await page.getByTestId('search-result-item').first().click()
+  await page.getByTestId('edit-event-button').click()
+  await expect(page.getByTestId('edit-event-title-input')).toHaveCount(0)
+  await enterPassword(page)
+  await page.getByTestId('two-factor-code').fill(CODE)
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click()
+  await expect(dialog(page)).toHaveCount(0)
+
+  await page.getByTestId('edit-event-button').click()
+  await expect(page.getByTestId('edit-revision-author')).toHaveText('owner')
+})
+
+test('editing without 2FA opens its setup instead', async ({ page }) => {
+  server.twoFactor = false
+  await page.goto('/')
+  await button(page).click()
+  await enterPassword(page)
+  await dialog(page).getByRole('button', { name: 'Not now' }).click()
+  await expect(button(page)).toHaveText('owner')
+  await page.getByRole('button', { name: 'Create New Event' }).click()
+  await expect(page.getByTestId('two-factor-qr')).toBeVisible()
+})
+
+test('a returning visitor is shown as signed in while the server wakes up', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await page.route('**/api/Account/Me', () => {}) // never answers
+  await page.reload()
   await expect(button(page)).toHaveText('owner')
 })
 

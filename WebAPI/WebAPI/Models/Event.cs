@@ -24,8 +24,14 @@ namespace WebAPI.Models
         [Required]
         public DateTime RevisionDateTime { get; set; } = DateTime.UtcNow;
 
+        // The author's public name at the time. Create sets it from the login.
         [Required, MaxLength(64)]
         public string RevisionAuthor { get; set; } = default!;
+
+        // The account behind RevisionAuthor, or null for revisions from before accounts existed.
+        // Never read from or sent to a client.
+        [JsonIgnore]
+        public Guid? RevisionAuthorId { get; set; }
 
         [Required, MaxLength(128)]
         public string Title { get; set; } = default!;

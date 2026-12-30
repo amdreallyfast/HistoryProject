@@ -39,7 +39,7 @@ export function CreateAccountForm() {
       <TextField label="Setup code" type="password" autoComplete="off" autoFocus
         hint="The Account__SetupCode setting of the App Service." {...field("setupCode")} />
       <TextField label="Email" type="email" autoComplete="username" {...field("email")} />
-      <TextField label="Public name" maxLength={100} autoComplete="nickname"
+      <TextField label="Public name" maxLength={64} autoComplete="nickname"
         hint="Shown as the author of your revisions." {...field("displayName")} />
       <TextField label="Password" type="password" minLength={12} autoComplete="new-password"
         hint="At least 12 characters." {...field("password")} />

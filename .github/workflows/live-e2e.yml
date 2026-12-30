@@ -14,6 +14,7 @@ jobs:
       # Set repo variable E2E_API_BASE_URL (e.g. https://historyprojectapi-testing.azurewebsites.net).
       # If unset, the tests skip (Assert.Inconclusive) rather than fail.
       E2E_API_BASE_URL: ${{ vars.E2E_API_BASE_URL }}
+      E2E_ACCOUNT_PASSWORD: ${{ secrets.E2E_ACCOUNT_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
