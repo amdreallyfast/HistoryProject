@@ -58,6 +58,7 @@ npm run test:e2e # Playwright E2E tests (boots Vite, API mocked; no backend need
 The globe canvas fills the window; the other sections are glass panels floating over it (claudePlans/13, DESIGN.md "Frontend Layout").
 - **GlobeSection** (behind): 3D globe with react-three/fiber, handles raycasting and mouse interactions. Renders on demand (`frameloop="demand"`, see `RedrawTriggers`)
 - **SearchSection** (left panel): Search loads 10 random events (`GetRandom/10`), displays clickable, color-coded results
+- **AccountToolbar** (upper right corner): "Sign in", or the signed-in name with the account menu; the account windows (`AccountDialog`) open there too
 - **DetailsSection** (right panel): Shows/edits event details, toggles between Display and Edit modes
 - **Timeline** (bottom panel): Loaded events as colored blocks, overlapping events stacked in rows
 
@@ -70,6 +71,7 @@ Redux Toolkit slices in `src/AppState/`:
 - `stateSliceEditSourceAuthors`: Author editing state (`editSourceAuthorsReducer`)
 - `stateSliceMouseInfo`: Mouse position, raycasting intersections, hover states (`mouseInfoReducer`)
 - `stateSliceSelectedEvent`: Selected event state for Display components (`selectedEventReducer`)
+- `stateSliceAccount`: Who is signed in and which account window is open (`accountReducer`)
 
 React Query (`@tanstack/react-query`) handles data fetching in SearchSectionMain.
 
@@ -109,10 +111,12 @@ App starts in display mode. Editing copies selected event into edit slices. Subm
 
 ## Backend Architecture (`WebAPI/`)
 
-### API Controller
+### API Controllers
 - `HistoricalEventController` at route `api/HistoricalEvent/`
 - Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
 - Returns `Event` objects with eager-loaded related entities (Tags, EventImage, SpecificLocation, Region, Sources with Authors)
+- Reading is public. `Create` and `Update` need a login with 2FA (Development: 2FA not needed), `Delete` also an admin
+- `AccountController` at `api/Account/`: login, renewal, 2FA, one-time account creation, password change. Locally, sign in as `dev@localhost` / `local-development` (created at startup, Development only). See DESIGN.md "Accounts" and `claudePlans/15.AccountSystem.md`
 
 ### Data Model (`WebAPI/Models/`)
 - `Event`: Core entity with Id, EventId (shared across revisions), Revision, Title, Summary, time bounds (LB/UB Year/Month/Day/Hour/Min), SpecificLocation, Region, Sources, Tags, EventImage

@@ -19,6 +19,16 @@ namespace WebAPI.ModelDTOs
 
     public record EnableTwoFactorRequest([Required, MaxLength(50)] string Code);
 
+    public record ChangePasswordRequest(
+        [Required, MaxLength(256)] string CurrentPassword,
+        [Required, MaxLength(256)] string NewPassword);
+
+    // One of the two codes is needed.
+    public record ResetTwoFactorRequest(
+        [Required, MaxLength(256)] string Password,
+        [MaxLength(50)] string? TwoFactorCode = null,
+        [MaxLength(50)] string? RecoveryCode = null);
+
     // Error is a fixed word the frontend can act on; Message is for people.
     public record AccountError(string Error, string Message);
 

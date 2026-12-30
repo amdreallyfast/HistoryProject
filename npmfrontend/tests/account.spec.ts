@@ -55,6 +55,14 @@ test.beforeEach(async ({ page }) => {
         if (body.Code !== CODE) return refuse(422, 'WrongCode')
         server.twoFactor = true
         return r.fulfill({ json: tokens() })
+      case 'Password':
+        return body.CurrentPassword === PASSWORD ? r.fulfill({ json: tokens() }) : refuse(422, 'WrongPassword')
+      case 'TwoFactor/Reset':
+        if (body.Password !== PASSWORD || body.RecoveryCode !== RECOVERY_CODE) return refuse(422, 'WrongCode')
+        Object.assign(server, { twoFactor: false, recoveryCodesLeft: 0 })
+        return r.fulfill({ json: tokens() })
+      case 'SignOutOthers':
+        return r.fulfill({ json: tokens() })
       case 'TwoFactor/RecoveryCodes':
         server.recoveryCodesLeft = 10
         return r.fulfill({ json: { Codes: [RECOVERY_CODE, 'CCCCC-DDDDD'] } })
@@ -186,7 +194,7 @@ test('signing out forgets the login', async ({ page }) => {
   await page.goto('/')
   await signIn(page)
   await button(page).click()
-  await page.getByTestId('account-menu').getByRole('button', { name: 'Sign out' }).click()
+  await page.getByTestId('account-menu').getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(button(page)).toHaveText('Sign in')
   await page.reload()
   await expect(button(page)).toHaveText('Sign in')
@@ -255,6 +263,53 @@ test('a returning visitor is shown as signed in while the server wakes up', asyn
   await signIn(page)
   await page.route('**/api/Account/Me', () => {}) // never answers
   await page.reload()
+  await expect(button(page)).toHaveText('owner')
+})
+
+const openFromMenu = async (page: Page, item: string) => {
+  await button(page).click()
+  await page.getByTestId('account-menu').getByRole('button', { name: item }).click()
+}
+
+test('changing the password asks for the current one, and keeps this browser signed in', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await openFromMenu(page, 'Change password')
+  const change = async (current: string, next: string) => {
+    await dialog(page).getByLabel('Current password', { exact: true }).fill(current)
+    await dialog(page).getByLabel('New password', { exact: true }).fill(next)
+    await dialog(page).getByLabel('New password again', { exact: true }).fill(next)
+    await dialog(page).getByRole('button', { name: 'Change password' }).click()
+  }
+  await change('wrong password', 'another good password')
+  await expect(dialog(page)).toContainText('refused: WrongPassword')
+  await change(PASSWORD, 'another good password')
+  await expect(dialog(page)).toContainText('Your password is changed.')
+  await dialog(page).getByRole('button', { name: 'Close' }).click()
+  await expect(button(page)).toHaveText('owner')
+})
+
+test('moving 2FA to a new phone works with a recovery code and shows a new QR code', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await openFromMenu(page, 'Move two-factor')
+  await dialog(page).getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await dialog(page).getByRole('button', { name: 'Use a recovery code instead' }).click()
+  await dialog(page).getByLabel('Recovery code').fill(RECOVERY_CODE)
+  await dialog(page).getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByTestId('two-factor-qr')).toBeVisible()
+  await page.getByTestId('two-factor-code').fill(CODE)
+  await dialog(page).getByRole('button', { name: 'Turn on' }).click()
+  await expect(dialog(page).getByRole('button', { name: 'Create codes' })).toBeVisible()
+})
+
+test('signing out other devices keeps this one', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await openFromMenu(page, 'Sign out other devices')
+  await dialog(page).getByRole('button', { name: 'Sign them out' }).click()
+  await expect(dialog(page)).toContainText('Other devices stop working within the hour')
+  await dialog(page).getByRole('button', { name: 'Close' }).click()
   await expect(button(page)).toHaveText('owner')
 })
 

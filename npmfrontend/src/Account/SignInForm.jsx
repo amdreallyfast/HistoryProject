@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useSelector } from "react-redux"
 import { login } from "../api/accountApi"
-import { CodeField, FormButtons, FormError, SecretField, TextField } from "./formParts"
+import { CodeField, FormButtons, FormError, RecoveryCodeField, SecretField, TextField } from "./formParts"
 import { useFinishSignIn } from "./useFinishSignIn"
 import { useSubmit } from "./useSubmit"
 
@@ -62,8 +62,7 @@ export function SignInForm() {
       </div>
       {step === "code" && <CodeField autoFocus value={code} onChange={(e) => setCode(e.target.value)} />}
       {step === "recovery" && (
-        <TextField label="Recovery code" hint="Each code works once." autoComplete="off" autoFocus
-          value={code} onChange={(e) => setCode(e.target.value)} />
+        <RecoveryCodeField autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
       )}
       {step !== "password" && (
         <button type="button" className="self-start text-xs text-accent hover:underline"

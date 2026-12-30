@@ -13,7 +13,7 @@ namespace WebAPI.Controllers
 {
     // Login, 2FA and the one-time creation of the owner's account (claudePlans/15).
     //
-    // Login, Refresh and TwoFactor/Enable answer with ASP.NET's bearer token response, whose names
+    // Login, Refresh and everything that ends the older logins answer with ASP.NET's bearer token response, whose names
     // are camelCase unlike the rest of the API: accessToken, expiresIn, refreshToken, tokenType.
     [Route("api/[controller]")]
     [ApiController]
@@ -87,45 +87,16 @@ namespace WebAPI.Controllers
         [HttpPost]
         public async Task<ActionResult> Login(LoginRequest request)
         {
-            // An unknown email and a wrong password get the same answer.
-            var wrongLogin = Unauthorized(new AccountError("WrongLogin", "The email or password is not correct."));
-
             var user = await users.FindByEmailAsync(request.Email);
             if (user is null)
             {
-                return wrongLogin;
+                return Unauthorized(WrongLogin()); // the same answer as for a wrong password
             }
 
-            var passwordCheck = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
-            if (passwordCheck.IsLockedOut)
+            if (await CheckLoginAsync(user, request.Password, request.TwoFactorCode, request.RecoveryCode) is { } error)
             {
-                return LockedOut();
+                return Unauthorized(error);
             }
-            if (!passwordCheck.Succeeded)
-            {
-                return wrongLogin;
-            }
-
-            if (await users.GetTwoFactorEnabledAsync(user))
-            {
-                if (string.IsNullOrWhiteSpace(request.TwoFactorCode) && string.IsNullOrWhiteSpace(request.RecoveryCode))
-                {
-                    return Unauthorized(new AccountError("RequiresTwoFactor", "Enter the code from your authenticator app."));
-                }
-
-                var codeIsRight = string.IsNullOrWhiteSpace(request.TwoFactorCode)
-                    ? (await users.RedeemTwoFactorRecoveryCodeAsync(user, request.RecoveryCode!.Trim())).Succeeded
-                    : await IsAuthenticatorCodeAsync(user, request.TwoFactorCode);
-                if (!codeIsRight)
-                {
-                    await users.AccessFailedAsync(user);
-                    return await users.IsLockedOutAsync(user)
-                        ? LockedOut()
-                        : Unauthorized(new AccountError("WrongCode", "That code is not correct."));
-                }
-                await users.ResetAccessFailedCountAsync(user);
-            }
-
             return await IssueTokensAsync(user);
         }
 
@@ -219,12 +190,7 @@ namespace WebAPI.Controllers
                 return UnprocessableEntity(new AccountError("WrongCode", "That code is not correct."));
             }
 
-            var result = await users.SetTwoFactorEnabledAsync(user, true);
-            if (!result.Succeeded)
-            {
-                throw new InvalidOperationException(
-                    $"Could not turn on 2FA: {string.Join(" ", result.Errors.Select(x => x.Description))}");
-            }
+            ThrowIfFailed(await users.SetTwoFactorEnabledAsync(user, true));
             return await IssueTokensAsync(user);
         }
 
@@ -241,11 +207,133 @@ namespace WebAPI.Controllers
             }
             if (!user.TwoFactorEnabled)
             {
-                return Conflict(new AccountError("TwoFactorOff", "Turn on two-factor sign-in first."));
+                return Conflict(TwoFactorOff());
             }
             var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount)
                 ?? throw new InvalidOperationException("Could not make recovery codes.");
             return Ok(new RecoveryCodes(codes.ToList()));
+        }
+
+        // Changing the password ends every other login, so new tokens are returned for this one.
+        [Route("Password")]
+        [HttpPost]
+        [Authorize]
+        public async Task<ActionResult> ChangePassword(ChangePasswordRequest request)
+        {
+            var user = await users.GetUserAsync(User);
+            if (user is null)
+            {
+                return Unauthorized();
+            }
+            // Counts wrong tries, unlike ChangePasswordAsync: someone at an unlocked computer
+            // shouldn't be able to guess the password here.
+            if (await CheckPasswordAsync(user, request.CurrentPassword, "WrongPassword", "The current password is not correct.") is { } error)
+            {
+                return UnprocessableEntity(error);
+            }
+            var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+            if (!result.Succeeded)
+            {
+                return UnprocessableEntity(new AccountError("InvalidPassword",
+                    string.Join(" ", result.Errors.Select(x => x.Description))));
+            }
+            return await IssueTokensAsync(user);
+        }
+
+        // Turns 2FA off and throws away its key and recovery codes, to set it up again on another
+        // phone. Asks for the whole login: a stolen token must not be enough to replace the phone.
+        [Route("TwoFactor/Reset")]
+        [HttpPost]
+        [Authorize]
+        public async Task<ActionResult> ResetTwoFactor(ResetTwoFactorRequest request)
+        {
+            var user = await users.GetUserAsync(User);
+            if (user is null)
+            {
+                return Unauthorized();
+            }
+            if (!user.TwoFactorEnabled)
+            {
+                return Conflict(TwoFactorOff());
+            }
+            if (await CheckLoginAsync(user, request.Password, request.TwoFactorCode, request.RecoveryCode) is { } error)
+            {
+                return UnprocessableEntity(error.Error == "WrongLogin"
+                    ? new AccountError("WrongPassword", "The password is not correct.")
+                    : error);
+            }
+
+            // Off first: stopping halfway then leaves an account that can sign in and set it up again.
+            ThrowIfFailed(await users.SetTwoFactorEnabledAsync(user, false));
+            ThrowIfFailed(await users.ResetAuthenticatorKeyAsync(user));
+            await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
+            return await IssueTokensAsync(user);
+        }
+
+        // Ends every other login; this one goes on with the tokens returned. The others can't renew
+        // any more, so they stop at the latest when their access token runs out, within the hour.
+        [Route("SignOutOthers")]
+        [HttpPost]
+        [Authorize]
+        public async Task<ActionResult> SignOutOthers()
+        {
+            var user = await users.GetUserAsync(User);
+            if (user is null)
+            {
+                return Unauthorized();
+            }
+            ThrowIfFailed(await users.UpdateSecurityStampAsync(user));
+            return await IssueTokensAsync(user);
+        }
+
+        // The password, and the code if 2FA is on. Null if they are right. Wrong tries count
+        // towards the lockout.
+        private async Task<AccountError?> CheckLoginAsync(AppUser user, string password, string? twoFactorCode, string? recoveryCode)
+        {
+            if (await CheckPasswordAsync(user, password, WrongLogin().Error, WrongLogin().Message) is { } error)
+            {
+                return error;
+            }
+            if (!await users.GetTwoFactorEnabledAsync(user))
+            {
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(twoFactorCode) && string.IsNullOrWhiteSpace(recoveryCode))
+            {
+                return new AccountError("RequiresTwoFactor", "Enter the code from your authenticator app.");
+            }
+
+            var codeIsRight = string.IsNullOrWhiteSpace(twoFactorCode)
+                ? (await users.RedeemTwoFactorRecoveryCodeAsync(user, recoveryCode!.Trim())).Succeeded
+                : await IsAuthenticatorCodeAsync(user, twoFactorCode);
+            if (!codeIsRight)
+            {
+                await users.AccessFailedAsync(user);
+                return await users.IsLockedOutAsync(user)
+                    ? LockedOut()
+                    : new AccountError("WrongCode", "That code is not correct.");
+            }
+            await users.ResetAccessFailedCountAsync(user);
+            return null;
+        }
+
+        private async Task<AccountError?> CheckPasswordAsync(AppUser user, string password, string wrongError, string wrongMessage)
+        {
+            var check = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+            if (check.IsLockedOut)
+            {
+                return LockedOut();
+            }
+            return check.Succeeded ? null : new AccountError(wrongError, wrongMessage);
+        }
+
+        private static void ThrowIfFailed(IdentityResult result)
+        {
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Could not change the account: {string.Join(" ", result.Errors.Select(x => x.Description))}");
+            }
         }
 
         // Apps show codes as "123 456", so spaces and dashes are allowed.
@@ -258,8 +346,14 @@ namespace WebAPI.Controllers
         private async Task<ActionResult> IssueTokensAsync(AppUser user)
             => SignIn(await signIn.CreateUserPrincipalAsync(user), IdentityConstants.BearerScheme);
 
-        private ActionResult LockedOut()
-            => Unauthorized(new AccountError("LockedOut", "Too many wrong attempts. Try again in a few minutes."));
+        private static AccountError WrongLogin()
+            => new("WrongLogin", "The email or password is not correct.");
+
+        private static AccountError LockedOut()
+            => new("LockedOut", "Too many wrong attempts. Try again in a few minutes.");
+
+        private static AccountError TwoFactorOff()
+            => new("TwoFactorOff", "Turn on two-factor sign-in first.");
 
         private ActionResult TwoFactorAlreadyOn()
             => Conflict(new AccountError("TwoFactorAlreadyOn", "Two-factor sign-in is already on."));

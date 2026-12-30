@@ -5,6 +5,9 @@ import { SignInForm } from "./SignInForm"
 import { CreateAccountForm } from "./CreateAccountForm"
 import { TwoFactorForm } from "./TwoFactorForm"
 import { RecoveryCodes } from "./RecoveryCodes"
+import { ChangePasswordForm } from "./ChangePasswordForm"
+import { ResetTwoFactorForm } from "./ResetTwoFactorForm"
+import { SignOutOthers } from "./SignOutOthers"
 import { useLoadAccount } from "./useLoadAccount"
 
 const VIEWS = {
@@ -12,6 +15,9 @@ const VIEWS = {
   createAccount: { title: "Create your account", View: CreateAccountForm },
   twoFactor: { title: "Set up two-factor sign-in", View: TwoFactorForm },
   recoveryCodes: { title: "Recovery codes", View: RecoveryCodes },
+  changePassword: { title: "Change password", View: ChangePasswordForm },
+  resetTwoFactor: { title: "Move two-factor sign-in to a new phone", View: ResetTwoFactorForm },
+  signOutOthers: { title: "Sign out other devices", View: SignOutOthers },
 }
 
 // The window for signing in and setting up the account (claudePlans/15), in the upper right corner

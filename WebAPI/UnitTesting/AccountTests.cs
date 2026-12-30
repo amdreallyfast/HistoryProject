@@ -216,5 +216,79 @@ namespace WebAPI.Tests
             var me = await ReadAsync(await SendAsync(HttpMethod.Get, "Me", token: Access(tokens)));
             Assert.AreEqual(9, (int)me["RecoveryCodesLeft"]!);
         }
+
+        // ---- Changing the account ----
+
+        private const string NewPassword = "another good password";
+
+        private Task<HttpResponseMessage> ChangePasswordAsync(JObject tokens, string current, string next)
+            => SendAsync(HttpMethod.Post, "Password", new { CurrentPassword = current, NewPassword = next }, Access(tokens));
+
+        [TestMethod]
+        public async Task ChangePassword_EndsOtherLogins_AndKeepsThisOne()
+        {
+            await SetupAsync(client);
+            var other = await LoginOkAsync();
+            var response = await ChangePasswordAsync(await LoginOkAsync(), Password, NewPassword);
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+
+            Assert.AreEqual(HttpStatusCode.OK, (await RefreshAsync(await ReadAsync(response))).StatusCode);
+            await AssertError(await RefreshAsync(other), HttpStatusCode.Unauthorized, "LoginExpired");
+            await AssertError(await LoginAsync(), HttpStatusCode.Unauthorized, "WrongLogin");
+            Assert.AreEqual(HttpStatusCode.OK, (await LoginAsync(password: NewPassword)).StatusCode);
+        }
+
+        [TestMethod]
+        public async Task ChangePassword_RejectsAWrongOrShortPassword_AndLocksAfterFiveTries()
+        {
+            await SetupAsync(client);
+            var tokens = await LoginOkAsync();
+            await AssertError(await ChangePasswordAsync(tokens, Password, "short"), HttpStatusCode.UnprocessableEntity, "InvalidPassword");
+            for (int i = 0; i < 4; i++)
+            {
+                await AssertError(await ChangePasswordAsync(tokens, "wrong password", NewPassword), HttpStatusCode.UnprocessableEntity, "WrongPassword");
+            }
+            await ChangePasswordAsync(tokens, "wrong password", NewPassword);
+            await AssertError(await ChangePasswordAsync(tokens, Password, NewPassword), HttpStatusCode.UnprocessableEntity, "LockedOut");
+        }
+
+        [TestMethod]
+        public async Task ResetTwoFactor_NeedsPasswordAndCode_ThenStartsOver()
+        {
+            await SetupAsync(client);
+            var (tokens, oldKey) = await EnableTwoFactorAsync(await LoginOkAsync());
+            var codes = (await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", token: Access(tokens))))["Codes"]!
+                .Values<string>().ToList();
+            Task<HttpResponseMessage> Reset(object body) => SendAsync(HttpMethod.Post, "TwoFactor/Reset", body, Access(tokens));
+
+            await AssertError(await Reset(new { Password = "wrong password", TwoFactorCode = Totp(oldKey) }), HttpStatusCode.UnprocessableEntity, "WrongPassword");
+            await AssertError(await Reset(new { Password }), HttpStatusCode.UnprocessableEntity, "RequiresTwoFactor");
+            await AssertError(await Reset(new { Password, TwoFactorCode = "abcdef" }), HttpStatusCode.UnprocessableEntity, "WrongCode");
+
+            var response = await Reset(new { Password, RecoveryCode = codes[0] }); // the phone is gone
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            var after = await ReadAsync(response);
+            var me = await ReadAsync(await SendAsync(HttpMethod.Get, "Me", token: Access(after)));
+            Assert.IsFalse((bool)me["TwoFactorEnabled"]!);
+            Assert.IsFalse((bool)me["CanEdit"]!, "editing needs 2FA again");
+            Assert.AreEqual(0, (int)me["RecoveryCodesLeft"]!);
+            await AssertError(await RefreshAsync(tokens), HttpStatusCode.Unauthorized, "LoginExpired");
+
+            var (_, newKey) = await EnableTwoFactorAsync(after);
+            Assert.AreNotEqual(oldKey, newKey);
+            Assert.AreEqual(HttpStatusCode.OK, (await LoginAsync(twoFactorCode: Totp(newKey))).StatusCode);
+            await AssertError(await LoginAsync(recoveryCode: codes[1]), HttpStatusCode.Unauthorized, "WrongCode");
+        }
+
+        [TestMethod]
+        public async Task SignOutOthers_KeepsOnlyThisLogin()
+        {
+            await SetupAsync(client);
+            var other = await LoginOkAsync();
+            var response = await SendAsync(HttpMethod.Post, "SignOutOthers", token: Access(await LoginOkAsync()));
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            await AssertError(await RefreshAsync(other), HttpStatusCode.Unauthorized, "LoginExpired");
+            Assert.AreEqual(HttpStatusCode.OK, (await RefreshAsync(await ReadAsync(response))).StatusCode);
+        }
     }
 }
