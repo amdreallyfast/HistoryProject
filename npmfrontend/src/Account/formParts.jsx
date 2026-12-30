@@ -3,7 +3,7 @@ import { useDispatch } from "react-redux"
 import { accountStateActions } from "../AppState/stateSliceAccount"
 
 // `problem` replaces the hint and turns the field red. `button` goes inside the field's right end.
-export function TextField({ label, hint, problem, button, ...inputProps }) {
+export function TextField({ label, hint, problem, button, inputClassName = "", ...inputProps }) {
   const inputId = useId()
   const noteId = useId()
   return (
@@ -12,7 +12,7 @@ export function TextField({ label, hint, problem, button, ...inputProps }) {
       <div className="relative">
         <input id={inputId} required aria-invalid={problem ? true : undefined}
           aria-describedby={problem || hint ? noteId : undefined}
-          className={`field w-full text-sm ${problem ? "field-invalid" : ""} ${button ? "pr-14" : ""}`}
+          className={`field w-full text-sm ${problem ? "field-invalid" : ""} ${button ? "pr-14" : ""} ${inputClassName}`}
           {...inputProps} />
         {button}
       </div>
@@ -22,10 +22,14 @@ export function TextField({ label, hint, problem, button, ...inputProps }) {
 }
 
 // Hidden while typing, like any password, with a button to check what was typed.
-export function SecretField(props) {
+// `notALogin`: for a secret that password managers must leave alone. Browsers take any password
+// input for the login's password, and the text field before it for the username, so this one is a
+// text input that only looks hidden.
+export function SecretField({ notALogin, ...props }) {
   const [shown, setShown] = useState(false)
   return (
-    <TextField {...props} type={shown ? "text" : "password"} spellCheck={false} autoCapitalize="none"
+    <TextField {...props} type={shown || notALogin ? "text" : "password"} spellCheck={false} autoCapitalize="none"
+      inputClassName={notALogin && !shown ? "[-webkit-text-security:disc]" : ""}
       button={
         <button type="button" aria-pressed={shown} aria-label={`Show ${props.label.toLowerCase()}`}
           className="absolute inset-y-0 right-0 px-3 text-xs text-ink-muted hover:text-ink"
@@ -40,7 +44,7 @@ export function SecretField(props) {
 export function CodeField(props) {
   return (
     <TextField label="6-digit code from your authenticator app" inputMode="numeric"
-      autoComplete="one-time-code" maxLength={7} data-testid="two-factor-code" {...props} />
+      name="one-time-code" autoComplete="one-time-code" maxLength={7} data-testid="two-factor-code" {...props} />
   )
 }
 

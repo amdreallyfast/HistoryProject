@@ -34,6 +34,7 @@ test.beforeEach(async ({ page }) => {
     switch (r.request().url().split('/api/Account/')[1]) {
       case 'Setup':
         if (body.SetupCode !== 'the-setup-code') return refuse(403, 'WrongSetupCode')
+        if (server.exists) return refuse(409, 'AlreadySetUp')
         server.exists = true
         return r.fulfill({ status: 200 })
       case 'Login':
@@ -112,6 +113,18 @@ test('the Show button reveals a typed password and hides it again', async ({ pag
   await expect(password).toHaveValue(PASSWORD)
   await dialog(page).getByRole('button', { name: 'Show password' }).click()
   await expect(password).toHaveAttribute('type', 'password')
+})
+
+// How browsers find a login to save: the first password input, and the text field before it.
+// With the setup code as a password input, Firefox offered to save a login without a username.
+test('the account form is laid out so that browsers save the email with the password', async ({ page }) => {
+  await page.goto('/?setup')
+  await dialog(page).waitFor()
+  const inputs = await dialog(page).locator('input').evaluateAll((all) =>
+    all.map((x) => ({ type: (x as HTMLInputElement).type, autocomplete: (x as HTMLInputElement).autocomplete })))
+  const firstPassword = inputs.findIndex((x) => x.type === 'password')
+  expect(inputs[firstPassword].autocomplete).toBe('new-password')
+  expect(inputs[firstPassword - 1].autocomplete).toBe('username')
 })
 
 test('a recovery code signs in instead of the app', async ({ page }) => {
@@ -217,6 +230,30 @@ test('a returning visitor is shown as signed in while the server wakes up', asyn
   await page.route('**/api/Account/Me', () => {}) // never answers
   await page.reload()
   await expect(button(page)).toHaveText('owner')
+})
+
+const createAccount = async (page: Page, password: string) => {
+  await page.goto('/?setup')
+  await dialog(page).getByLabel('Setup code', { exact: true }).fill('the-setup-code')
+  await dialog(page).getByLabel('Email').fill('owner@example.com')
+  await dialog(page).getByLabel('Public name').fill('owner')
+  await dialog(page).getByLabel('Password', { exact: true }).fill(password)
+  await dialog(page).getByLabel('Password again', { exact: true }).fill(password)
+  await dialog(page).getByRole('button', { name: 'Create account' }).click()
+}
+
+test('creating the account again after a lost answer signs in to it and goes on', async ({ page }) => {
+  Object.assign(server, { exists: true, twoFactor: false, recoveryCodesLeft: 0 })
+  await createAccount(page, PASSWORD)
+  await expect(page.getByTestId('two-factor-qr').locator('svg')).toBeVisible()
+})
+
+test('if the account exists and the password is another one, the form says so and leads to sign in', async ({ page }) => {
+  await createAccount(page, 'not the right password')
+  await expect(dialog(page)).toContainText('An account already exists, with a different email or password')
+  await dialog(page).getByRole('button', { name: 'Go to sign in' }).click()
+  await enterPassword(page)
+  await expect(page.getByTestId('two-factor-code')).toBeVisible()
 })
 
 test('if the login ends during an edit, you sign in over the editor and lose nothing', async ({ page }) => {
