@@ -8,6 +8,7 @@ import { DisplayEventSummary } from "./DisplayEventSummary"
 import { DisplayEventSources } from "./DisplayEventSources"
 import { RevisionStack } from "./RevisionStack"
 import { PanelHeader } from "../PanelHeader"
+import { useEditGuard } from "../../Account/useEditGuard"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { eventStateActions } from "../../AppState/stateSliceEvent"
 import { selectedEventStateActions } from "../../AppState/stateSliceSelectedEvent"
@@ -18,9 +19,9 @@ export function DisplayEvent() {
   const selectedEvent = useSelector((state) => state.selectedEventReducer)
   const reduxDispatch = useDispatch()
 
-  const onEditClick = () => {
+  const onEditClick = useEditGuard()(() => {
     reduxDispatch(editEventStateActions.loadEvent(selectedEvent))
-  }
+  })
 
   const onCloseClick = () => {
     reduxDispatch(eventStateActions.setSelectedEvent(null))

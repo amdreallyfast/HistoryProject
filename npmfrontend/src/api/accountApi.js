@@ -1,4 +1,4 @@
-import { clearTokens, fetchWithLogin, saveTokens } from "./loginTokens"
+import { clearTokens, fetchWithLogin, readTokens, saveAccount, saveTokens } from "./loginTokens"
 
 const url = (path) => `${import.meta.env.VITE_API_BASE_URL}/api/Account/${path}`
 
@@ -43,12 +43,16 @@ export async function createOwnerAccount({ setupCode, email, password, displayNa
 
 export async function getAccount() {
   const info = await (await throwIfRefused(await fetchWithLogin(url("Me")))).json()
-  return {
+  const account = {
     email: info.Email,
     displayName: info.DisplayName,
+    canEdit: info.CanEdit,
     twoFactorEnabled: info.TwoFactorEnabled,
     recoveryCodesLeft: info.RecoveryCodesLeft,
   }
+  // Not if signed out while waiting for the answer.
+  if (readTokens()) saveAccount(account)
+  return account
 }
 
 export async function getTwoFactorSetup() {

@@ -41,7 +41,7 @@ builder.Services.AddDbContext<HistoryProjectDbContext>(options =>
         .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
 });
 
-builder.Services.AddAccounts();
+builder.Services.AddAccounts(builder.Environment);
 
 // Enable CORS (which is useful...how?)
 builder.Services.AddCors(corsOptions =>
@@ -99,12 +99,21 @@ if (app.Environment.IsDevelopment() || app.Environment.IsTesting())
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<HistoryProjectDbContext>();
-    db.Database.Migrate();
+    // The tests run with an in-memory database, which has no migrations.
+    if (db.Database.IsRelational())
+    {
+        db.Database.Migrate();
+    }
 
     if (app.Environment.IsDevelopment())
     {
         SeedLocalDbTestData.Initialize(db);
         await scope.ServiceProvider.GetRequiredService<AccountCreator>().EnsureDevAccountAsync();
+    }
+    if (app.Environment.IsTesting())
+    {
+        await scope.ServiceProvider.GetRequiredService<AccountCreator>()
+            .EnsureLiveTestAccountAsync(app.Configuration["Account:E2EPassword"]);
     }
 }
 

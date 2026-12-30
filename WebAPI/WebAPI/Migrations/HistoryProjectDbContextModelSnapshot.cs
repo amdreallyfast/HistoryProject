@@ -202,8 +202,8 @@ namespace WebAPI.Migrations
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
@@ -296,6 +296,9 @@ namespace WebAPI.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<Guid?>("RevisionAuthorId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime>("RevisionDateTime")
                         .HasColumnType("datetime2");
 
@@ -330,6 +333,8 @@ namespace WebAPI.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EventImageId");
+
+                    b.HasIndex("RevisionAuthorId");
 
                     b.HasIndex("SpecificLocationId");
 
@@ -539,6 +544,11 @@ namespace WebAPI.Migrations
                     b.HasOne("WebAPI.Models.EventImage", "EventImage")
                         .WithMany()
                         .HasForeignKey("EventImageId");
+
+                    b.HasOne("WebAPI.Models.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionAuthorId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("WebAPI.Models.EventLocation", "SpecificLocation")
                         .WithMany()

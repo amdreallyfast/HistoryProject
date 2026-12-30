@@ -23,6 +23,35 @@ namespace WebAPI.LiveE2ETests
 
         public static bool IsConfigured => !string.IsNullOrWhiteSpace(BaseUrl);
 
+        // The live tests' own account on the test site (claudePlans/15). The password is the
+        // Account:E2EPassword setting there and the E2E_ACCOUNT_PASSWORD secret here.
+        private const string AccountEmail = "e2e@historyproject.test";
+
+        // Signs in for the calls that change events. Without a password this fails rather than
+        // skips: skipping would quietly stop testing every write.
+        public static async Task SignInAsync()
+        {
+            var password = Environment.GetEnvironmentVariable("E2E_ACCOUNT_PASSWORD");
+            if (string.IsNullOrEmpty(password))
+            {
+                throw new InvalidOperationException("E2E_ACCOUNT_PASSWORD is not set; the live tests can't sign in.");
+            }
+
+            // Wakes a sleeping server first; the retries are for reads only.
+            (await GetWithRetryAsync(Url("GetFirst100"))).EnsureSuccessStatusCode();
+
+            var login = new StringContent(JsonConvert.SerializeObject(new { Email = AccountEmail, Password = password }),
+                Encoding.UTF8, "application/json");
+            var resp = await Http.PostAsync($"{BaseUrl}/api/Account/Login", login);
+            var body = await resp.Content.ReadAsStringAsync();
+            if (!resp.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException($"Sign-in failed ({(int)resp.StatusCode} {resp.StatusCode}): {body}");
+            }
+            var token = (string?)Newtonsoft.Json.Linq.JObject.Parse(body)["accessToken"];
+            Http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        }
+
         public static void RequireConfigured()
         {
             if (!IsConfigured)

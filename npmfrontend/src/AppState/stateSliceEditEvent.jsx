@@ -6,7 +6,7 @@ const initialState = {
   newEventAwaitingPlacement: false,
 
   eventId: null,
-  revisionAuthor: "amdreallyfast",
+  revisionAuthor: "",
   title: null,
   tags: [],
   eventIsCreationOfSource: false,
