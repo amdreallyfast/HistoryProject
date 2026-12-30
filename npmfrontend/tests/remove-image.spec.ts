@@ -56,3 +56,28 @@ test('the same file can be picked again after removing it', async ({ page }) => 
   await expect.poll(() => posted).not.toBeNull()
   expect(posted.EventImage.ImageBinary.length).toBeGreaterThan(0)
 })
+
+test('the Delete button sits on the image and turns solid on hover', async ({ page }) => {
+  await expect(remove(page)).toHaveText('Delete')
+  await page.mouse.move(0, 0)
+  await expect(remove(page)).toHaveCSS('opacity', '0.4')
+  const button = (await remove(page).boundingBox())!
+  const frame = (await preview(page).locator('..').boundingBox())!
+  expect(button.x).toBeGreaterThanOrEqual(frame.x)
+  expect(button.y).toBeGreaterThanOrEqual(frame.y)
+  expect(button.x + button.width).toBeLessThanOrEqual(frame.x + frame.width)
+  expect(button.y + button.height).toBeLessThanOrEqual(frame.y + frame.height)
+  await remove(page).hover()
+  await expect(remove(page)).toHaveCSS('opacity', '1')
+})
+
+test('an image that cannot be loaded can still be deleted', async ({ page }) => {
+  await page.route('**/api/HistoricalEvent/GetImage/**', (r) => r.fulfill({ status: 404 }))
+  await page.reload()
+  await page.getByTestId('search-result-item').first().click()
+  await page.getByTestId('edit-event-button').click()
+  await expect(preview(page)).toHaveCount(0)
+  await remove(page).click()
+  await expect(remove(page)).toHaveCount(0)
+  await expect(submit(page)).toBeEnabled()
+})

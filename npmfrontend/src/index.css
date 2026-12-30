@@ -101,6 +101,14 @@ input[type="checkbox"] {
   .btn-danger {
     @apply btn border border-danger/40 bg-transparent text-danger-soft hover:bg-danger/10;
   }
+  /* A button on top of an image: mostly transparent until hovered or focused, then solid. */
+  .image-overlay-button {
+    @apply btn min-h-8 border border-current bg-[#0d1220] px-2.5 text-xs opacity-40 transition-opacity hover:opacity-100 focus-visible:opacity-100;
+  }
+  /* Nothing to hover with on a touch screen. */
+  @media (hover: none) {
+    .image-overlay-button { @apply opacity-100; }
+  }
 
   /* Heading of a group inside a panel (When, Where, Sources...). Groups are separated by
      spacing, not outlines. */

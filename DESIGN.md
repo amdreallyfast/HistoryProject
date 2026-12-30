@@ -172,7 +172,7 @@ DetailsSection/
     EditEvent.jsx           — Container + Submit/Cancel
     EditEventHeader.jsx     — Title + tags editing
     EditEventType.jsx       — Source creation checkbox
-    EditEventImage.jsx      — Image upload
+    EditEventImage.jsx      — Image upload, Delete button on the preview
     EditEventTime.jsx       — Event's date range (uses EditDateRange)
     EditDateRange.jsx       — Shared date range editor with the "Exact date" toggle
     editValidation.js       — The one list of what is wrong with the edit
