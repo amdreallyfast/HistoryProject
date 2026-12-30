@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Newtonsoft.Json.Linq;
@@ -119,21 +120,27 @@ namespace WebAPI.Tests
         }
 
         // Its own environment name, so Program.cs neither migrates nor seeds.
-        internal sealed class AccountApp(string? setupCode, string environment = "UnitTest") : WebApplicationFactory<Program>
+        internal sealed class AccountApp(
+            string? setupCode, string environment = "UnitTest", string? encryptionKey = null, InMemoryDatabaseRoot? database = null,
+            string? e2ePassword = null)
+            : WebApplicationFactory<Program>
         {
-            private readonly string dbName = Guid.NewGuid().ToString();
+            // Pass one app's database to the next to test a restart.
+            public InMemoryDatabaseRoot Database { get; } = database ?? new();
             public ShiftedClock Clock { get; } = new();
 
             protected override void ConfigureWebHost(IWebHostBuilder builder)
             {
                 builder.UseEnvironment(environment);
                 builder.UseSetting("Account:SetupCode", setupCode);
+                builder.UseSetting("Account:EncryptionKey", encryptionKey);
+                builder.UseSetting("Account:E2EPassword", e2ePassword);
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<IDbContextOptionsConfiguration<HistoryProjectDbContext>>();
                     services.RemoveAll<DbContextOptions<HistoryProjectDbContext>>();
                     services.AddDbContext<HistoryProjectDbContext>(options => options
-                        .UseInMemoryDatabase(dbName)
+                        .UseInMemoryDatabase("accounts", Database)
                         .ConfigureWarnings(x => x.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
                     services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
                 });

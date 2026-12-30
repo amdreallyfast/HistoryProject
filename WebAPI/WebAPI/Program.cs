@@ -95,15 +95,17 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.MapControllers();
 
-if (app.Environment.IsDevelopment() || app.Environment.IsTesting())
+using (var scope = app.Services.CreateScope())
 {
-    using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<HistoryProjectDbContext>();
     // The tests run with an in-memory database, which has no migrations.
-    if (db.Database.IsRelational())
+    if ((app.Environment.IsDevelopment() || app.Environment.IsTesting()) && db.Database.IsRelational())
     {
         db.Database.Migrate();
     }
+
+    // Before anything uses the login keys, because they are cached once read.
+    await scope.ServiceProvider.GetRequiredService<SecretUpgrade>().RunAsync();
 
     if (app.Environment.IsDevelopment())
     {
