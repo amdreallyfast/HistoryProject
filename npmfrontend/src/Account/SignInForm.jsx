@@ -29,7 +29,7 @@ export function SignInForm() {
         if (step === "code" && !(err instanceof AccountError)) {
           // The code will have run out by the time the server is back.
           setCode("")
-          throw new AccountError("NoAnswer", "The server didn't answer. It may be starting up. Try again in a moment, with the code your app shows then.")
+          throw new AccountError("NoAnswer", "The server didn't answer. It may be starting up, which can take another minute or two. Then try again with the code your app shows.")
         }
         if (err.code !== "RequiresTwoFactor") throw err
         setStep("code")

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Newtonsoft.Json.Linq;
 
 namespace WebAPI.Tests
@@ -216,7 +217,7 @@ namespace WebAPI.Tests
         {
             await SetupAsync(client);
             var (tokens, _) = await EnableTwoFactorAsync(await LoginOkAsync());
-            var reply = await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", token: Access(tokens)));
+            var reply = await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", new { }, Access(tokens)));
             var codes = reply["Codes"]!.Values<string>().ToList();
             Assert.AreEqual(10, codes.Count);
 
@@ -224,6 +225,106 @@ namespace WebAPI.Tests
             await AssertError(await LoginAsync(recoveryCode: codes[0]), HttpStatusCode.Unauthorized, "WrongCode");
             var me = await ReadAsync(await SendAsync(HttpMethod.Get, "Me", token: Access(tokens)));
             Assert.AreEqual(9, (int)me["RecoveryCodesLeft"]!);
+        }
+
+        [TestMethod]
+        public async Task NewRecoveryCodes_NeedTheWholeLogin_AfterTheFirstTime()
+        {
+            await SetupAsync(client);
+            var (tokens, key) = await EnableTwoFactorAsync(await LoginOkAsync());
+            async Task<int?> LeftAsync() => (int?)(await ReadAsync(await SendAsync(HttpMethod.Get, "Me", token: Access(tokens))))["RecoveryCodesLeft"];
+            Task<HttpResponseMessage> Make(object body) => SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", body, Access(tokens));
+
+            Assert.IsNull(await LeftAsync());
+            var first = (await ReadAsync(await Make(new { })))["Codes"]!.Values<string>().ToList();
+
+            await AssertError(await Make(new { }), HttpStatusCode.UnprocessableEntity, "WrongPassword");
+            await AssertError(await Make(new { Password }), HttpStatusCode.UnprocessableEntity, "RequiresTwoFactor");
+            await AssertError(await Make(new { Password, TwoFactorCode = "abcdef" }), HttpStatusCode.UnprocessableEntity, "WrongCode");
+            Assert.AreEqual(10, await LeftAsync(), "the old codes still work");
+
+            Assert.AreEqual(HttpStatusCode.OK, (await Make(new { Password, TwoFactorCode = Totp(key) })).StatusCode);
+            await AssertError(await LoginAsync(recoveryCode: first[0]), HttpStatusCode.Unauthorized, "WrongCode");
+        }
+
+        [TestMethod]
+        public async Task NewRecoveryCodes_NeedTheWholeLogin_AlsoWhenAllAreUsed()
+        {
+            await SetupAsync(client);
+            var (tokens, _) = await EnableTwoFactorAsync(await LoginOkAsync());
+            var codes = (await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", new { }, Access(tokens))))["Codes"]!.Values<string>();
+            foreach (var code in codes) Assert.AreEqual(HttpStatusCode.OK, (await LoginAsync(recoveryCode: code)).StatusCode);
+            await AssertError(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", new { }, Access(tokens)),
+                HttpStatusCode.UnprocessableEntity, "WrongPassword");
+        }
+
+        // ---- Old logins and wrong tries ----
+
+        [TestMethod]
+        public async Task ALoginFromBeforeAChange_IsRefusedEverywhere_AtOnce()
+        {
+            await SetupAsync(client);
+            var (old, _) = await EnableTwoFactorAsync(await LoginOkAsync());
+            Assert.AreEqual(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, "SignOutOthers", token: Access(old))).StatusCode);
+
+            foreach (var (method, url) in new[]
+            {
+                (HttpMethod.Get, "api/Account/Me"),
+                (HttpMethod.Post, "api/Account/SignOutOthers"),
+                (HttpMethod.Post, "api/Account/Password"),
+                (HttpMethod.Post, "api/Account/TwoFactor/Setup"),
+                (HttpMethod.Post, "api/Account/TwoFactor/Enable"),
+                (HttpMethod.Post, "api/Account/TwoFactor/Reset"),
+                (HttpMethod.Post, "api/Account/TwoFactor/RecoveryCodes"),
+                (HttpMethod.Post, "api/HistoricalEvent/Create"),
+            })
+            {
+                var response = await SendToAsync(method, url, method == HttpMethod.Get ? null : new { }, Access(old));
+                Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode, url);
+            }
+        }
+
+        [TestMethod]
+        public async Task ParallelWrongTries_AreAllCounted()
+        {
+            await SetupAsync(client);
+            var (_, key) = await EnableTwoFactorAsync(await LoginOkAsync());
+            var answers = await Task.WhenAll(Enumerable.Range(0, 25).Select(async _ =>
+                (string)(await ReadAsync(await LoginAsync(twoFactorCode: "abcdef")))["Error"]!));
+
+            Assert.IsTrue(answers.Count(x => x == "WrongCode") < 5, string.Join(",", answers));
+            await AssertError(await LoginAsync(twoFactorCode: Totp(key)), HttpStatusCode.Unauthorized, "LockedOut");
+        }
+
+        [TestMethod]
+        public async Task TheLastTryAllowed_StillWorksIfItIsRight()
+        {
+            await SetupAsync(client);
+            var (_, key) = await EnableTwoFactorAsync(await LoginOkAsync());
+            for (int i = 0; i < 4; i++) await LoginAsync(twoFactorCode: "abcdef");
+            // Stopping before the code is not a wrong try.
+            for (int i = 0; i < 3; i++) await AssertError(await LoginAsync(), HttpStatusCode.Unauthorized, "RequiresTwoFactor");
+            Assert.AreEqual(HttpStatusCode.OK, (await LoginAsync(twoFactorCode: Totp(key))).StatusCode);
+            // And the count starts again.
+            await AssertError(await LoginAsync(twoFactorCode: "abcdef"), HttpStatusCode.Unauthorized, "WrongCode");
+        }
+
+        [TestMethod]
+        public async Task ManyLoginRequests_FromOneAddress_AreRefused()
+        {
+            async Task<HttpResponseMessage> FromAsync(string forwardedFor)
+            {
+                var request = new HttpRequestMessage(HttpMethod.Post, "api/Account/Refresh") { Content = JsonContent.Create(new { RefreshToken = "x" }) };
+                request.Headers.Add("X-Forwarded-For", forwardedFor);
+                return await client.SendAsync(request);
+            }
+            for (int i = 0; i < 30; i++)
+            {
+                // What the client claims (the first address) makes no difference, nor does the port.
+                Assert.AreEqual(HttpStatusCode.Unauthorized, (await FromAsync($"10.0.0.{i}, 203.0.113.5:{1000 + i}")).StatusCode);
+            }
+            await AssertError(await FromAsync("203.0.113.5:9"), HttpStatusCode.TooManyRequests, "TooManyRequests");
+            Assert.AreEqual(HttpStatusCode.Unauthorized, (await FromAsync("203.0.113.6:9")).StatusCode);
         }
 
         // ---- Changing the account ----
@@ -266,7 +367,7 @@ namespace WebAPI.Tests
         {
             await SetupAsync(client);
             var (tokens, oldKey) = await EnableTwoFactorAsync(await LoginOkAsync());
-            var codes = (await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", token: Access(tokens))))["Codes"]!
+            var codes = (await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", new { }, Access(tokens))))["Codes"]!
                 .Values<string>().ToList();
             Task<HttpResponseMessage> Reset(object body) => SendAsync(HttpMethod.Post, "TwoFactor/Reset", body, Access(tokens));
 
@@ -280,7 +381,7 @@ namespace WebAPI.Tests
             var me = await ReadAsync(await SendAsync(HttpMethod.Get, "Me", token: Access(after)));
             Assert.IsFalse((bool)me["TwoFactorEnabled"]!);
             Assert.IsFalse((bool)me["CanEdit"]!, "editing needs 2FA again");
-            Assert.AreEqual(0, (int)me["RecoveryCodesLeft"]!);
+            Assert.IsNull((int?)me["RecoveryCodesLeft"]);
             await AssertError(await RefreshAsync(tokens), HttpStatusCode.Unauthorized, "LoginExpired");
 
             var (_, newKey) = await EnableTwoFactorAsync(after);

@@ -88,6 +88,7 @@ internal static class AccountSetup
             .AddDefaultTokenProviders();
 
         services.AddScoped<SecretUpgrade>();
+        services.AddScoped<LoginAttempts>();
         services.AddScoped<AccountCreator>();
         return services;
     }

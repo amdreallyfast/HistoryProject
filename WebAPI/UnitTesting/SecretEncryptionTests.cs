@@ -29,7 +29,7 @@ namespace WebAPI.Tests
         {
             Assert.AreEqual(HttpStatusCode.OK, (await SetupAsync(client)).StatusCode);
             var (tokens, key) = await EnableTwoFactorAsync(await LoginOkAsync());
-            var reply = await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", token: Access(tokens)));
+            var reply = await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/RecoveryCodes", new { }, Access(tokens)));
             return (tokens, key, reply["Codes"]!.Values<string>().ToList()!);
         }
 

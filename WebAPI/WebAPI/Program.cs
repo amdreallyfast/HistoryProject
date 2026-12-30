@@ -42,6 +42,7 @@ builder.Services.AddDbContext<HistoryProjectDbContext>(options =>
 });
 
 builder.Services.AddAccounts(builder.Environment);
+builder.Services.AddRequestLimits();
 
 // Enable CORS (which is useful...how?)
 builder.Services.AddCors(corsOptions =>
@@ -82,7 +83,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseAuthentication();
+app.UseCurrentLoginsOnly();
 app.UseAuthorization();
 
 var photosPath = Path.Combine(Directory.GetCurrentDirectory(), "Photos");

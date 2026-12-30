@@ -317,6 +317,13 @@ These are bigger architectural questions. Present options with pros/cons before 
   - **Then in the code:** login sets an `HttpOnly`, `Secure` cookie instead of returning tokens. Renew it at least daily: the built-in sliding expiration renews only past the halfway point, which could end a login after 5 days of inactivity instead of 10. Remove token storage and refresh from the frontend, allow credentials only from the site's own origins (CORS), and add protection against cross-site requests (CSRF).
   - **(2) Encrypt the login secrets in the database. Done 2026-12-30** at the user's request (`claudePlans/15.AccountSystem.md`, D8). Each App Service needs the `Account__EncryptionKey` setting; production needs it before its account is created.
   - **(3) Brainstorm other protections with the user** before planning any, e.g. splitting sensitive information (such as email addresses apart from login secrets) so that one leak does less damage.
+  - **(4) Smaller items from the login security review of 2026-12-30** (https://claude.ai/artifact/9TNUNCreyMMe17sxBZofim). Its four main findings are fixed. In order of value:
+    - Browser protection rules for the site: a Content Security Policy, and no embedding in other sites (`staticwebapp.config.json`).
+    - Make "Sign out" end the login on the server too, not only in this browser.
+    - Accept each 2FA code only once.
+    - Answer sign-in tries for unknown and known emails alike, also in timing.
+    - A higher iteration count for password hashing.
+    - Frontend packages: update `cross-spawn`, remove the unused `axios`.
 
 - [ ] `[discussion]` **Date storage in days relative to 0 AD with Julian calendar conversion.** Instead of storing year/month/day directly, consider storing dates as an integer count of days relative to January 1, 0 AD (proleptic Julian calendar). A conversion function to year/month/day (Julian calendar) would then open options for displaying dates in other calendar systems (Chinese calendar, AUC — years since the founding of Rome, etc.). Questions to address first: How do we define "day 0"? What calendar system is used for the reference point? How do we handle BCE dates (negative days)? Is there an established standard (e.g., Julian Day Number) we should adopt instead of inventing our own? This is a long-horizon architectural question — discuss before any storage changes.
 
