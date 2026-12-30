@@ -323,6 +323,7 @@ These are bigger architectural questions. Present options with pros/cons before 
     - Accept each 2FA code only once.
     - Answer sign-in tries for unknown and known emails alike, also in timing.
     - A higher iteration count for password hashing.
+    - Read the visitor's address for the login request limit (`RequestLimits`) from the `Client-IP` header, which App Service overwrites according to Microsoft's app-service-linux-docs, instead of `X-Forwarded-For`.
     - Frontend packages: update `cross-spawn`, remove the unused `axios`.
 
 - [ ] `[discussion]` **Date storage in days relative to 0 AD with Julian calendar conversion.** Instead of storing year/month/day directly, consider storing dates as an integer count of days relative to January 1, 0 AD (proleptic Julian calendar). A conversion function to year/month/day (Julian calendar) would then open options for displaying dates in other calendar systems (Chinese calendar, AUC — years since the founding of Rome, etc.). Questions to address first: How do we define "day 0"? What calendar system is used for the reference point? How do we handle BCE dates (negative days)? Is there an established standard (e.g., Julian Day Number) we should adopt instead of inventing our own? This is a long-horizon architectural question — discuss before any storage changes.
