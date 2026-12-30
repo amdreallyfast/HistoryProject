@@ -23,11 +23,16 @@ async function throwIfRefused(resp) {
   throw new AccountError(body?.Error ?? "Unknown", body?.Message ?? `The server answered with an error (${resp.status}).`)
 }
 
+// Long enough for the server to start up. Without a limit, a request that a restarting server
+// dropped can hang for minutes.
+const LOGIN_TIMEOUT_MS = 45_000
+
 // Code fields are only sent when given; the server says "RequiresTwoFactor" if one is needed.
 export async function login({ email, password, twoFactorCode, recoveryCode }) {
-  const resp = await throwIfRefused(await fetch(url("Login"), post({
-    Email: email, Password: password, TwoFactorCode: twoFactorCode, RecoveryCode: recoveryCode,
-  })))
+  const resp = await throwIfRefused(await fetch(url("Login"), {
+    ...post({ Email: email, Password: password, TwoFactorCode: twoFactorCode, RecoveryCode: recoveryCode }),
+    signal: AbortSignal.timeout(LOGIN_TIMEOUT_MS),
+  }))
   saveTokens(await resp.json())
 }
 

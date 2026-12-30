@@ -110,6 +110,30 @@ test('a wrong password and a wrong code show the reason', async ({ page }) => {
   await expect(page.getByTestId('account-error')).toHaveText('refused: WrongCode')
 })
 
+test('a server that is slow and then gone is explained, and a new code is asked for', async ({ page }) => {
+  await page.goto('/')
+  await button(page).click()
+  await enterPassword(page)
+  const code = page.getByTestId('two-factor-code')
+  await code.fill(CODE)
+  let giveUp = () => {}
+  await page.route('**/api/Account/Login', async (r) => {
+    await new Promise<void>((resolve) => { giveUp = resolve })
+    await r.abort()
+  }, { times: 1 })
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click()
+  await expect(dialog(page)).toContainText('Please wait')
+  await expect(dialog(page)).not.toContainText('slow to answer')
+  await expect(dialog(page)).toContainText('The server is slow to answer.', { timeout: 8000 })
+  giveUp()
+  await expect(page.getByTestId('account-error')).toContainText('with the code your app shows then')
+  await expect(code).toHaveValue('')
+
+  await code.fill(CODE)
+  await dialog(page).getByRole('button', { name: 'Sign in' }).click()
+  await expect(button(page)).toHaveText('owner')
+})
+
 test('the Show button reveals a typed password and hides it again', async ({ page }) => {
   await page.goto('/')
   await button(page).click()

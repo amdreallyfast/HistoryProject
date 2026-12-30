@@ -94,7 +94,7 @@ namespace WebAPI.Tests
 
         // What an authenticator app computes (RFC 6238: SHA-1, 30 seconds, 6 digits). Written out
         // here so the tests check the server against the standard rather than against itself.
-        protected static string Totp(string base32Key)
+        protected static string Totp(string base32Key, int secondsAgo = 0)
         {
             const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
             var key = new List<byte>();
@@ -105,7 +105,7 @@ namespace WebAPI.Tests
                 bits += 5;
                 if (bits >= 8) { bits -= 8; key.Add((byte)(buffer >> bits)); }
             }
-            var counter = BitConverter.GetBytes(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+            var counter = BitConverter.GetBytes((DateTimeOffset.UtcNow.ToUnixTimeSeconds() - secondsAgo) / 30);
             if (BitConverter.IsLittleEndian) Array.Reverse(counter);
             var hash = HMACSHA1.HashData(key.ToArray(), counter);
             int offset = hash[^1] & 0xF;

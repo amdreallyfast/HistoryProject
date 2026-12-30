@@ -194,6 +194,15 @@ namespace WebAPI.Tests
         }
 
         [TestMethod]
+        public async Task Login_AcceptsACodeThatJustRanOut_ButNotAnOldOne()
+        {
+            await SetupAsync(client);
+            var (_, key) = await EnableTwoFactorAsync(await LoginOkAsync());
+            Assert.AreEqual(HttpStatusCode.OK, (await LoginAsync(twoFactorCode: Totp(key, secondsAgo: 30))).StatusCode);
+            await AssertError(await LoginAsync(twoFactorCode: Totp(key, secondsAgo: 300)), HttpStatusCode.Unauthorized, "WrongCode");
+        }
+
+        [TestMethod]
         public async Task Login_LocksAfterFiveWrongCodes()
         {
             await SetupAsync(client);

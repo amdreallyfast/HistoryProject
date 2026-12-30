@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { useDispatch } from "react-redux"
 import { accountStateActions } from "../AppState/stateSliceAccount"
 
@@ -55,12 +55,31 @@ export function FormError({ children }) {
 export function FormButtons({ busy, submitLabel, cancelLabel = "Cancel" }) {
   const reduxDispatch = useDispatch()
   return (
-    <div className="mt-1 flex justify-end gap-2">
-      <button type="button" className="btn-secondary" onClick={() => reduxDispatch(accountStateActions.closeDialog())}>
-        {cancelLabel}
-      </button>
-      <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Please wait…" : submitLabel}</button>
-    </div>
+    <>
+      {busy && <SlowNotice />}
+      <div className="mt-1 flex justify-end gap-2">
+        <button type="button" className="btn-secondary" onClick={() => reduxDispatch(accountStateActions.closeDialog())}>
+          {cancelLabel}
+        </button>
+        <button type="submit" className="btn-primary" disabled={busy}>{busy ? "Please wait…" : submitLabel}</button>
+      </div>
+    </>
+  )
+}
+
+// The server sleeps when idle and restarts on every deployment. Normally it answers within a second.
+const SLOW_AFTER_MS = 4000
+
+function SlowNotice() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <p role="status" className="m-0 text-xs text-ink-muted empty:hidden">
+      {slow && "The server is slow to answer. It may be starting up, which can take a minute."}
+    </p>
   )
 }
 
