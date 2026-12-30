@@ -3,6 +3,7 @@ import { SearchSectionMain } from './SearchSection/SearchSectionMain'
 import { GlobeSectionMain } from "./GlobeSection/GlobeSectionMain"
 import { DetailsMain } from './DetailsSection/DetailsMain'
 import { Timeline } from './Timeline/Timeline'
+import { AccountToolbar } from './Account/AccountToolbar'
 import { AccountDialog } from './Account/AccountDialog'
 import './App.css'
 
@@ -26,9 +27,12 @@ function App() {
 
         <div ref={freeAreaRef} data-testid='globe-free-area' aria-hidden='true' />
 
-        <section aria-label='Event details' className='glass pointer-events-auto min-h-0 overflow-hidden rounded-2xl'>
-          <DetailsMain />
-        </section>
+        <div className='flex min-h-0 flex-col gap-2'>
+          <AccountToolbar />
+          <section aria-label='Event details' className='glass pointer-events-auto min-h-0 flex-1 overflow-hidden rounded-2xl'>
+            <DetailsMain />
+          </section>
+        </div>
 
         {/* Grows with its rows, up to a quarter of the screen; then its rows scroll. */}
         <section aria-label='Timeline' className='glass pointer-events-auto col-span-3 flex max-h-[25vh] min-h-0 flex-col rounded-2xl px-[18px] pb-2 pt-2.5'>

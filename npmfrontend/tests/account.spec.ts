@@ -153,11 +153,37 @@ test('after too long away you are signed out, without a window in the way', asyn
   await expect(dialog(page)).toHaveCount(0)
 })
 
+test('the account bar is faint until the cursor is on it, then solid with the menu', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  const bar = page.getByTestId('account-toolbar')
+  const menu = page.getByTestId('account-menu')
+  await page.mouse.move(500, 300)
+  await expect(menu).toHaveCount(0)
+  await expect(bar).toHaveCSS('opacity', '0.4')
+  await expect(bar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+
+  await bar.hover()
+  await expect(menu).toContainText('owner@example.com')
+  await expect(bar).toHaveCSS('opacity', '1')
+  await expect(bar).toHaveCSS('background-color', 'rgb(13, 18, 32)')
+  await menu.hover() // stays open on the way down
+  await expect(menu).toBeVisible()
+  await page.mouse.move(500, 300)
+  await expect(menu).toHaveCount(0)
+
+  await button(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+})
+
 test('signing out forgets the login', async ({ page }) => {
   await page.goto('/')
   await signIn(page)
   await button(page).click()
-  await dialog(page).getByRole('button', { name: 'Sign out' }).click()
+  await page.getByTestId('account-menu').getByRole('button', { name: 'Sign out' }).click()
   await expect(button(page)).toHaveText('Sign in')
   await page.reload()
   await expect(button(page)).toHaveText('Sign in')

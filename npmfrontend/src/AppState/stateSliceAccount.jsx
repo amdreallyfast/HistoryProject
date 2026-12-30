@@ -4,7 +4,7 @@ const initialState = {
   // { email, displayName, twoFactorEnabled, recoveryCodesLeft }, or null when signed out.
   account: null,
 
-  // Which account window is open: "signIn", "createAccount", "account", "twoFactor",
+  // Which account window is open: "signIn", "createAccount", "twoFactor",
   // "recoveryCodes", or null.
   dialog: null,
 
