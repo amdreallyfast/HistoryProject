@@ -45,19 +45,29 @@ export function AccountToolbar() {
         {showMenu && (
           <div data-testid="account-menu" className="flex flex-col gap-1 border-t border-white/10 p-2 text-sm">
             <p className="m-0 truncate px-3 py-1 text-xs text-ink-muted" title={account.email}>{account.email}</p>
-            <button type="button" className="row-item px-3 py-2"
-              onClick={() => openDialog(account.twoFactorEnabled ? "recoveryCodes" : "twoFactor")}>
-              {account.twoFactorEnabled ? "New recovery codes" : "Set up two-factor sign-in"}
-              <span className="block text-xs text-ink-faint">
-                {account.twoFactorEnabled
-                  ? `Two-factor sign-in is on, ${account.recoveryCodesLeft} codes left`
-                  : "Two-factor sign-in is off"}
-              </span>
-            </button>
+            {account.twoFactorEnabled ? (
+              <>
+                <MenuItem onClick={() => openDialog("recoveryCodes")} note={`${account.recoveryCodesLeft} left`}>New recovery codes</MenuItem>
+                <MenuItem onClick={() => openDialog("resetTwoFactor")}>Move two-factor sign-in to a new phone</MenuItem>
+              </>
+            ) : (
+              <MenuItem onClick={() => openDialog("twoFactor")} note="Needed to edit events">Set up two-factor sign-in</MenuItem>
+            )}
+            <MenuItem onClick={() => openDialog("changePassword")}>Change password</MenuItem>
+            <MenuItem onClick={() => openDialog("signOutOthers")}>Sign out other devices</MenuItem>
             <button type="button" className="row-item px-3 py-2 text-danger-soft" onClick={onSignOut}>Sign out</button>
           </div>
         )}
       </div>
     </section>
+  )
+}
+
+function MenuItem({ note, children, onClick }) {
+  return (
+    <button type="button" className="row-item px-3 py-2" onClick={onClick}>
+      {children}
+      {note && <span className="block text-xs text-ink-faint">{note}</span>}
+    </button>
   )
 }

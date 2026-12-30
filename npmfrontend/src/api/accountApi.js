@@ -66,6 +66,20 @@ export async function enableTwoFactor(code) {
   saveTokens(await resp.json())
 }
 
+// These three end the other logins, so the server returns a new one for this browser.
+async function changeAccount(path, body) {
+  const resp = await throwIfRefused(await fetchWithLogin(url(path), post(body)))
+  saveTokens(await resp.json())
+}
+
+export const changePassword = ({ currentPassword, newPassword }) =>
+  changeAccount("Password", { CurrentPassword: currentPassword, NewPassword: newPassword })
+
+export const resetTwoFactor = ({ password, twoFactorCode, recoveryCode }) =>
+  changeAccount("TwoFactor/Reset", { Password: password, TwoFactorCode: twoFactorCode, RecoveryCode: recoveryCode })
+
+export const signOutOthers = () => changeAccount("SignOutOthers")
+
 export async function createRecoveryCodes() {
   const resp = await throwIfRefused(await fetchWithLogin(url("TwoFactor/RecoveryCodes"), post()))
   return (await resp.json()).Codes

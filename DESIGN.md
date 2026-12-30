@@ -60,7 +60,7 @@ An event represents something that happened at a place and time. Events support 
 |-------|------|----------|-------|
 | eventId | int | yes | Shared across all revisions of this event |
 | revision | int | yes | Incremented on each edit |
-| revisionAuthor | string | yes | Who created this revision |
+| revisionAuthor | string | yes | Public name of whoever created this revision. The server takes it from the login and links the account in `RevisionAuthorId` (null for revisions from before accounts) |
 | title | string | yes | |
 | summary | string | no | |
 | eventIsCreationOfSource | bool | no | If true, this event IS the creation of a source document |
@@ -301,10 +301,9 @@ signature + 5 MB cap), coordinate ranges and finiteness, list caps, region windi
 field ranges.
 
 **Why it exists.** The frontend is user-loaded JS: every client-side guardrail can be removed in
-devtools and arbitrary data POSTed. **What it is not: access control.** The API has no
-authentication yet, so an attacker needs no forgery — they can POST unlimited well-formed garbage.
-This is damage limitation and data integrity. The account-system discussion is the prerequisite
-for the stronger claim, and was deliberately sequenced after this.
+devtools and arbitrary data POSTed. **What it is not: access control.** That is the login that
+writing requires since 2026-12 (see "Accounts" in the Design Decisions Log). This is damage
+limitation and data integrity for whatever a signed-in client sends.
 
 **Server authority over identity.** `Create` assigns `Revision` (max + 1 for the EventId), `Id`,
 and `RevisionDateTime` itself and discards whatever the client sent; a unique index on
@@ -461,8 +460,17 @@ The frontend suites above mock the API, so they deliberately don't verify the fr
 
 ## Design Decisions Log
 
+### Accounts: Login That Lasts, and 2FA (2026-12)
+Reading is public; creating and editing needs a login. Only the owner has an account and there is no sign-up. Decisions, reasons and the steps for creating the account are in `claudePlans/15.AccountSystem.md`. In short:
+- **ASP.NET Core Identity in the existing database** (`WebAPI/Accounts/`, `AccountController`), with bearer tokens: one hour of access, renewed by a refresh token that lasts 10 days from its last use. So 10 days *without a visit* end a login. The keys that protect the tokens are in the database, so a deployment signs nobody out.
+- **Policies:** `CanEdit` (2FA is on) for Create and Update, `CanDelete` for Delete. Two exceptions, neither possible in production: the Development account, and the live tests' account on the test site.
+- **Ending logins:** changing the password, turning 2FA on or off, and "Sign out other devices" change the account's security stamp. That is checked when a login is renewed, not on every request, so another device can go on for up to an hour.
+- **Lockout:** five wrong passwords or codes lock the account for five minutes, wherever they were entered.
+- **Frontend:** `src/Account/` has the toolbar and the windows; `api/loginTokens.js` stores and renews the tokens. If a login ends during an edit, the sign-in window opens over the editor and the edit is kept.
+- **Known limits:** a script running on the page could steal the tokens, and the login secrets other than the password are readable in the database. See "Safer logins" in TODO.md.
+
 ### Event Delete: Whole-Event Hard Delete, Gated to Non-Prod (2026-07)
-`Delete/{eventId}` hard-deletes the **entire** event — every revision of the `EventId` plus its owned children (Region locations, specific location, image, sources, source authors) — via load-graph + `RemoveRange` (no schema/cascade migration). It previously loaded one row without includes and `Remove`d it, which both (a) **500'd** on the real DB (Region/Source rows carry `NO ACTION` FKs to the Event, so removing the Event alone violates them) and (b) only removed a **single revision**. There is **no user-facing delete** — the app is append-only (editing always appends a revision) — so this endpoint is backend-only test/admin cleanup; the live-E2E orphan cleanup is its only caller. Until an account/permission system exists it is **gated to dev/test** (`IsDevelopment() || IsTesting()`); prod returns 403. Tags are shared via the `EventTag` many-to-many join, so their join rows drop by DB cascade but the `Tag` entities are left for other events. Soft-delete was considered and rejected: the append-only UI already guarantees history persistence, and soft-delete wouldn't free the test-DB rows this endpoint exists to clean.
+`Delete/{eventId}` hard-deletes the **entire** event — every revision of the `EventId` plus its owned children (Region locations, specific location, image, sources, source authors) — via load-graph + `RemoveRange` (no schema/cascade migration). It previously loaded one row without includes and `Remove`d it, which both (a) **500'd** on the real DB (Region/Source rows carry `NO ACTION` FKs to the Event, so removing the Event alone violates them) and (b) only removed a **single revision**. There is **no user-facing delete** — the app is append-only (editing always appends a revision) — so this endpoint is backend-only test/admin cleanup; the live-E2E orphan cleanup is its only caller. It needs an admin login with 2FA (or the test site's live-test account), and is also **gated to dev/test** (`IsDevelopment() || IsTesting()`); prod returns 403. Tags are shared via the `EventTag` many-to-many join, so their join rows drop by DB cascade but the `Tag` entities are left for other events. Soft-delete was considered and rejected: the append-only UI already guarantees history persistence, and soft-delete wouldn't free the test-DB rows this endpoint exists to clean.
 
 ### Event Image Persistence (2026-06)
 Event images persist as **raw bytes** in `EventImage.ImageBinary` (`varbinary(max)`); no re-encoding and no stored MIME type. The frontend captures an upload as a base64 data URL; `eventMapper.frontendToBackend` strips the `data:...;base64,` prefix and sends the bare base64 body, which Newtonsoft deserializes to `byte[]`. On read, `backendToFrontend` rebuilds the data URL and derives the MIME by **sniffing the leading magic bytes** (PNG `89 50 4E 47`, JPEG `FF D8 FF`) rather than carrying a label. Uploads are validated by **magic-byte signature + a 5 MB size cap** on the client (`api/imageDataUrl.js`) *and* re-validated server-side in `HistoricalEventController.Create` (→ 422) — validation, not the MIME label, is what prevents arbitrary bytes from being stored; the `MAX_IMAGE_BYTES` constant is mirrored in both. Images are rendered via `<img src={dataUrl}>`, which runs untrusted SVG without executing script — but SVG is rejected at upload anyway (only PNG/JPEG pass). Search results don't carry image bytes; the selected event's image is fetched on demand (see "Snapshots Share Unchanged Images (2026-11)" and claudePlans/12). Unchanged images are shared across revisions (see "Snapshots Share Unchanged Images (2026-11)"). The `Event.EventIsCreationOfSource` flag (already wired through the frontend) is now a persisted backend column as part of the same work.

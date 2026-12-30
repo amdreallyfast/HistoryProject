@@ -63,3 +63,19 @@ export function FormButtons({ busy, submitLabel, cancelLabel = "Cancel" }) {
     </div>
   )
 }
+
+export function RecoveryCodeField(props) {
+  return <TextField label="Recovery code" hint="Each code works once." autoComplete="off" {...props} />
+}
+
+// What a form turns into once it worked.
+export function Done({ children }) {
+  const reduxDispatch = useDispatch()
+  return (
+    <div className="flex flex-col gap-3">
+      <p role="status" className="m-0 text-sm">{children}</p>
+      <button type="button" className="btn-primary self-end" autoFocus
+        onClick={() => reduxDispatch(accountStateActions.closeDialog())}>Close</button>
+    </div>
+  )
+}
