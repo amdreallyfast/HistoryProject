@@ -192,7 +192,7 @@ namespace WebAPI.Controllers
             // Named per environment, so test and production are told apart in the app.
             var issuer = environment.IsProduction()
                 ? AuthenticatorIssuer
-                : $"{AuthenticatorIssuer} {environment.EnvironmentName}";
+                : $"{AuthenticatorIssuer}{environment.EnvironmentName}";
             var uri = $"otpauth://totp/{Uri.EscapeDataString(issuer)}:{Uri.EscapeDataString(user.Email!)}"
                 + $"?secret={key}&issuer={Uri.EscapeDataString(issuer)}&digits=6";
             return Ok(new TwoFactorSetupInfo(key, uri));

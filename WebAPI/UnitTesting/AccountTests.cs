@@ -171,7 +171,7 @@ namespace WebAPI.Tests
             var setup = await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/Setup", token: Access(tokens)));
             var key = (string)setup["SharedKey"]!;
 
-            StringAssert.StartsWith((string)setup["AuthenticatorUri"]!, "otpauth://totp/HistoryProject%20UnitTest:owner%40example.com?secret=" + key);
+            StringAssert.StartsWith((string)setup["AuthenticatorUri"]!, "otpauth://totp/HistoryProjectUnitTest:owner%40example.com?secret=" + key);
             // Looking at the key must not end the login.
             Assert.AreEqual(HttpStatusCode.OK, (await RefreshAsync(tokens)).StatusCode);
         }
