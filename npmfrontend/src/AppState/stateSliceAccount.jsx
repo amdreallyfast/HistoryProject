@@ -6,7 +6,7 @@ const initialState = {
   // out. canEdit is false until 2FA is on.
   account: readAccount(),
 
-  // Which account window is open: "signIn", "createAccount", "account", "twoFactor",
+  // Which account window is open: "signIn", "createAccount", "twoFactor",
   // "recoveryCodes", or null.
   dialog: null,
 

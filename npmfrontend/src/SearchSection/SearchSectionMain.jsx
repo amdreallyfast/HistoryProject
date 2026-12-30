@@ -7,7 +7,6 @@ import { getLatestRevisions } from "../AppState/getLatestRevisions"
 import { useLoadedEvents, formatYearRange } from "../AppState/useLoadedEvents"
 import { editEventStateActions } from "../AppState/stateSliceEditEvent"
 import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
-import { AccountButton } from "../Account/AccountButton"
 import { getRandom } from "../api/historyEventApi"
 import { selectEditHasChanges } from "../DetailsSection/Edit/editHasChanges"
 import { backendToFrontend } from "../api/eventMapper"
@@ -137,10 +136,7 @@ export function SearchSectionMain() {
   return (
     // The form stays put; only the results list scrolls.
     <div className="flex h-full min-h-0 flex-col gap-3.5 p-[18px] text-left">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="m-0 font-display text-lg font-semibold tracking-[0.01em]">History Project</h2>
-        <AccountButton />
-      </div>
+      <h2 className="m-0 font-display text-lg font-semibold tracking-[0.01em]">History Project</h2>
 
       <label className="flex flex-col gap-1.5 text-xs text-ink-muted">
         Search titles, descriptions, sources, tags
