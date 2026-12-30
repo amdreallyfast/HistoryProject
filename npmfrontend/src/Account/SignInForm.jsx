@@ -1,0 +1,75 @@
+import { useState } from "react"
+import { useSelector } from "react-redux"
+import { login } from "../api/accountApi"
+import { CodeField, FormButtons, FormError, TextField } from "./formParts"
+import { useFinishSignIn } from "./useFinishSignIn"
+import { useSubmit } from "./useSubmit"
+
+// Email and password first; the code is asked for only once those are right.
+export function SignInForm() {
+  const loginEnded = useSelector((state) => state.accountReducer.loginEnded)
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [step, setStep] = useState("password") // "password", "code" or "recovery"
+  const [code, setCode] = useState("")
+  const { busy, error, setError, submit } = useSubmit()
+  const finishSignIn = useFinishSignIn()
+
+  const onSubmit = (e) => {
+    e.preventDefault()
+    submit(async () => {
+      try {
+        await login({
+          email,
+          password,
+          twoFactorCode: step === "code" ? code : undefined,
+          recoveryCode: step === "recovery" ? code : undefined,
+        })
+      } catch (err) {
+        if (err.code !== "RequiresTwoFactor") throw err
+        setStep("code")
+        return
+      }
+      await finishSignIn()
+    })
+  }
+
+  const switchTo = (nextStep) => {
+    setStep(nextStep)
+    setCode("")
+    setError(null)
+  }
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={onSubmit}>
+      {loginEnded && (
+        <p data-testid="login-ended" className="m-0 text-sm text-ink-muted">
+          Your login has ended. Sign in again to go on; nothing you entered is lost.
+        </p>
+      )}
+
+      {step === "password" && (
+        <>
+          <TextField label="Email" type="email" autoComplete="username" autoFocus
+            value={email} onChange={(e) => setEmail(e.target.value)} />
+          <TextField label="Password" type="password" autoComplete="current-password"
+            value={password} onChange={(e) => setPassword(e.target.value)} />
+        </>
+      )}
+      {step === "code" && <CodeField autoFocus value={code} onChange={(e) => setCode(e.target.value)} />}
+      {step === "recovery" && (
+        <TextField label="Recovery code" hint="Each code works once." autoComplete="off" autoFocus
+          value={code} onChange={(e) => setCode(e.target.value)} />
+      )}
+      {step !== "password" && (
+        <button type="button" className="self-start text-xs text-accent hover:underline"
+          onClick={() => switchTo(step === "code" ? "recovery" : "code")}>
+          {step === "code" ? "Use a recovery code instead" : "Use the authenticator app instead"}
+        </button>
+      )}
+
+      <FormError>{error}</FormError>
+      <FormButtons busy={busy} submitLabel="Sign in" />
+    </form>
+  )
+}

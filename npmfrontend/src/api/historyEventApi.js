@@ -1,4 +1,5 @@
 import { imageBinaryToDataUrl } from "./imageDataUrl"
+import { fetchWithLogin } from "./loginTokens"
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL
 
@@ -45,7 +46,7 @@ function bytesToBase64(bytes) {
 }
 
 export async function createEvent(backendEvent) {
-  const resp = await fetch(`${baseUrl}/api/HistoricalEvent/Create`, {
+  const resp = await fetchWithLogin(`${baseUrl}/api/HistoricalEvent/Create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(backendEvent),

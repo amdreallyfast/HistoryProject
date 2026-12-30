@@ -27,6 +27,7 @@
     "delaunator": "^5.0.1",
     "gsap": "^3.14.2",
     "lodash": "^4.17.21",
+    "qrcode.react": "^4.2.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-redux": "^9.2.0",

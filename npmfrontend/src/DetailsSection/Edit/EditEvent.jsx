@@ -13,6 +13,8 @@ import { eventStateActions } from "../../AppState/stateSliceEvent";
 import { selectEvent } from "../../AppState/selectEvent";
 import { getLatestRevisions } from "../../AppState/getLatestRevisions";
 import { createEvent, getAllRevisions } from "../../api/historyEventApi";
+import { LoginEndedError } from "../../api/loginTokens";
+import { accountStateActions } from "../../AppState/stateSliceAccount";
 import { eventImageQueryKey } from "../../api/useEventImageDataUrl";
 import { frontendToBackend, backendToFrontend } from "../../api/eventMapper";
 import { PanelHeader } from "../PanelHeader";
@@ -106,6 +108,8 @@ export function EditEvent() {
       // Create failed: drop the scrim, stay in edit mode, surface the reason so the user
       // can fix and retry. Nothing was committed, so there is no phantom to clean up.
       setSubmitting(false)
+      // Sign in again over the editor, which keeps everything entered; then submit again.
+      if (err instanceof LoginEndedError) reduxDispatch(accountStateActions.loginHasEnded())
       setSubmitError(err.message || "Submit failed. Please try again.")
       return
     }
