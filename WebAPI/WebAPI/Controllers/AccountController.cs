@@ -51,10 +51,15 @@ namespace WebAPI.Controllers
         public async Task<ActionResult> Setup(SetupRequest request)
         {
             var expectedCode = config["Account:SetupCode"];
-            if (string.IsNullOrEmpty(expectedCode) || expectedCode.Length < MinSetupCodeLength)
+            if (string.IsNullOrEmpty(expectedCode))
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new AccountError("SetupDisabled",
-                    $"Account setup is off. Set Account:SetupCode (at least {MinSetupCodeLength} characters) on the server first."));
+                    "Account setup is off: this server has no Account__SetupCode setting. If you added it, check that it was applied and that the app restarted."));
+            }
+            if (expectedCode.Length < MinSetupCodeLength)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new AccountError("SetupCodeTooShort",
+                    $"Account setup is off: the server's Account__SetupCode setting is shorter than {MinSetupCodeLength} characters."));
             }
             if (!CryptographicOperations.FixedTimeEquals(
                 SHA256.HashData(Encoding.UTF8.GetBytes(request.SetupCode)),

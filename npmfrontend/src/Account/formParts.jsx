@@ -1,17 +1,38 @@
-import { useId } from "react"
+import { useId, useState } from "react"
 import { useDispatch } from "react-redux"
 import { accountStateActions } from "../AppState/stateSliceAccount"
 
-export function TextField({ label, hint, ...inputProps }) {
-  const hintId = useId()
+// `problem` replaces the hint and turns the field red. `button` goes inside the field's right end.
+export function TextField({ label, hint, problem, button, ...inputProps }) {
+  const inputId = useId()
+  const noteId = useId()
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="flex flex-col gap-1.5 text-xs text-ink-muted">
-        {label}
-        <input className="field text-sm" required aria-describedby={hint ? hintId : undefined} {...inputProps} />
-      </label>
-      {hint && <span id={hintId} className="field-hint">{hint}</span>}
+      <label htmlFor={inputId} className="text-xs text-ink-muted">{label}</label>
+      <div className="relative">
+        <input id={inputId} required aria-invalid={problem ? true : undefined}
+          aria-describedby={problem || hint ? noteId : undefined}
+          className={`field w-full text-sm ${problem ? "field-invalid" : ""} ${button ? "pr-14" : ""}`}
+          {...inputProps} />
+        {button}
+      </div>
+      {(problem || hint) && <span id={noteId} className={problem ? "field-error" : "field-hint"}>{problem || hint}</span>}
     </div>
+  )
+}
+
+// Hidden while typing, like any password, with a button to check what was typed.
+export function SecretField(props) {
+  const [shown, setShown] = useState(false)
+  return (
+    <TextField {...props} type={shown ? "text" : "password"} spellCheck={false} autoCapitalize="none"
+      button={
+        <button type="button" aria-pressed={shown} aria-label={`Show ${props.label.toLowerCase()}`}
+          className="absolute inset-y-0 right-0 px-3 text-xs text-ink-muted hover:text-ink"
+          onClick={() => setShown(!shown)}>
+          {shown ? "Hide" : "Show"}
+        </button>
+      } />
   )
 }
 
