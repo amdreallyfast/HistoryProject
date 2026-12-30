@@ -78,7 +78,7 @@ function SlowNotice() {
   }, [])
   return (
     <p role="status" className="m-0 text-xs text-ink-muted empty:hidden">
-      {slow && "The server is slow to answer. It may be starting up, which can take a minute."}
+      {slow && "The server is slow to answer. It may be starting up, which can take a minute or two."}
     </p>
   )
 }

@@ -15,7 +15,7 @@ export function SignOutOthers() {
     })
   }
 
-  if (done) return <Done>Done. Other devices stop working within the hour, and then have to sign in again.</Done>
+  if (done) return <Done>Done. Other devices have to sign in again.</Done>
   return (
     <form className="flex flex-col gap-3" onSubmit={onSubmit}>
       <p className="m-0 text-sm text-ink-muted">

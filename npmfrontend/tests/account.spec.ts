@@ -12,7 +12,7 @@ const PASSWORD = 'correct horse battery'
 const CODE = '123456'
 const RECOVERY_CODE = 'AAAAA-BBBBB'
 
-type Server = { twoFactor: boolean; recoveryCodesLeft: number; exists: boolean; loginEnded: boolean; createAuth: (string | undefined)[]; refreshes: number }
+type Server = { twoFactor: boolean; recoveryCodesLeft: number | null; exists: boolean; loginEnded: boolean; createAuth: (string | undefined)[]; refreshes: number }
 let server: Server
 
 const button = (page: Page) => page.getByTestId('account-button')
@@ -59,11 +59,12 @@ test.beforeEach(async ({ page }) => {
         return body.CurrentPassword === PASSWORD ? r.fulfill({ json: tokens() }) : refuse(422, 'WrongPassword')
       case 'TwoFactor/Reset':
         if (body.Password !== PASSWORD || body.RecoveryCode !== RECOVERY_CODE) return refuse(422, 'WrongCode')
-        Object.assign(server, { twoFactor: false, recoveryCodesLeft: 0 })
+        Object.assign(server, { twoFactor: false, recoveryCodesLeft: null })
         return r.fulfill({ json: tokens() })
       case 'SignOutOthers':
         return r.fulfill({ json: tokens() })
       case 'TwoFactor/RecoveryCodes':
+        if (server.recoveryCodesLeft !== null && (body.Password !== PASSWORD || body.TwoFactorCode !== CODE)) return refuse(422, 'WrongPassword')
         server.recoveryCodesLeft = 10
         return r.fulfill({ json: { Codes: [RECOVERY_CODE, 'CCCCC-DDDDD'] } })
     }
@@ -126,7 +127,7 @@ test('a server that is slow and then gone is explained, and a new code is asked 
   await expect(dialog(page)).not.toContainText('slow to answer')
   await expect(dialog(page)).toContainText('The server is slow to answer.', { timeout: 8000 })
   giveUp()
-  await expect(page.getByTestId('account-error')).toContainText('with the code your app shows then')
+  await expect(page.getByTestId('account-error')).toContainText('try again with the code your app shows')
   await expect(code).toHaveValue('')
 
   await code.fill(CODE)
@@ -234,7 +235,7 @@ test('signing out forgets the login', async ({ page }) => {
 })
 
 test('the ?setup page creates the account, then sets up 2FA and recovery codes', async ({ page }) => {
-  Object.assign(server, { exists: false, twoFactor: false, recoveryCodesLeft: 0 })
+  Object.assign(server, { exists: false, twoFactor: false, recoveryCodesLeft: null })
   await page.goto('/?setup')
   await dialog(page).getByLabel('Setup code', { exact: true }).fill('the-setup-code')
   await dialog(page).getByLabel('Email').fill('owner@example.com')
@@ -322,6 +323,19 @@ test('changing the password asks for the current one, and keeps this browser sig
   await expect(button(page)).toHaveText('owner')
 })
 
+test('new recovery codes ask for the password and a code', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  await openFromMenu(page, 'New recovery codes')
+  await dialog(page).getByLabel('Password', { exact: true }).fill('wrong password')
+  await page.getByTestId('two-factor-code').fill(CODE)
+  await dialog(page).getByRole('button', { name: 'Create codes' }).click()
+  await expect(dialog(page)).toContainText('refused: WrongPassword')
+  await dialog(page).getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await dialog(page).getByRole('button', { name: 'Create codes' }).click()
+  await expect(page.getByTestId('recovery-codes').getByRole('listitem')).toHaveCount(2)
+})
+
 test('moving 2FA to a new phone works with a recovery code and shows a new QR code', async ({ page }) => {
   await page.goto('/')
   await signIn(page)
@@ -341,7 +355,7 @@ test('signing out other devices keeps this one', async ({ page }) => {
   await signIn(page)
   await openFromMenu(page, 'Sign out other devices')
   await dialog(page).getByRole('button', { name: 'Sign them out' }).click()
-  await expect(dialog(page)).toContainText('Other devices stop working within the hour')
+  await expect(dialog(page)).toContainText('Other devices have to sign in again')
   await dialog(page).getByRole('button', { name: 'Close' }).click()
   await expect(button(page)).toHaveText('owner')
 })
@@ -357,7 +371,7 @@ const createAccount = async (page: Page, password: string) => {
 }
 
 test('creating the account again after a lost answer signs in to it and goes on', async ({ page }) => {
-  Object.assign(server, { exists: true, twoFactor: false, recoveryCodesLeft: 0 })
+  Object.assign(server, { exists: true, twoFactor: false, recoveryCodesLeft: null })
   await createAccount(page, PASSWORD)
   await expect(page.getByTestId('two-factor-qr').locator('svg')).toBeVisible()
 })

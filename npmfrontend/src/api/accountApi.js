@@ -23,8 +23,8 @@ async function throwIfRefused(resp) {
   throw new AccountError(body?.Error ?? "Unknown", body?.Message ?? `The server answered with an error (${resp.status}).`)
 }
 
-// Long enough for the server to start up. Without a limit, a request that a restarting server
-// dropped can hang for minutes.
+// Without a limit, a request can hang for minutes while the server starts (measured: 83 seconds).
+// By then the 2FA code has run out, so it is better to stop and ask for a new one.
 const LOGIN_TIMEOUT_MS = 45_000
 
 // Code fields are only sent when given; the server says "RequiresTwoFactor" if one is needed.
@@ -53,7 +53,7 @@ export async function getAccount() {
     displayName: info.DisplayName,
     canEdit: info.CanEdit,
     twoFactorEnabled: info.TwoFactorEnabled,
-    recoveryCodesLeft: info.RecoveryCodesLeft,
+    recoveryCodesLeft: info.RecoveryCodesLeft, // null if none were made yet
     warning: info.Warning ?? null, // a problem with the server's settings, for the admin
   }
   // Not if signed out while waiting for the answer.
@@ -86,7 +86,9 @@ export const resetTwoFactor = ({ password, twoFactorCode, recoveryCode }) =>
 
 export const signOutOthers = () => changeAccount("SignOutOthers")
 
-export async function createRecoveryCodes() {
-  const resp = await throwIfRefused(await fetchWithLogin(url("TwoFactor/RecoveryCodes"), post()))
+// The first time after turning on 2FA, nothing has to be given.
+export async function createRecoveryCodes({ password, twoFactorCode, recoveryCode } = {}) {
+  const resp = await throwIfRefused(await fetchWithLogin(url("TwoFactor/RecoveryCodes"),
+    post({ Password: password, TwoFactorCode: twoFactorCode, RecoveryCode: recoveryCode })))
   return (await resp.json()).Codes
 }

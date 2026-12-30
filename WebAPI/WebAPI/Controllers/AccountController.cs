@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using WebAPI.Accounts;
 using WebAPI.ModelDTOs;
@@ -22,9 +23,13 @@ namespace WebAPI.Controllers
         private const string AuthenticatorIssuer = "HistoryProject";
         private const int MinSetupCodeLength = 20;
         private const int RecoveryCodeCount = 10;
+        // Where Identity keeps the recovery codes (private constants of UserStoreBase).
+        private const string RecoveryCodeStore = "[AspNetUserStore]";
+        private const string RecoveryCodeName = "RecoveryCodes";
 
         private readonly UserManager<AppUser> users;
         private readonly SignInManager<AppUser> signIn;
+        private readonly LoginAttempts attempts;
         private readonly IServiceProvider services;
         private readonly IConfiguration config;
         private readonly IWebHostEnvironment environment;
@@ -38,6 +43,7 @@ namespace WebAPI.Controllers
         {
             this.users = users;
             this.signIn = signIn;
+            attempts = services.GetRequiredService<LoginAttempts>();
             this.services = services;
             this.config = config;
             this.environment = environment;
@@ -47,6 +53,7 @@ namespace WebAPI.Controllers
         // who knows Account:SetupCode, a setting on the server. Remove the setting afterwards.
         [Route("Setup")]
         [HttpPost]
+        [EnableRateLimiting(RequestLimits.Login)]
         public async Task<ActionResult> Setup(SetupRequest request)
         {
             var expectedCode = config["Account:SetupCode"];
@@ -90,6 +97,7 @@ namespace WebAPI.Controllers
 
         [Route("Login")]
         [HttpPost]
+        [EnableRateLimiting(RequestLimits.Login)]
         public async Task<ActionResult> Login(LoginRequest request)
         {
             var user = await users.FindByEmailAsync(request.Email);
@@ -109,6 +117,7 @@ namespace WebAPI.Controllers
         // limit again, which is what keeps a regular visitor signed in.
         [Route("Refresh")]
         [HttpPost]
+        [EnableRateLimiting(RequestLimits.Login)]
         public async Task<ActionResult> Refresh(
             RefreshRequest request,
             [FromServices] IOptionsMonitor<BearerTokenOptions> bearerOptions,
@@ -144,7 +153,7 @@ namespace WebAPI.Controllers
                 isAdmin,
                 (await authorization.AuthorizeAsync(User, AccountSetup.CanEdit)).Succeeded,
                 user.TwoFactorEnabled,
-                await users.CountRecoveryCodesAsync(user),
+                await RecoveryCodesLeftAsync(user),
                 isAdmin && !environment.IsDevelopment() ? services.GetRequiredService<SecretCipher>().Problem : null));
         }
 
@@ -202,10 +211,13 @@ namespace WebAPI.Controllers
         }
 
         // Makes new one-time recovery codes and cancels the old ones. They can't be shown again.
+        // Asks for the whole login, except the first time after turning on 2FA: there is nothing to
+        // cancel then, and the person has just entered a code.
         [Route("TwoFactor/RecoveryCodes")]
         [HttpPost]
+        [EnableRateLimiting(RequestLimits.Login)]
         [Authorize]
-        public async Task<ActionResult<RecoveryCodes>> NewRecoveryCodes()
+        public async Task<ActionResult<RecoveryCodes>> NewRecoveryCodes(NewRecoveryCodesRequest request)
         {
             var user = await users.GetUserAsync(User);
             if (user is null)
@@ -216,6 +228,11 @@ namespace WebAPI.Controllers
             {
                 return Conflict(TwoFactorOff());
             }
+            if (await RecoveryCodesLeftAsync(user) is not null
+                && await CheckLoginAsync(user, request.Password ?? "", request.TwoFactorCode, request.RecoveryCode) is { } error)
+            {
+                return UnprocessableEntity(ForSignedIn(error));
+            }
             var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount)
                 ?? throw new InvalidOperationException("Could not make recovery codes.");
             return Ok(new RecoveryCodes(codes.ToList()));
@@ -224,6 +241,7 @@ namespace WebAPI.Controllers
         // Changing the password ends every other login, so new tokens are returned for this one.
         [Route("Password")]
         [HttpPost]
+        [EnableRateLimiting(RequestLimits.Login)]
         [Authorize]
         public async Task<ActionResult> ChangePassword(ChangePasswordRequest request)
         {
@@ -234,9 +252,17 @@ namespace WebAPI.Controllers
             }
             // Counts wrong tries, unlike ChangePasswordAsync: someone at an unlocked computer
             // shouldn't be able to guess the password here.
-            if (await CheckPasswordAsync(user, request.CurrentPassword, "WrongPassword", "The current password is not correct.") is { } error)
+            if (!await attempts.TryBeginAsync(user))
             {
-                return UnprocessableEntity(error);
+                return UnprocessableEntity(LockedOut());
+            }
+            if (!await users.CheckPasswordAsync(user, request.CurrentPassword))
+            {
+                return UnprocessableEntity(ForSignedIn(await WrongAsync(user, WrongLogin())));
+            }
+            if (!await attempts.SucceededAsync(user))
+            {
+                return UnprocessableEntity(LockedOut());
             }
             var result = await users.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
             if (!result.Succeeded)
@@ -251,6 +277,7 @@ namespace WebAPI.Controllers
         // phone. Asks for the whole login: a stolen token must not be enough to replace the phone.
         [Route("TwoFactor/Reset")]
         [HttpPost]
+        [EnableRateLimiting(RequestLimits.Login)]
         [Authorize]
         public async Task<ActionResult> ResetTwoFactor(ResetTwoFactorRequest request)
         {
@@ -265,20 +292,17 @@ namespace WebAPI.Controllers
             }
             if (await CheckLoginAsync(user, request.Password, request.TwoFactorCode, request.RecoveryCode) is { } error)
             {
-                return UnprocessableEntity(error.Error == "WrongLogin"
-                    ? new AccountError("WrongPassword", "The password is not correct.")
-                    : error);
+                return UnprocessableEntity(ForSignedIn(error));
             }
 
             // Off first: stopping halfway then leaves an account that can sign in and set it up again.
             ThrowIfFailed(await users.SetTwoFactorEnabledAsync(user, false));
             ThrowIfFailed(await users.ResetAuthenticatorKeyAsync(user));
-            await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 0);
+            ThrowIfFailed(await users.RemoveAuthenticationTokenAsync(user, RecoveryCodeStore, RecoveryCodeName));
             return await IssueTokensAsync(user);
         }
 
-        // Ends every other login; this one goes on with the tokens returned. The others can't renew
-        // any more, so they stop at the latest when their access token runs out, within the hour.
+        // Ends every other login; this one goes on with the tokens returned.
         [Route("SignOutOthers")]
         [HttpPost]
         [Authorize]
@@ -297,42 +321,47 @@ namespace WebAPI.Controllers
         // towards the lockout.
         private async Task<AccountError?> CheckLoginAsync(AppUser user, string password, string? twoFactorCode, string? recoveryCode)
         {
-            if (await CheckPasswordAsync(user, password, WrongLogin().Error, WrongLogin().Message) is { } error)
-            {
-                return error;
-            }
-            if (!await users.GetTwoFactorEnabledAsync(user))
-            {
-                return null;
-            }
-            if (string.IsNullOrWhiteSpace(twoFactorCode) && string.IsNullOrWhiteSpace(recoveryCode))
-            {
-                return new AccountError("RequiresTwoFactor", "Enter the code from your authenticator app.");
-            }
-
-            var codeIsRight = string.IsNullOrWhiteSpace(twoFactorCode)
-                ? (await users.RedeemTwoFactorRecoveryCodeAsync(user, recoveryCode!.Trim())).Succeeded
-                : await IsAuthenticatorCodeAsync(user, twoFactorCode);
-            if (!codeIsRight)
-            {
-                await users.AccessFailedAsync(user);
-                return await users.IsLockedOutAsync(user)
-                    ? LockedOut()
-                    : new AccountError("WrongCode", "That code is not correct.");
-            }
-            await users.ResetAccessFailedCountAsync(user);
-            return null;
-        }
-
-        private async Task<AccountError?> CheckPasswordAsync(AppUser user, string password, string wrongError, string wrongMessage)
-        {
-            var check = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
-            if (check.IsLockedOut)
+            if (!await attempts.TryBeginAsync(user))
             {
                 return LockedOut();
             }
-            return check.Succeeded ? null : new AccountError(wrongError, wrongMessage);
+            if (!await users.CheckPasswordAsync(user, password))
+            {
+                return await WrongAsync(user, WrongLogin());
+            }
+
+            if (await users.GetTwoFactorEnabledAsync(user))
+            {
+                if (string.IsNullOrWhiteSpace(twoFactorCode) && string.IsNullOrWhiteSpace(recoveryCode))
+                {
+                    await attempts.TakeBackAsync(user);
+                    return new AccountError("RequiresTwoFactor", "Enter the code from your authenticator app.");
+                }
+
+                var codeIsRight = string.IsNullOrWhiteSpace(twoFactorCode)
+                    ? (await users.RedeemTwoFactorRecoveryCodeAsync(user, recoveryCode!.Trim())).Succeeded
+                    : await IsAuthenticatorCodeAsync(user, twoFactorCode);
+                if (!codeIsRight)
+                {
+                    return await WrongAsync(user, new AccountError("WrongCode", "That code is not correct."));
+                }
+            }
+
+            return await attempts.SucceededAsync(user) ? null : LockedOut();
         }
+
+        private async Task<AccountError> WrongAsync(AppUser user, AccountError error)
+            => await users.IsLockedOutAsync(user) ? LockedOut() : error;
+
+        // Someone who is signed in didn't enter an email.
+        private static AccountError ForSignedIn(AccountError error)
+            => error.Error == "WrongLogin" ? new("WrongPassword", "The password is not correct.") : error;
+
+        // Null if none were made since 2FA was turned on, unlike 0, when all have been used.
+        private async Task<int?> RecoveryCodesLeftAsync(AppUser user)
+            => await users.GetAuthenticationTokenAsync(user, RecoveryCodeStore, RecoveryCodeName) is null
+                ? null
+                : await users.CountRecoveryCodesAsync(user);
 
         private static void ThrowIfFailed(IdentityResult result)
         {

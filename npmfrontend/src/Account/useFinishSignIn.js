@@ -9,8 +9,8 @@ export function useFinishSignIn() {
     const account = await getAccount()
     reduxDispatch(accountStateActions.setAccount(account))
     if (!account.twoFactorEnabled) reduxDispatch(accountStateActions.openDialog("twoFactor"))
-    // None left also means setup was interrupted before they were shown.
-    else if (account.recoveryCodesLeft === 0) reduxDispatch(accountStateActions.openDialog("recoveryCodes"))
+    // None also means setup was interrupted before they were shown.
+    else if (!account.recoveryCodesLeft) reduxDispatch(accountStateActions.openDialog("recoveryCodes"))
     else reduxDispatch(accountStateActions.closeDialog())
   }
 }

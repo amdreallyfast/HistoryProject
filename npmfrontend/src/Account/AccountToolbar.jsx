@@ -48,7 +48,7 @@ export function AccountToolbar() {
             {account.warning && <p data-testid="account-warning" className="field-error px-3 py-1">{account.warning}</p>}
             {account.twoFactorEnabled ? (
               <>
-                <MenuItem onClick={() => openDialog("recoveryCodes")} note={`${account.recoveryCodesLeft} left`}>New recovery codes</MenuItem>
+                <MenuItem onClick={() => openDialog("recoveryCodes")} note={`${account.recoveryCodesLeft ?? 0} left`}>New recovery codes</MenuItem>
                 <MenuItem onClick={() => openDialog("resetTwoFactor")}>Move two-factor sign-in to a new phone</MenuItem>
               </>
             ) : (
