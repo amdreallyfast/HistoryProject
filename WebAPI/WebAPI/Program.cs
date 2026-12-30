@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Newtonsoft.Json.Serialization;
 using WebAPI;
+using WebAPI.Accounts;
 using WebAPI.Models;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -39,6 +40,8 @@ builder.Services.AddDbContext<HistoryProjectDbContext>(options =>
         // query sees the same parent rows (see GetFirst100).
         .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
 });
+
+builder.Services.AddAccounts();
 
 // Enable CORS (which is useful...how?)
 builder.Services.AddCors(corsOptions =>
@@ -79,6 +82,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 
 var photosPath = Path.Combine(Directory.GetCurrentDirectory(), "Photos");
@@ -100,6 +104,7 @@ if (app.Environment.IsDevelopment() || app.Environment.IsTesting())
     if (app.Environment.IsDevelopment())
     {
         SeedLocalDbTestData.Initialize(db);
+        await scope.ServiceProvider.GetRequiredService<AccountCreator>().EnsureDevAccountAsync();
     }
 }
 

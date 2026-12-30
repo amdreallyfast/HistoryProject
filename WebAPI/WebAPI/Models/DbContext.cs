@@ -1,8 +1,13 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
 namespace WebAPI.Models
 {
-    public class HistoryProjectDbContext : DbContext
+    // Identity adds the account tables (AspNetUsers, ...).
+    public class HistoryProjectDbContext
+        : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>, IDataProtectionKeyContext
     {
         public HistoryProjectDbContext(DbContextOptions<HistoryProjectDbContext> options) : base(options)
         {
@@ -57,6 +62,9 @@ namespace WebAPI.Models
         public DbSet<EventSource> Sources { get; set; } = default!;
 
         public DbSet<EventSourceAuthor> SourceAuthors { get; set; } = default!;
+
+        // The keys that encrypt login tokens. See AccountSetup.
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = default!;
 
         //public DbSet<EventTime> Times { get; set; } = default!;
 

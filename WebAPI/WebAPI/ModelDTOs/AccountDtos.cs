@@ -1,0 +1,32 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace WebAPI.ModelDTOs
+{
+    public record SetupRequest(
+        [Required] string SetupCode,
+        [Required, EmailAddress, MaxLength(256)] string Email,
+        [Required, MaxLength(256)] string Password,
+        [Required, MaxLength(100)] string DisplayName);
+
+    // The 2FA code or recovery code is left out at first; the reply says if one is needed.
+    public record LoginRequest(
+        [Required, MaxLength(256)] string Email,
+        [Required, MaxLength(256)] string Password,
+        [MaxLength(50)] string? TwoFactorCode = null,
+        [MaxLength(50)] string? RecoveryCode = null);
+
+    public record RefreshRequest([Required] string RefreshToken);
+
+    public record EnableTwoFactorRequest([Required, MaxLength(50)] string Code);
+
+    // Error is a fixed word the frontend can act on; Message is for people.
+    public record AccountError(string Error, string Message);
+
+    public record AccountInfo(
+        string Email, string DisplayName, bool IsAdmin, bool TwoFactorEnabled, int RecoveryCodesLeft);
+
+    // SharedKey is for typing in by hand, AuthenticatorUri for the QR code.
+    public record TwoFactorSetupInfo(string SharedKey, string AuthenticatorUri);
+
+    public record RecoveryCodes(IReadOnlyList<string> Codes);
+}
