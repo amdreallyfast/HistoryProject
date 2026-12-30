@@ -65,7 +65,7 @@ export function EditEventImage() {
       {preview.dataUrl ?
         <div className="relative mx-auto flex min-h-12 w-fit min-w-20 max-w-full items-center justify-center">
           <img data-testid="edit-image-preview" className="block max-h-[200px] max-w-full rounded-lg" src={preview.dataUrl} alt="ERROR: Bad dataUrl." />
-          <div className="absolute right-2 top-2">{deleteButton}</div>
+          <div className="absolute inset-0 flex items-center justify-center">{deleteButton}</div>
         </div>
         :
         <div className="flex items-center justify-between gap-2">
