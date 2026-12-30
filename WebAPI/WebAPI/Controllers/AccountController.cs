@@ -61,6 +61,12 @@ namespace WebAPI.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden, new AccountError("SetupCodeTooShort",
                     $"Account setup is off: the server's Account__SetupCode setting is shorter than {MinSetupCodeLength} characters."));
             }
+            var cipher = services.GetRequiredService<SecretCipher>();
+            if (environment.IsProduction() && !cipher.IsOn)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new AccountError("NoEncryptionKey",
+                    $"Account setup is off: set Account__EncryptionKey (at least {SecretCipher.MinKeyLength} random characters) on the server first."));
+            }
             if (!CryptographicOperations.FixedTimeEquals(
                 SHA256.HashData(Encoding.UTF8.GetBytes(request.SetupCode)),
                 SHA256.HashData(Encoding.UTF8.GetBytes(expectedCode))))

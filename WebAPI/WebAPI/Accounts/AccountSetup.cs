@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Identity;
 using WebAPI.Models;
 
@@ -27,6 +28,13 @@ internal static class AccountSetup
             .SetApplicationName("HistoryProject")
             .PersistKeysToDbContext<HistoryProjectDbContext>();
 
+        // Encrypted with a key that is not in the database. See SecretCipher.
+        services.AddSingleton<SecretCipher>();
+        services.AddOptions<KeyManagementOptions>().Configure<SecretCipher>((options, cipher) =>
+        {
+            if (cipher.IsOn) options.XmlEncryptor = new KeyRingEncryptor(cipher);
+        });
+
         services.AddAuthentication(IdentityConstants.BearerScheme)
             .AddBearerToken(IdentityConstants.BearerScheme, options =>
             {
@@ -52,10 +60,13 @@ internal static class AccountSetup
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<HistoryProjectDbContext>()
+            .AddUserStore<EncryptingUserStore>()
             .AddSignInManager()
             .AddClaimsPrincipalFactory<AppUserClaimsFactory>()
             .AddDefaultTokenProviders();
 
+        services.AddScoped<EncryptingUserStore>();
+        services.AddScoped<SecretUpgrade>();
         services.AddScoped<AccountCreator>();
         return services;
     }

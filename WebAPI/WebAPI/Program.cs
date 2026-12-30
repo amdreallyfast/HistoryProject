@@ -108,4 +108,9 @@ if (app.Environment.IsDevelopment() || app.Environment.IsTesting())
     }
 }
 
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<SecretUpgrade>().RunAsync();
+}
+
 app.Run();
