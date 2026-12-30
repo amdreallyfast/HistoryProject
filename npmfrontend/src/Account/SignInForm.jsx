@@ -48,14 +48,14 @@ export function SignInForm() {
         </p>
       )}
 
-      {step === "password" && (
-        <>
-          <TextField label="Email" type="email" autoComplete="username" autoFocus
-            value={email} onChange={(e) => setEmail(e.target.value)} />
-          <SecretField label="Password" autoComplete="current-password"
-            value={password} onChange={(e) => setPassword(e.target.value)} />
-        </>
-      )}
+      {/* Only hidden while the code is asked for: password managers read the login from here when
+          the sign-in succeeds. */}
+      <div className={step === "password" ? "contents" : "hidden"}>
+        <TextField label="Email" type="email" name="username" autoComplete="username" autoFocus
+          value={email} onChange={(e) => setEmail(e.target.value)} />
+        <SecretField label="Password" name="password" autoComplete="current-password"
+          value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
       {step === "code" && <CodeField autoFocus value={code} onChange={(e) => setCode(e.target.value)} />}
       {step === "recovery" && (
         <TextField label="Recovery code" hint="Each code works once." autoComplete="off" autoFocus

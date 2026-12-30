@@ -111,6 +111,18 @@ test('the Show button reveals a typed password and hides it again', async ({ pag
   await expect(password).toHaveAttribute('type', 'password')
 })
 
+// How browsers find a login to save: the first password input, and the text field before it.
+// With the setup code as a password input, Firefox offered to save a login without a username.
+test('the account form is laid out so that browsers save the email with the password', async ({ page }) => {
+  await page.goto('/?setup')
+  await dialog(page).waitFor()
+  const inputs = await dialog(page).locator('input').evaluateAll((all) =>
+    all.map((x) => ({ type: (x as HTMLInputElement).type, autocomplete: (x as HTMLInputElement).autocomplete })))
+  const firstPassword = inputs.findIndex((x) => x.type === 'password')
+  expect(inputs[firstPassword].autocomplete).toBe('new-password')
+  expect(inputs[firstPassword - 1].autocomplete).toBe('username')
+})
+
 test('a recovery code signs in instead of the app', async ({ page }) => {
   await page.goto('/')
   await button(page).click()

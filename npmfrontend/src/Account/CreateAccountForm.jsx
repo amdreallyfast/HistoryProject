@@ -33,16 +33,17 @@ export function CreateAccountForm() {
     })
   }
 
+  // Email directly above the password: that is where browsers look for the username.
   return (
     <form className="flex flex-col gap-3" onSubmit={onSubmit}>
-      <SecretField label="Setup code" autoComplete="off" autoFocus
+      <SecretField label="Setup code" name="setup-code" notALogin autoComplete="off" autoFocus
         hint="The Account__SetupCode setting of the App Service." {...field("setupCode")} />
-      <TextField label="Email" type="email" autoComplete="username" {...field("email")} />
-      <TextField label="Public name" maxLength={100} autoComplete="nickname"
+      <TextField label="Public name" name="nickname" maxLength={100} autoComplete="nickname"
         hint="Shown as the author of your revisions." {...field("displayName")} />
-      <SecretField label="Password" minLength={12} autoComplete="new-password"
+      <TextField label="Email" type="email" name="username" autoComplete="username" {...field("email")} />
+      <SecretField label="Password" name="new-password" minLength={12} autoComplete="new-password"
         hint="At least 12 characters." {...field("password")} />
-      <SecretField label="Password again" autoComplete="new-password"
+      <SecretField label="Password again" name="new-password-again" autoComplete="new-password"
         problem={repeatDiffers && "Not the same as the password above."} {...field("repeat")} />
       <FormError>{error}</FormError>
       <FormButtons busy={busy} submitLabel="Create account" />
