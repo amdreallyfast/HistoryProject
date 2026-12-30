@@ -57,16 +57,14 @@ test('the same file can be picked again after removing it', async ({ page }) => 
   expect(posted.EventImage.ImageBinary.length).toBeGreaterThan(0)
 })
 
-test('the Delete button sits on the image and turns solid on hover', async ({ page }) => {
+test('the Delete button is centered on the image and turns solid on hover', async ({ page }) => {
   await expect(remove(page)).toHaveText('Delete')
   await page.mouse.move(0, 0)
   await expect(remove(page)).toHaveCSS('opacity', '0.4')
   const button = (await remove(page).boundingBox())!
-  const frame = (await preview(page).locator('..').boundingBox())!
-  expect(button.x).toBeGreaterThanOrEqual(frame.x)
-  expect(button.y).toBeGreaterThanOrEqual(frame.y)
-  expect(button.x + button.width).toBeLessThanOrEqual(frame.x + frame.width)
-  expect(button.y + button.height).toBeLessThanOrEqual(frame.y + frame.height)
+  const image = (await preview(page).boundingBox())!
+  expect(Math.abs(button.x + button.width / 2 - (image.x + image.width / 2))).toBeLessThanOrEqual(1)
+  expect(Math.abs(button.y + button.height / 2 - (image.y + image.height / 2))).toBeLessThanOrEqual(1)
   await remove(page).hover()
   await expect(remove(page)).toHaveCSS('opacity', '1')
 })
