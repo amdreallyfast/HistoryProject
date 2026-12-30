@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useSelector } from "react-redux"
 import { login } from "../api/accountApi"
-import { CodeField, FormButtons, FormError, TextField } from "./formParts"
+import { CodeField, FormButtons, FormError, SecretField, TextField } from "./formParts"
 import { useFinishSignIn } from "./useFinishSignIn"
 import { useSubmit } from "./useSubmit"
 
@@ -56,7 +56,7 @@ export function SignInForm() {
         <>
           <TextField label="Email" type="email" autoComplete="username" autoFocus
             value={email} onChange={(e) => setEmail(e.target.value)} />
-          <TextField label="Password" type="password" autoComplete="current-password"
+          <SecretField label="Password" autoComplete="current-password"
             value={password} onChange={(e) => setPassword(e.target.value)} />
         </>
       )}

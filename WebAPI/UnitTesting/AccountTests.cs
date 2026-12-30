@@ -20,7 +20,7 @@ namespace WebAPI.Tests
         public async Task Setup_IsOff_WithAShortSetupCodeOnTheServer()
         {
             using var shortCode = new AccountApp("short");
-            await AssertError(await SetupAsync(NewClient(shortCode), code: "short"), HttpStatusCode.Forbidden, "SetupDisabled");
+            await AssertError(await SetupAsync(NewClient(shortCode), code: "short"), HttpStatusCode.Forbidden, "SetupCodeTooShort");
         }
 
         [TestMethod]
