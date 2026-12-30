@@ -52,25 +52,30 @@ export function EditEventImage() {
   // it's not written into edit state, so leaving it unchanged still submits ExistingImageId.
   const preview = useEventImageDataUrl(editState.imageId, editState.imageDataUrl)
 
+  const deleteButton = (
+    <button type="button" data-testid="remove-image-button" aria-label="Delete image" className="image-overlay-button text-danger-soft" onClick={onRemoveClicked}>
+      Delete
+    </button>
+  )
+
   return (
     <div className="edit-section">
       <h3 className="section-heading">Image</h3>
+      {/* The minimum size leaves room for the Delete button on a tiny image. */}
       {preview.dataUrl ?
-        <img data-testid="edit-image-preview" className="mx-auto block max-h-[200px] max-w-full rounded-lg" src={preview.dataUrl} alt="ERROR: Bad dataUrl." />
-        : preview.loading ?
-          <span className="field-hint">Loading image…</span>
-          :
-          <span className="field-hint">No image</span>
+        <div className="relative mx-auto flex min-h-12 w-fit min-w-20 max-w-full items-center justify-center">
+          <img data-testid="edit-image-preview" className="block max-h-[200px] max-w-full rounded-lg" src={preview.dataUrl} alt="ERROR: Bad dataUrl." />
+          <div className="absolute right-2 top-2">{deleteButton}</div>
+        </div>
+        :
+        <div className="flex items-center justify-between gap-2">
+          <span className="field-hint">{preview.loading ? "Loading image…" : "No image"}</span>
+          {/* The event has an image, but it is still loading or couldn't be loaded. */}
+          {hasImage && deleteButton}
+        </div>
       }
-      <div className="flex items-center justify-between gap-2">
-        {/* To load multiple, add the "multiple" field. */}
-        <input ref={fileInputRef} data-testid="image-upload-input" className="min-w-0 text-xs text-ink-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-ink hover:file:bg-white/15" type="file" onInput={(e) => imageUpload(e)} accept="image/png, image/jpeg" />
-        {hasImage && (
-          <button type="button" data-testid="remove-image-button" className="btn-danger min-h-8 shrink-0 px-2.5 text-xs" onClick={onRemoveClicked}>
-            Remove image
-          </button>
-        )}
-      </div>
+      {/* To load multiple, add the "multiple" field. */}
+      <input ref={fileInputRef} data-testid="image-upload-input" className="min-w-0 text-xs text-ink-muted file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-ink hover:file:bg-white/15" type="file" onInput={(e) => imageUpload(e)} accept="image/png, image/jpeg" />
       {uploadError &&
         <div data-testid="image-upload-error" className="field-error">{uploadError}</div>
       }
