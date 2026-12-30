@@ -61,7 +61,7 @@ test.beforeEach(async ({ page }) => {
 
 const enterPassword = async (page: Page, password = PASSWORD) => {
   await dialog(page).getByLabel('Email').fill('owner@example.com')
-  await dialog(page).getByLabel('Password').fill(password)
+  await dialog(page).getByLabel('Password', { exact: true }).fill(password)
   await dialog(page).getByRole('button', { name: 'Sign in' }).click()
 }
 const signIn = async (page: Page) => {
@@ -96,6 +96,19 @@ test('a wrong password and a wrong code show the reason', async ({ page }) => {
   await page.getByTestId('two-factor-code').fill('000000')
   await dialog(page).getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByTestId('account-error')).toHaveText('refused: WrongCode')
+})
+
+test('the Show button reveals a typed password and hides it again', async ({ page }) => {
+  await page.goto('/')
+  await button(page).click()
+  const password = dialog(page).getByLabel('Password', { exact: true })
+  await password.fill(PASSWORD)
+  await expect(password).toHaveAttribute('type', 'password')
+  await dialog(page).getByRole('button', { name: 'Show password' }).click()
+  await expect(password).toHaveAttribute('type', 'text')
+  await expect(password).toHaveValue(PASSWORD)
+  await dialog(page).getByRole('button', { name: 'Show password' }).click()
+  await expect(password).toHaveAttribute('type', 'password')
 })
 
 test('a recovery code signs in instead of the app', async ({ page }) => {
@@ -140,14 +153,16 @@ test('signing out forgets the login', async ({ page }) => {
 test('the ?setup page creates the account, then sets up 2FA and recovery codes', async ({ page }) => {
   Object.assign(server, { exists: false, twoFactor: false, recoveryCodesLeft: 0 })
   await page.goto('/?setup')
-  await dialog(page).getByLabel('Setup code').fill('the-setup-code')
+  await dialog(page).getByLabel('Setup code', { exact: true }).fill('the-setup-code')
   await dialog(page).getByLabel('Email').fill('owner@example.com')
   await dialog(page).getByLabel('Public name').fill('owner')
   await dialog(page).getByLabel('Password', { exact: true }).fill(PASSWORD)
-  await dialog(page).getByLabel('Password again').fill('something else')
+  await dialog(page).getByLabel('Password again', { exact: true }).fill('something else')
+  await expect(dialog(page)).toContainText('Not the same as the password above.')
   await dialog(page).getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByTestId('account-error')).toHaveText('The two passwords are not the same.')
-  await dialog(page).getByLabel('Password again').fill(PASSWORD)
+  expect(server.exists).toBe(false)
+  await dialog(page).getByLabel('Password again', { exact: true }).fill(PASSWORD)
+  await expect(dialog(page)).not.toContainText('Not the same as the password above.')
   await dialog(page).getByRole('button', { name: 'Create account' }).click()
 
   await expect(page.getByTestId('two-factor-qr').locator('svg')).toBeVisible()
