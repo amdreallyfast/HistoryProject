@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { useDispatch } from "react-redux"
+import { useDispatch, useSelector } from "react-redux"
 import { QRCodeSVG } from "qrcode.react"
 import { enableTwoFactor, getAccount, getTwoFactorSetup } from "../api/accountApi"
 import { accountStateActions } from "../AppState/stateSliceAccount"
@@ -11,6 +11,7 @@ export function TwoFactorForm() {
   const [code, setCode] = useState("")
   const { busy, error, submit } = useSubmit()
   const reduxDispatch = useDispatch()
+  const canEdit = useSelector((state) => state.accountReducer.account?.canEdit)
 
   const loadSetup = () => submit(async () => setSetup(await getTwoFactorSetup()))
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
@@ -33,6 +34,7 @@ export function TwoFactorForm() {
     <form className="flex flex-col gap-3" onSubmit={onSubmit}>
       <p className="m-0 text-sm text-ink-muted">
         Scan this with Google Authenticator or another authenticator app, then enter the code it shows.
+        {!canEdit && " You need this to create and edit events."}
       </p>
       {setup && (
         <>

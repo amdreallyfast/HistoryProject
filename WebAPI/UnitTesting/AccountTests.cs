@@ -1,41 +1,12 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Security.Cryptography;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Newtonsoft.Json.Linq;
-using WebAPI.Models;
 
 namespace WebAPI.Tests
 {
     // The account endpoints over HTTP against the real pipeline, with an in-memory database.
     [TestClass]
-    public class AccountTests
+    public class AccountTests : AccountTestBase
     {
-        private const string SetupCode = "a-setup-code-that-is-long-enough";
-        private const string Email = "owner@example.com";
-        private const string Password = "correct horse battery";
-
-        private AccountApp app = default!;
-        private HttpClient client = default!;
-
-        [TestInitialize]
-        public void Start()
-        {
-            app = new AccountApp(SetupCode);
-            client = NewClient(app);
-        }
-
-        [TestCleanup]
-        public void Stop() => app.Dispose();
-
         // ---- Setup ----
 
         [TestMethod]
@@ -83,6 +54,7 @@ namespace WebAPI.Tests
             Assert.AreEqual("owner", (string?)me["DisplayName"]);
             Assert.IsTrue((bool)me["IsAdmin"]!);
             Assert.IsFalse((bool)me["TwoFactorEnabled"]!);
+            Assert.IsFalse((bool)me["CanEdit"]!, "editing needs 2FA");
             Assert.IsNull(me["PasswordHash"]);
         }
 
@@ -197,6 +169,7 @@ namespace WebAPI.Tests
             Assert.AreEqual(HttpStatusCode.OK, (await RefreshAsync(after)).StatusCode);
             var me = await ReadAsync(await SendAsync(HttpMethod.Get, "Me", token: Access(after)));
             Assert.IsTrue((bool)me["TwoFactorEnabled"]!);
+            Assert.IsTrue((bool)me["CanEdit"]!);
         }
 
         [TestMethod]
@@ -242,109 +215,6 @@ namespace WebAPI.Tests
             await AssertError(await LoginAsync(recoveryCode: codes[0]), HttpStatusCode.Unauthorized, "WrongCode");
             var me = await ReadAsync(await SendAsync(HttpMethod.Get, "Me", token: Access(tokens)));
             Assert.AreEqual(9, (int)me["RecoveryCodesLeft"]!);
-        }
-
-        // ---- Helpers ----
-
-        private static HttpClient NewClient(AccountApp app)
-            => app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-
-        private static Task<HttpResponseMessage> SetupAsync(
-            HttpClient client, string code = SetupCode, string email = Email, string password = Password)
-            => client.PostAsJsonAsync("api/Account/Setup",
-                new { SetupCode = code, Email = email, Password = password, DisplayName = "owner" });
-
-        private Task<HttpResponseMessage> LoginAsync(
-            string email = Email, string password = Password, string? twoFactorCode = null, string? recoveryCode = null)
-            => SendAsync(HttpMethod.Post, "Login",
-                new { Email = email, Password = password, TwoFactorCode = twoFactorCode, RecoveryCode = recoveryCode });
-
-        private async Task<JObject> LoginOkAsync()
-        {
-            var response = await LoginAsync();
-            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-            return await ReadAsync(response);
-        }
-
-        private Task<HttpResponseMessage> RefreshAsync(JObject tokens)
-            => SendAsync(HttpMethod.Post, "Refresh", new { RefreshToken = (string)tokens["refreshToken"]! });
-
-        private async Task<(JObject Tokens, string Key)> EnableTwoFactorAsync(JObject tokens)
-        {
-            var setup = await ReadAsync(await SendAsync(HttpMethod.Post, "TwoFactor/Setup", token: Access(tokens)));
-            var key = (string)setup["SharedKey"]!;
-            var response = await SendAsync(HttpMethod.Post, "TwoFactor/Enable", new { Code = Totp(key) }, Access(tokens));
-            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-            return (await ReadAsync(response), key);
-        }
-
-        private Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null, string? token = null)
-        {
-            var request = new HttpRequestMessage(method, $"api/Account/{path}");
-            if (body is not null) request.Content = JsonContent.Create(body);
-            if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            return client.SendAsync(request);
-        }
-
-        private static string Access(JObject tokens) => (string)tokens["accessToken"]!;
-
-        private static async Task<JObject> ReadAsync(HttpResponseMessage response)
-            => JObject.Parse(await response.Content.ReadAsStringAsync());
-
-        private static async Task AssertError(HttpResponseMessage response, HttpStatusCode status, string error)
-        {
-            var body = await response.Content.ReadAsStringAsync();
-            Assert.AreEqual(status, response.StatusCode, body);
-            Assert.AreEqual(error, (string?)JObject.Parse(body)["Error"]);
-        }
-
-        // What an authenticator app computes (RFC 6238: SHA-1, 30 seconds, 6 digits). Written out
-        // here so the tests check the server against the standard rather than against itself.
-        private static string Totp(string base32Key)
-        {
-            const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-            var key = new List<byte>();
-            int buffer = 0, bits = 0;
-            foreach (var c in base32Key)
-            {
-                buffer = ((buffer << 5) | alphabet.IndexOf(c)) & 0xFFFF;
-                bits += 5;
-                if (bits >= 8) { bits -= 8; key.Add((byte)(buffer >> bits)); }
-            }
-            var counter = BitConverter.GetBytes(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
-            if (BitConverter.IsLittleEndian) Array.Reverse(counter);
-            var hash = HMACSHA1.HashData(key.ToArray(), counter);
-            int offset = hash[^1] & 0xF;
-            int value = ((hash[offset] & 0x7F) << 24) | (hash[offset + 1] << 16) | (hash[offset + 2] << 8) | hash[offset + 3];
-            return (value % 1_000_000).ToString("D6");
-        }
-
-        private sealed class ShiftedClock : TimeProvider
-        {
-            public TimeSpan Offset { get; set; }
-            public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Offset;
-        }
-
-        // Its own environment name, so Program.cs neither migrates nor seeds.
-        private sealed class AccountApp(string? setupCode) : WebApplicationFactory<Program>
-        {
-            private readonly string dbName = Guid.NewGuid().ToString();
-            public ShiftedClock Clock { get; } = new();
-
-            protected override void ConfigureWebHost(IWebHostBuilder builder)
-            {
-                builder.UseEnvironment("UnitTest");
-                builder.UseSetting("Account:SetupCode", setupCode);
-                builder.ConfigureTestServices(services =>
-                {
-                    services.RemoveAll<IDbContextOptionsConfiguration<HistoryProjectDbContext>>();
-                    services.RemoveAll<DbContextOptions<HistoryProjectDbContext>>();
-                    services.AddDbContext<HistoryProjectDbContext>(options => options
-                        .UseInMemoryDatabase(dbName)
-                        .ConfigureWarnings(x => x.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
-                    services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
-                });
-            }
         }
     }
 }

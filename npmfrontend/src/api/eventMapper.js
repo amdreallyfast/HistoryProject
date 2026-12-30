@@ -99,7 +99,8 @@ export function frontendToBackend(ev) {
     EventId: ev.eventId,
     Revision: ev.revision,
     RevisionDateTime: new Date().toISOString(),
-    RevisionAuthor: ev.revisionAuthor ?? "amdreallyfast",
+    // Required by the model, but Create replaces it with the signed-in name.
+    RevisionAuthor: ev.revisionAuthor || "unknown",
     Title: ev.title,
     Summary: ev.summary ?? "",
     EventIsCreationOfSource: ev.eventIsCreationOfSource ?? false,

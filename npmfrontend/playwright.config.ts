@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { SIGNED_IN } from './tests/fixtures/signedIn'
 
 /**
  * Playwright E2E config for the History Project frontend.
@@ -24,6 +25,9 @@ export default defineConfig({
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
     baseURL: 'http://localhost:5173',
+    /* Most specs edit events, which needs a login. */
+    storageState: SIGNED_IN,
+
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },

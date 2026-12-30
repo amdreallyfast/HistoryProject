@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using WebAPI.Accounts;
 using WebAPI.ModelDTOs;
@@ -44,7 +43,7 @@ namespace WebAPI.Controllers
             this.environment = environment;
         }
 
-        // Creates the owner's account. Works only while there are no accounts, and only for someone
+        // Creates the owner's account. Works only while there is no admin account, and only for someone
         // who knows Account:SetupCode, a setting on the server. Remove the setting afterwards.
         [Route("Setup")]
         [HttpPost]
@@ -68,7 +67,8 @@ namespace WebAPI.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden,
                     new AccountError("WrongSetupCode", "That setup code is not correct."));
             }
-            if (await users.Users.AnyAsync())
+            // Not "no accounts at all": the test site also has the live tests' account.
+            if ((await users.GetUsersInRoleAsync(AccountSetup.AdminRole)).Count > 0)
             {
                 return Conflict(new AccountError("AlreadySetUp", "An account already exists."));
             }
@@ -154,7 +154,7 @@ namespace WebAPI.Controllers
         [Route("Me")]
         [HttpGet]
         [Authorize]
-        public async Task<ActionResult<AccountInfo>> Me()
+        public async Task<ActionResult<AccountInfo>> Me([FromServices] IAuthorizationService authorization)
         {
             var user = await users.GetUserAsync(User);
             if (user is null)
@@ -165,6 +165,7 @@ namespace WebAPI.Controllers
                 user.Email!,
                 user.DisplayName,
                 await users.IsInRoleAsync(user, AccountSetup.AdminRole),
+                (await authorization.AuthorizeAsync(User, AccountSetup.CanEdit)).Succeeded,
                 user.TwoFactorEnabled,
                 await users.CountRecoveryCodesAsync(user)));
         }

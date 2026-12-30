@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using WebAPI.Models;
@@ -13,13 +13,19 @@ namespace WebAPI.Accounts;
 internal static class AccountSetup
 {
     public const string AdminRole = "Admin";
+    // The nightly live tests' account. Exists only on the test site.
+    public const string LiveTestRole = "LiveTest";
+
+    // Policies for [Authorize].
+    public const string CanEdit = "CanEdit";
+    public const string CanDelete = "CanDelete";
 
     // Staying signed in: every refresh issues a new refresh token with a full lifetime, so this
     // is a limit on inactivity, not on the total length of a login.
     public static readonly TimeSpan InactivityLimit = TimeSpan.FromDays(10);
     public static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
 
-    public static IServiceCollection AddAccounts(this IServiceCollection services)
+    public static IServiceCollection AddAccounts(this IServiceCollection services, IHostEnvironment environment)
     {
         // Tokens are encrypted with these keys. In the database they survive redeployments;
         // losing them would sign everyone out.
@@ -33,7 +39,23 @@ internal static class AccountSetup
                 options.BearerTokenExpiration = AccessTokenLifetime;
                 options.RefreshTokenExpiration = InactivityLimit;
             });
-        services.AddAuthorization();
+        // Editing needs 2FA. The exceptions can't exist in production: the local development
+        // account, and the live tests' account, which has nobody to read a code.
+        services.AddAuthorization(options =>
+        {
+            bool IsLiveTest(AuthorizationHandlerContext context)
+                => environment.IsTesting() && context.User.IsInRole(LiveTestRole);
+
+            options.AddPolicy(CanEdit, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context =>
+                    context.User.HasClaim(AppUserClaimsFactory.TwoFactorClaim, "true")
+                    || environment.IsDevelopment()
+                    || IsLiveTest(context)));
+            options.AddPolicy(CanDelete, policy => policy
+                .Combine(options.GetPolicy(CanEdit)!)
+                .RequireAssertion(context => context.User.IsInRole(AdminRole) || IsLiveTest(context)));
+        });
 
         services.AddIdentityCore<AppUser>(options =>
             {

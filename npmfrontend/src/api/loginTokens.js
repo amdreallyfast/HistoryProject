@@ -6,6 +6,7 @@
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL
 export const STORAGE_KEY = "historyproject.login"
+const ACCOUNT_KEY = "historyproject.account"
 // Renew slightly early, so a token can't run out on its way to the server.
 const EARLY_MS = 60_000
 
@@ -37,6 +38,22 @@ export function saveTokens(response) {
 
 export function clearTokens() {
   localStorage.removeItem(STORAGE_KEY)
+  localStorage.removeItem(ACCOUNT_KEY)
+}
+
+// Who the login belongs to, as last seen, so the page knows at once instead of waiting for a
+// sleeping server. Only for display: the server decides what a login may do.
+export function readAccount() {
+  if (!readTokens()) return null
+  try {
+    return JSON.parse(localStorage.getItem(ACCOUNT_KEY))
+  } catch {
+    return null
+  }
+}
+
+export function saveAccount(account) {
+  localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account))
 }
 
 const isFresh = (tokens) => tokens.expiresAt - EARLY_MS > Date.now()

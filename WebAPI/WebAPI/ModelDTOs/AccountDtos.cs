@@ -6,7 +6,7 @@ namespace WebAPI.ModelDTOs
         [Required] string SetupCode,
         [Required, EmailAddress, MaxLength(256)] string Email,
         [Required, MaxLength(256)] string Password,
-        [Required, MaxLength(100)] string DisplayName);
+        [Required, MaxLength(64)] string DisplayName);
 
     // The 2FA code or recovery code is left out at first; the reply says if one is needed.
     public record LoginRequest(
@@ -22,8 +22,9 @@ namespace WebAPI.ModelDTOs
     // Error is a fixed word the frontend can act on; Message is for people.
     public record AccountError(string Error, string Message);
 
+    // CanEdit is false until 2FA is on.
     public record AccountInfo(
-        string Email, string DisplayName, bool IsAdmin, bool TwoFactorEnabled, int RecoveryCodesLeft);
+        string Email, string DisplayName, bool IsAdmin, bool CanEdit, bool TwoFactorEnabled, int RecoveryCodesLeft);
 
     // SharedKey is for typing in by hand, AuthenticatorUri for the QR code.
     public record TwoFactorSetupInfo(string SharedKey, string AuthenticatorUri);

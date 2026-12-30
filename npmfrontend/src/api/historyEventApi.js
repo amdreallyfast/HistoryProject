@@ -1,5 +1,5 @@
 import { imageBinaryToDataUrl } from "./imageDataUrl"
-import { fetchWithLogin } from "./loginTokens"
+import { fetchWithLogin, LoginEndedError } from "./loginTokens"
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL
 
@@ -51,6 +51,8 @@ export async function createEvent(backendEvent) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(backendEvent),
   })
+  // Not signed in after all, e.g. signed out in another tab.
+  if (resp.status === 401) throw new LoginEndedError()
   if (!resp.ok) {
     // Include the response body so callers can show the backend's reason — e.g. a 422
     // from image validation ("Image exceeds 5MB limit.") — instead of a bare status code.

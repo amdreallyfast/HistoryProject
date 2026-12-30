@@ -61,7 +61,7 @@ export function CreateAccountForm() {
     <form className="flex flex-col gap-3" onSubmit={onSubmit}>
       <SecretField label="Setup code" name="setup-code" notALogin autoComplete="off" autoFocus
         hint="The Account__SetupCode setting of the App Service." {...field("setupCode")} />
-      <TextField label="Public name" name="nickname" maxLength={100} autoComplete="nickname"
+      <TextField label="Public name" name="nickname" maxLength={64} autoComplete="nickname"
         hint="Shown as the author of your revisions." {...field("displayName")} />
       <TextField label="Email" type="email" name="username" autoComplete="username" {...field("email")} />
       <SecretField label="Password" name="new-password" minLength={12} autoComplete="new-password"

@@ -18,6 +18,7 @@ namespace WebAPI.LiveE2ETests
             {
                 return; // individual tests will Assert.Inconclusive
             }
+            await E2ESupport.SignInAsync();
             await E2ESupport.CleanupOrphansAsync();
             await E2ESupport.EnsureSeededAsync();
         }
