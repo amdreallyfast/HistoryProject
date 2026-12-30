@@ -1,5 +1,7 @@
 import { useState } from "react"
-import { createOwnerAccount, login } from "../api/accountApi"
+import { useDispatch } from "react-redux"
+import { AccountError, createOwnerAccount, login } from "../api/accountApi"
+import { accountStateActions } from "../AppState/stateSliceAccount"
 import { FormButtons, FormError, SecretField, TextField } from "./formParts"
 import { useFinishSignIn } from "./useFinishSignIn"
 import { useSubmit } from "./useSubmit"
@@ -9,7 +11,9 @@ import { useSubmit } from "./useSubmit"
 export function CreateAccountForm() {
   const [form, setForm] = useState({ setupCode: "", email: "", displayName: "", password: "", repeat: "" })
   const { busy, error, submit } = useSubmit()
+  const [alreadyExists, setAlreadyExists] = useState(false)
   const finishSignIn = useFinishSignIn()
+  const reduxDispatch = useDispatch()
   // Updates from the previous state: a password manager fills several fields at once.
   const field = (name) => ({
     value: form[name],
@@ -25,10 +29,29 @@ export function CreateAccountForm() {
     e.preventDefault()
     if (repeatDiffers) return // the field says why
     submit(async () => {
-      await createOwnerAccount(form)
+      // An earlier try can have made the account without the answer arriving here. So if there is
+      // one already, sign in to it with what was typed instead of stopping.
+      let existed = false
+      try {
+        await createOwnerAccount(form)
+      } catch (err) {
+        if (err.code !== "AlreadySetUp") throw err
+        existed = true
+        setAlreadyExists(true)
+      }
       // Reloading the page shouldn't offer this again.
       window.history.replaceState(null, "", window.location.pathname)
-      await login(form)
+      try {
+        await login(form)
+      } catch (err) {
+        if (existed && err.code === "WrongLogin") {
+          throw new AccountError(err.code, "An account already exists, with a different email or password than these.")
+        }
+        if (existed && err.code === "RequiresTwoFactor") {
+          throw new AccountError(err.code, "This account already exists and has two-factor sign-in. Sign in with a code instead.")
+        }
+        throw err
+      }
       await finishSignIn()
     })
   }
@@ -46,6 +69,12 @@ export function CreateAccountForm() {
       <SecretField label="Password again" name="new-password-again" autoComplete="new-password"
         problem={repeatDiffers && "Not the same as the password above."} {...field("repeat")} />
       <FormError>{error}</FormError>
+      {alreadyExists && error && (
+        <button type="button" className="self-start text-xs text-accent hover:underline"
+          onClick={() => reduxDispatch(accountStateActions.openDialog("signIn"))}>
+          Go to sign in
+        </button>
+      )}
       <FormButtons busy={busy} submitLabel="Create account" />
     </form>
   )

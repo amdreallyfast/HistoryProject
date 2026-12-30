@@ -31,6 +31,7 @@ test.beforeEach(async ({ page }) => {
     switch (r.request().url().split('/api/Account/')[1]) {
       case 'Setup':
         if (body.SetupCode !== 'the-setup-code') return refuse(403, 'WrongSetupCode')
+        if (server.exists) return refuse(409, 'AlreadySetUp')
         server.exists = true
         return r.fulfill({ status: 200 })
       case 'Login':
@@ -188,6 +189,30 @@ test('the ?setup page creates the account, then sets up 2FA and recovery codes',
   await dialog(page).getByRole('button', { name: "I've saved them" }).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(button(page)).toHaveText('owner')
+})
+
+const createAccount = async (page: Page, password: string) => {
+  await page.goto('/?setup')
+  await dialog(page).getByLabel('Setup code', { exact: true }).fill('the-setup-code')
+  await dialog(page).getByLabel('Email').fill('owner@example.com')
+  await dialog(page).getByLabel('Public name').fill('owner')
+  await dialog(page).getByLabel('Password', { exact: true }).fill(password)
+  await dialog(page).getByLabel('Password again', { exact: true }).fill(password)
+  await dialog(page).getByRole('button', { name: 'Create account' }).click()
+}
+
+test('creating the account again after a lost answer signs in to it and goes on', async ({ page }) => {
+  Object.assign(server, { exists: true, twoFactor: false, recoveryCodesLeft: 0 })
+  await createAccount(page, PASSWORD)
+  await expect(page.getByTestId('two-factor-qr').locator('svg')).toBeVisible()
+})
+
+test('if the account exists and the password is another one, the form says so and leads to sign in', async ({ page }) => {
+  await createAccount(page, 'not the right password')
+  await expect(dialog(page)).toContainText('An account already exists, with a different email or password')
+  await dialog(page).getByRole('button', { name: 'Go to sign in' }).click()
+  await enterPassword(page)
+  await expect(page.getByTestId('two-factor-code')).toBeVisible()
 })
 
 test('if the login ends during an edit, you sign in over the editor and lose nothing', async ({ page }) => {
