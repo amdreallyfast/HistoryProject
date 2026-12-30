@@ -45,6 +45,7 @@ export function AccountToolbar() {
         {showMenu && (
           <div data-testid="account-menu" className="flex flex-col gap-1 border-t border-white/10 p-2 text-sm">
             <p className="m-0 truncate px-3 py-1 text-xs text-ink-muted" title={account.email}>{account.email}</p>
+            {account.warning && <p data-testid="account-warning" className="field-error px-3 py-1">{account.warning}</p>}
             {account.twoFactorEnabled ? (
               <>
                 <MenuItem onClick={() => openDialog("recoveryCodes")} note={`${account.recoveryCodesLeft} left`}>New recovery codes</MenuItem>

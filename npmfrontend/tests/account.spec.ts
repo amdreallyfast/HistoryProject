@@ -178,6 +178,7 @@ test('the account bar is faint until the cursor is on it, then solid with the me
   await expect(menu).toContainText('owner@example.com')
   await expect(bar).toHaveCSS('opacity', '1')
   await expect(bar).toHaveCSS('background-color', 'rgb(13, 18, 32)')
+  await expect(page.getByTestId('account-warning')).toHaveCount(0)
   await menu.hover() // stays open on the way down
   await expect(menu).toBeVisible()
   await page.mouse.move(500, 300)
@@ -188,6 +189,14 @@ test('the account bar is faint until the cursor is on it, then solid with the me
   await expect(menu).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
+})
+
+test('the account menu shows a warning about the server settings', async ({ page }) => {
+  await page.route('**/api/Account/Me', (r) => r.fulfill({ json: { Email: 'owner@example.com', DisplayName: 'owner', CanEdit: true, TwoFactorEnabled: true, RecoveryCodesLeft: 10, Warning: 'Login secrets are not encrypted.' } }))
+  await page.goto('/')
+  await signIn(page)
+  await button(page).click()
+  await expect(page.getByTestId('account-warning')).toHaveText('Login secrets are not encrypted.')
 })
 
 test('signing out forgets the login', async ({ page }) => {

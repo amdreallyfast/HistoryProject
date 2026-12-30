@@ -60,6 +60,11 @@ namespace WebAPI.Controllers
                 return StatusCode(StatusCodes.Status403Forbidden, new AccountError("SetupCodeTooShort",
                     $"Account setup is off: the server's Account__SetupCode setting is shorter than {MinSetupCodeLength} characters."));
             }
+            if (environment.IsProduction() && services.GetRequiredService<SecretCipher>().Problem is { } problem)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new AccountError("NoEncryptionKey", $"Account setup is off. {problem}"));
+            }
             if (!CryptographicOperations.FixedTimeEquals(
                 SHA256.HashData(Encoding.UTF8.GetBytes(request.SetupCode)),
                 SHA256.HashData(Encoding.UTF8.GetBytes(expectedCode))))
@@ -132,13 +137,15 @@ namespace WebAPI.Controllers
             {
                 return Unauthorized();
             }
+            var isAdmin = await users.IsInRoleAsync(user, AccountSetup.AdminRole);
             return Ok(new AccountInfo(
                 user.Email!,
                 user.DisplayName,
-                await users.IsInRoleAsync(user, AccountSetup.AdminRole),
+                isAdmin,
                 (await authorization.AuthorizeAsync(User, AccountSetup.CanEdit)).Succeeded,
                 user.TwoFactorEnabled,
-                await users.CountRecoveryCodesAsync(user)));
+                await users.CountRecoveryCodesAsync(user),
+                isAdmin && !environment.IsDevelopment() ? services.GetRequiredService<SecretCipher>().Problem : null));
         }
 
         // The key to add to an authenticator app. 2FA is off until Enable gets a code made with it.

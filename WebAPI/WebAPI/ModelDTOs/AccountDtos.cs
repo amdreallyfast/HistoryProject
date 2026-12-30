@@ -32,9 +32,10 @@ namespace WebAPI.ModelDTOs
     // Error is a fixed word the frontend can act on; Message is for people.
     public record AccountError(string Error, string Message);
 
-    // CanEdit is false until 2FA is on.
+    // CanEdit is false until 2FA is on. Warning is for the admin, about the server's settings.
     public record AccountInfo(
-        string Email, string DisplayName, bool IsAdmin, bool CanEdit, bool TwoFactorEnabled, int RecoveryCodesLeft);
+        string Email, string DisplayName, bool IsAdmin, bool CanEdit, bool TwoFactorEnabled, int RecoveryCodesLeft,
+        string? Warning);
 
     // SharedKey is for typing in by hand, AuthenticatorUri for the QR code.
     public record TwoFactorSetupInfo(string SharedKey, string AuthenticatorUri);

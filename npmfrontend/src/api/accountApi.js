@@ -49,6 +49,7 @@ export async function getAccount() {
     canEdit: info.CanEdit,
     twoFactorEnabled: info.TwoFactorEnabled,
     recoveryCodesLeft: info.RecoveryCodesLeft,
+    warning: info.Warning ?? null, // a problem with the server's settings, for the admin
   }
   // Not if signed out while waiting for the answer.
   if (readTokens()) saveAccount(account)
