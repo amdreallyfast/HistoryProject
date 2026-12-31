@@ -68,6 +68,14 @@ input[type="checkbox"] {
   .account-toolbar[data-open="true"] {
     box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
   }
+  /* An invisible margin that still counts as the open menu, so overshooting "Sign out" doesn't
+     leave it. It takes clicks too: a near miss must not press something in the panel behind. */
+  .account-toolbar[data-open="true"]::before {
+    content: "";
+    position: absolute;
+    inset: -20px;
+    z-index: -1;
+  }
   /* Nothing to hover with on a touch screen. */
   @media (hover: none) {
     .account-toolbar { @apply opacity-100; }
