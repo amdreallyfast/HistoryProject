@@ -3,7 +3,7 @@
 
 import { dataUrlToImageBinary, imageBinaryToDataUrl } from "./imageDataUrl"
 import { classifyRegionWinding, regionWinding } from "../GlobeSection/Region/regionMeshGeometry"
-import { normalizeIsbn } from "../isbn/isbn"
+import { formatIsbn, normalizeIsbn } from "../isbn/isbn"
 import { ConvertLatLongToXYZ } from "../GlobeSection/convertLatLongXYZ"
 
 function nullableIntToString(value) {
@@ -41,7 +41,7 @@ export function backendToFrontend(e) {
     summary: e.Summary ?? "",
     eventIsCreationOfSource: e.EventIsCreationOfSource ?? false,
     // Only set on an event that is the creation of a source (claudePlans/17).
-    isbn: e.ISBN ?? null,
+    isbn: formatIsbn(e.ISBN ?? null),
     noIsbnAvailable: e.NoIsbnAvailable ?? false,
     sourceAuthors: [...(e.SourceAuthors ?? [])].sort((a, b) => a.OrderIndex - b.OrderIndex).map(a => a.Name),
     // Null for list reads (GetFirst100, GetAllRevisions send no bytes); the image is fetched
@@ -132,7 +132,8 @@ export function frontendToBackend(ev) {
     // again, but only a source has them.
     ...(ev.eventIsCreationOfSource
       ? {
-        ISBN: normalizeIsbn(ev.isbn) || null,
+        // The editor keeps an ISBN typed before the box was checked, in case of a misclick.
+        ISBN: (!ev.noIsbnAvailable && normalizeIsbn(ev.isbn)) || null,
         NoIsbnAvailable: ev.noIsbnAvailable ?? false,
         SourceAuthors: ev.sourceAuthors?.map((name, index) => ({ Id: crypto.randomUUID(), Name: name, OrderIndex: index })) ?? [],
       }

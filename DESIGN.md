@@ -46,7 +46,7 @@ Glass panels floating over a full-window globe (2026-12, claudePlans/13; mock-up
 | Right panel, below the account bar | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
 | Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis; overlapping events in separate rows; grows up to 25vh, then scrolls; clicking a block selects the event |
 
-**Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.35) opacity, `--glass-focus` (0.6) while hovered or focused (`:focus-within`), `backdrop-filter: blur(var(--glass-blur))` (3px), faint 1px border. Started at 0.55 / 0.82 / 14px; the user found that blur smeared stars into big faint blobs and asked for more transparency and less blur (2026-12-19). See Styling Conventions.
+**Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.35) opacity, `--glass-focus` (0.6) while hovered or focused (`:focus-within`), `--glass-editing` (0.88) on the details panel for as long as an event is being edited (user request 2026-12-31), `backdrop-filter: blur(var(--glass-blur))` (3px), faint 1px border. Started at 0.55 / 0.82 / 14px; the user found that blur smeared stars into big faint blobs and asked for more transparency and less blur (2026-12-19). See Styling Conventions.
 
 ---
 
@@ -64,7 +64,7 @@ An event represents something that happened at a place and time. Events support 
 | title | string | yes | |
 | summary | string | no | |
 | eventIsCreationOfSource | bool | no | If true, this event IS the creation of a source document |
-| isbn | string | source events | Stored without spaces or hyphens. Required on a source event unless `noIsbnAvailable` |
+| isbn | string | source events | Stored without spaces or hyphens; the frontend shows it with its official dashes (`formatIsbn`). Required on a source event unless `noIsbnAvailable` |
 | noIsbnAvailable | bool | no | "No ISBN available" was checked. Tells a source that has none apart from one whose ISBN was never entered |
 | sourceAuthors | array | no | Who wrote the source, in order (not `revisionAuthor`). Source events only |
 | eventTime | object | yes | `{ earliestYear, earliestMonth, earliestDay, latestYear, latestMonth, latestDay }` |
@@ -115,7 +115,7 @@ A source is an event that is the creation of a source, and other events cite it 
 - **Creation of a source** (`eventIsCreationOfSource`): needs no source of its own, but may cite others. Has an ISBN, or "No ISBN available", and authors.
 - **Everything else**: requires at least one citation.
 
-**ISBN check:** 13 digits starting 978 or 979, or 10 characters, with a correct check digit. One implementation per tier, `npmfrontend/src/isbn/isbn.js` and `WebAPI/Validation/Isbn.cs`, both checked against `npmfrontend/tests/fixtures/isbnContract.json`. `Create` drops all three source fields from an event that isn't a source, and an ISBN that is given wins over the checkbox.
+**ISBN check:** 13 digits starting 978 or 979, or 10 characters, with a correct check digit. One implementation per tier, `npmfrontend/src/isbn/isbn.js` and `WebAPI/Validation/Isbn.cs`, both checked against `npmfrontend/tests/fixtures/isbnContract.json`. `Create` drops all three source fields from an event that isn't a source, and "No ISBN available" wins over an ISBN sent with it. The editor hides a typed ISBN while the box is checked, and brings it back if it is unchecked.
 
 ### Drafts
 

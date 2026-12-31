@@ -74,10 +74,8 @@ export function validateEdit(event) {
   if (text(title) === "") add("header", "title", "Missing required value: 'Title'")
   if (!tags?.length) add("header", "tags", "Must have at least one tag")
 
-  if (eventIsCreationOfSource) {
-    if (normalizeIsbn(isbn) === "") {
-      if (!noIsbnAvailable) add("type", "isbn", "Missing required value: 'ISBN'")
-    }
+  if (eventIsCreationOfSource && !noIsbnAvailable) {
+    if (normalizeIsbn(isbn) === "") add("type", "isbn", "Missing required value: 'ISBN'")
     else if (!isValidIsbn(isbn)) add("type", "isbn", "Not a valid ISBN. Check for a typo: it has 13 digits, or 10 on older books")
   }
 

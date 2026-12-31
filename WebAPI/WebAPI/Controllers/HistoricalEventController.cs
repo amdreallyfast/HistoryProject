@@ -444,10 +444,8 @@ namespace WebAPI.Controllers
                 return;
             }
 
-            var isbn = Isbn.Normalize(e.ISBN);
-            e.ISBN = isbn.Length == 0 ? null : isbn;
-            // An ISBN that was given wins over the checkbox, so the two can't contradict.
-            e.NoIsbnAvailable = e.ISBN is null;
+            // The checkbox wins over an ISBN that came with it, so the two can't contradict.
+            e.ISBN = e.NoIsbnAvailable ? null : Isbn.Normalize(e.ISBN);
             foreach (var sourceAuthor in e.SourceAuthors ?? [])
             {
                 sourceAuthor.Id = Guid.NewGuid();

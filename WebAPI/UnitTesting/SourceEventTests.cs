@@ -96,18 +96,20 @@ namespace WebAPI.Tests
         }
 
         [TestMethod]
-        public async Task BadIsbn_IsRejected_EvenIfNoIsbnIsChecked()
+        public async Task BadIsbn_IsRejected()
         {
             await AssertRejected(SourceEvent("9780306406158"), "not a valid ISBN");
-            await AssertRejected(SourceEvent("9780306406158", noIsbn: true), "not a valid ISBN");
         }
 
-        [TestMethod]
-        public async Task GivenIsbn_WinsOverTheCheckbox()
+        [DataTestMethod]
+        [DataRow("9780306406157")]
+        [DataRow("9780306406158")]
+        public async Task NoIsbnAvailable_DiscardsAnIsbnThatCameWithIt(string isbn)
         {
-            var (_, stored) = await Post(SourceEvent("9780306406157", noIsbn: true));
-            Assert.AreEqual("9780306406157", stored!.ISBN);
-            Assert.IsFalse(stored.NoIsbnAvailable);
+            var (result, stored) = await Post(SourceEvent(isbn, noIsbn: true));
+            Assert.IsInstanceOfType(result, typeof(OkObjectResult));
+            Assert.IsNull(stored!.ISBN);
+            Assert.IsTrue(stored.NoIsbnAvailable);
         }
 
         [TestMethod]

@@ -57,18 +57,26 @@ test('a source is entered with an ISBN and authors, and without a source of its 
     SourceAuthors: [{ Name: 'Miriam Griffin', OrderIndex: 0 }, { Name: 'Added By Leaving', OrderIndex: 1 }],
   })
   await expect(page.getByText('Miriam Griffin, Added By Leaving')).toBeVisible()
-  await expect(page.getByText('9780306406157')).toBeVisible()
+  await expect(page.getByText('978-0-306-40615-7')).toBeVisible() // stored without its dashes
+  await page.getByTestId('edit-event-button').click()
+  await expect(isbn(page)).toHaveValue('978-0-306-40615-7')
+  await expect(submit(page)).toBeDisabled() // nothing changed
 })
 
-test('"No ISBN available" makes the ISBN optional, but a typed one is still checked', async ({ page }) => {
+test('"No ISBN available" hides the ISBN, and unchecking it brings a typed one back', async ({ page }) => {
   const posted = await openEditor(page, { ...fixtureEvents[0], NoIsbnAvailable: false })
   const noIsbn = page.getByLabel('No ISBN available')
   await expect(submit(page)).toBeDisabled()
+  await isbn(page).fill('9780306406157')
   await noIsbn.check()
-  await expect(submit(page)).toBeEnabled()
+  await expect(isbn(page)).toHaveCount(0)
+  await noIsbn.uncheck()
+  await expect(isbn(page)).toHaveValue('978-0-306-40615-7') // dashes added on leaving the box
+
+  // A hidden mistake doesn't matter.
   await isbn(page).fill('123')
   await expect(submit(page)).toBeDisabled()
-  await isbn(page).fill('')
+  await noIsbn.check()
   await submit(page).click()
   await expect.poll(posted).not.toBeNull()
   expect(posted()).toMatchObject({ ISBN: null, NoIsbnAvailable: true })

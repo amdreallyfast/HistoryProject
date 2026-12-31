@@ -52,6 +52,7 @@ namespace WebAPI.Tests
             e.Title = title;
             e.LBYear = e.UBYear = year;
             e.ISBN = isbn;
+            e.NoIsbnAvailable = isbn is null;
             e.SourceAuthors = authors.Select((name, i) => new EventSourceCreator { Name = name, OrderIndex = i }).ToList();
             return e;
         }

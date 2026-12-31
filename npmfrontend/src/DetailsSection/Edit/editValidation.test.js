@@ -43,7 +43,7 @@ describe("validateEdit", () => {
     [{ isbn: null }, 1],
     [{ isbn: " " }, 1],
     [{ isbn: "9780306406158" }, 1],
-    [{ isbn: "9780306406158", noIsbnAvailable: true }, 1],
+    [{ isbn: "9780306406158", noIsbnAvailable: true }, 0],
     [{ isbn: null, noIsbnAvailable: true }, 0],
     [{ isbn: "978-0-306-40615-7" }, 0],
   ])("checks the ISBN of a source: %o", (event, count) => {
