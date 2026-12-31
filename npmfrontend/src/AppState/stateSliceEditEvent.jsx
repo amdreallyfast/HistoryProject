@@ -10,6 +10,10 @@ const initialState = {
   title: null,
   tags: [],
   eventIsCreationOfSource: false,
+  // About the source itself; used only when eventIsCreationOfSource (claudePlans/17).
+  isbn: null,
+  noIsbnAvailable: false,
+  sourceAuthors: [],  // names, in order
   imageDataUrl: null,
   summary: null,
 
@@ -141,6 +145,9 @@ export const stateSliceEditEvent = createSlice({
         title: event.title,
         tags: event.tags || [],
         eventIsCreationOfSource: event.eventIsCreationOfSource || false,
+        isbn: event.isbn || null,
+        noIsbnAvailable: event.noIsbnAvailable || false,
+        sourceAuthors: event.sourceAuthors || [],
         imageDataUrl: event.imageDataUrl || null,
         // Backend image row id of the revision being edited; if the image is left unchanged,
         // submit sends this as ExistingImageId instead of the bytes (EditEvent).
@@ -190,6 +197,9 @@ export const stateSliceEditEvent = createSlice({
         title: null,
         tags: [],
         eventIsCreationOfSource: false,
+        isbn: null,
+        noIsbnAvailable: false,
+        sourceAuthors: [],
         imageDataUrl: null,
         summary: null,
         eventTime: {
@@ -249,6 +259,10 @@ export const stateSliceEditEvent = createSlice({
         eventIsCreationOfSource: action.payload.eventIsCreationOfSource
       }
     },
+
+    setIsbn: (state, action) => ({ ...state, isbn: action.payload }),
+    setNoIsbnAvailable: (state, action) => ({ ...state, noIsbnAvailable: action.payload }),
+    setSourceAuthors: (state, action) => ({ ...state, sourceAuthors: action.payload }),
 
     setImageDataUrl: (state, action) => {
       console.log({ "stateSliceEditEvent.setImageDataUrl": action.payload })

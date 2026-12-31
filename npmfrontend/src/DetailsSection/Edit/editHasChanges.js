@@ -1,3 +1,4 @@
+import { normalizeIsbn } from "../../isbn/isbn"
 import { sourcesDiffer } from "./comparableSource"
 
 const sameText = (a, b) => (a ?? "") === (b ?? "")
@@ -11,6 +12,7 @@ export function editHasChanges(editState, editSources) {
   if (!sameText(editState.title, orig.title)) return true
   if (!sameText(editState.summary, orig.summary)) return true
   if (editState.eventIsCreationOfSource !== orig.eventIsCreationOfSource) return true
+  if (editState.eventIsCreationOfSource && sourceFieldsDiffer(editState, orig)) return true
   if (!imageUnchanged(editState)) return true
   if (JSON.stringify(editState.tags) !== JSON.stringify(orig.tags)) return true
   if (JSON.stringify(editState.eventTime) !== JSON.stringify(orig.eventTime)) return true
@@ -25,6 +27,11 @@ export function editHasChanges(editState, editSources) {
   const sources = Object.values(editSources)
   return sources.length !== orig.sources.length || sources.some((s, i) => sourcesDiffer(s, orig.sources[i]))
 }
+
+const sourceFieldsDiffer = (a, b) =>
+  normalizeIsbn(a.isbn) !== normalizeIsbn(b.isbn)
+  || a.noIsbnAvailable !== b.noIsbnAvailable
+  || JSON.stringify(a.sourceAuthors) !== JSON.stringify(b.sourceAuthors)
 
 // The image is untouched only if both its bytes and its backend Id are. Comparing bytes alone
 // misses a removal: an image loaded by Id has no bytes before or after (claudePlans/14).

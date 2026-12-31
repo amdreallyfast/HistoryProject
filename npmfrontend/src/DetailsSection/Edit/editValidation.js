@@ -1,3 +1,4 @@
+import { isValidIsbn, normalizeIsbn } from "../../isbn/isbn"
 import { createSelector } from "@reduxjs/toolkit"
 import { isRangeInverted, isSourceBeforeEvent } from "../../dates/partialDate"
 
@@ -71,12 +72,20 @@ export function sourceProblems(source, eventTime) {
   return problems
 }
 
-export function validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid }, editSources) {
+export function validateEdit(event, editSources) {
+  const { title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable } = event
   const problems = []
   const add = (section, slot, message) => problems.push({ section, slot, fields: [slot], message })
 
   if (text(title) === "") add("header", "title", "Missing required value: 'Title'")
   if (!tags?.length) add("header", "tags", "Must have at least one tag")
+
+  if (eventIsCreationOfSource) {
+    if (normalizeIsbn(isbn) === "") {
+      if (!noIsbnAvailable) add("type", "isbn", "Missing required value: 'ISBN'")
+    }
+    else if (!isValidIsbn(isbn)) add("type", "isbn", "Not a valid ISBN. Check for a typo: it has 13 digits, or 10 on older books")
+  }
 
   problems.push(...dateRangeProblems(eventTime).map((p) => ({ ...p, section: "time" })))
 
@@ -91,7 +100,8 @@ export function validateEdit({ title, tags, summary, eventTime, primaryLoc, regi
   if (text(summary) === "") add("summary", "summary", "Missing required value: 'Summary'")
 
   const sourceIds = Object.keys(editSources ?? {})
-  if (sourceIds.length === 0) add("sources", "sources", "Must have at least one source")
+  // An event that is the creation of a source stands on its own (claudePlans/17).
+  if (sourceIds.length === 0 && !eventIsCreationOfSource) add("sources", "sources", "Must have at least one source")
   for (const sourceId of sourceIds) {
     problems.push(...sourceProblems(editSources[sourceId], eventTime).map((p) => ({ ...p, section: "sources", sourceId })))
   }
@@ -107,10 +117,13 @@ export const selectEditProblems = createSelector(
     (state) => state.editEventReducer.eventTime,
     (state) => state.editEventReducer.primaryLoc,
     (state) => state.editEventReducer.regionValid,
+    (state) => state.editEventReducer.eventIsCreationOfSource,
+    (state) => state.editEventReducer.isbn,
+    (state) => state.editEventReducer.noIsbnAvailable,
     (state) => state.editSources,
   ],
-  (title, tags, summary, eventTime, primaryLoc, regionValid, editSources) =>
-    validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid }, editSources)
+  (title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable, editSources) =>
+    validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable }, editSources)
 )
 
 export const hasField = (problems, field) => problems.some((p) => p.fields.includes(field))

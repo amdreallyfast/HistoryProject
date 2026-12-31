@@ -3,6 +3,7 @@
 
 import { dataUrlToImageBinary, imageBinaryToDataUrl } from "./imageDataUrl"
 import { classifyRegionWinding, regionWinding } from "../GlobeSection/Region/regionMeshGeometry"
+import { normalizeIsbn } from "../isbn/isbn"
 import { ConvertLatLongToXYZ } from "../GlobeSection/convertLatLongXYZ"
 
 function nullableIntToString(value) {
@@ -20,6 +21,10 @@ export function backendToFrontend(e) {
     tags: e.Tags?.map(t => t.Value) ?? [],
     summary: e.Summary ?? "",
     eventIsCreationOfSource: e.EventIsCreationOfSource ?? false,
+    // Only set on an event that is the creation of a source (claudePlans/17).
+    isbn: e.ISBN ?? null,
+    noIsbnAvailable: e.NoIsbnAvailable ?? false,
+    sourceAuthors: [...(e.SourceAuthors ?? [])].sort((a, b) => a.OrderIndex - b.OrderIndex).map(a => a.Name),
     // Null for list reads (GetFirst100, GetAllRevisions send no bytes); the image is fetched
     // by imageId when shown (useEventImageDataUrl), so allEvents holds no image data.
     imageDataUrl: imageBinaryToDataUrl(e.EventImage?.ImageBinary),
@@ -104,6 +109,15 @@ export function frontendToBackend(ev) {
     Title: ev.title,
     Summary: ev.summary ?? "",
     EventIsCreationOfSource: ev.eventIsCreationOfSource ?? false,
+    // The editor keeps these when "creation of a record" is unchecked, in case it is checked
+    // again, but only a source has them.
+    ...(ev.eventIsCreationOfSource
+      ? {
+        ISBN: normalizeIsbn(ev.isbn) || null,
+        NoIsbnAvailable: ev.noIsbnAvailable ?? false,
+        SourceAuthors: ev.sourceAuthors?.map((name, index) => ({ Id: crypto.randomUUID(), Name: name, OrderIndex: index })) ?? [],
+      }
+      : {}),
     LBYear: toInt(ev.eventTime?.earliestYear) ?? -99999,
     LBMonth: toInt(ev.eventTime?.earliestMonth),
     LBDay: toInt(ev.eventTime?.earliestDay),

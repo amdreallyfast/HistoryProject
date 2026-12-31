@@ -91,7 +91,40 @@ namespace WebAPI.Validation
                 ?? ValidateCoordinates(e)
                 ?? ValidateRegionWinding(e)
                 ?? ValidateDates(e)
+                ?? ValidateSourceFields(e)
                 ?? ValidateImage(e.EventImage?.ImageBinary);
+        }
+
+        // An event that records the creation of a source needs its ISBN, or an explicit "No ISBN
+        // available" (claudePlans/17). On any other event these fields are dropped by Create.
+        private static string? ValidateSourceFields(Event e)
+        {
+            if (!e.EventIsCreationOfSource) return null;
+
+            if (Isbn.Normalize(e.ISBN).Length == 0)
+            {
+                if (!e.NoIsbnAvailable)
+                {
+                    return "A source needs its ISBN, or \"No ISBN available\" checked.";
+                }
+            }
+            else if (!Isbn.IsValid(e.ISBN))
+            {
+                return $"'{e.ISBN}' is not a valid ISBN.";
+            }
+
+            if (e.SourceAuthors is not null)
+            {
+                if (e.SourceAuthors.Count > MaxAuthorsPerSource)
+                {
+                    return $"A source cannot exceed {MaxAuthorsPerSource} authors (received {e.SourceAuthors.Count}).";
+                }
+                if (e.SourceAuthors.Any(x => string.IsNullOrWhiteSpace(x.Name)))
+                {
+                    return "A source's author cannot be blank.";
+                }
+            }
+            return null;
         }
 
         private static string? ValidateListSizes(Event e)

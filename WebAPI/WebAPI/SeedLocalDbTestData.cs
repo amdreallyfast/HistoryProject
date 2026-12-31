@@ -9,6 +9,7 @@ internal static class SeedLocalDbTestData
     {
         // Wipe all data in FK-safe order, then reseed fresh on every Development startup.
         db.Database.ExecuteSqlRaw("DELETE FROM SourceAuthors");
+        db.Database.ExecuteSqlRaw("DELETE FROM SourceCreators");
         db.Database.ExecuteSqlRaw("DELETE FROM Sources");
         db.Database.ExecuteSqlRaw("UPDATE Events SET SpecificLocationId = NULL");
         db.Database.ExecuteSqlRaw("DELETE FROM Locations");

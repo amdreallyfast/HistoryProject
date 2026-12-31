@@ -6,6 +6,7 @@ export const detailRestrictions = {
   maxSummaryLength: 2048,
   maxSourceTitleLength: 128,
   maxSourceIsbnLength: 13,
+  maxTypedIsbnLength: 24, // an ISBN with its hyphens or spaces
   maxWhereInSourceLength: 64,
   maxSourceAuthorLength: 128
 }

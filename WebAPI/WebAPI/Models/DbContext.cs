@@ -46,6 +46,13 @@ namespace WebAPI.Models
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.ClientSetNull);
 
+            modelBuilder.Entity<Event>()
+                .HasMany(e => e.SourceAuthors)
+                .WithOne()
+                .HasForeignKey("EventRevisionId")
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
             // Deleting an account keeps its revisions; they still have the author's name.
             modelBuilder.Entity<Event>()
                 .HasOne<AppUser>()
@@ -69,6 +76,8 @@ namespace WebAPI.Models
         public DbSet<EventSource> Sources { get; set; } = default!;
 
         public DbSet<EventSourceAuthor> SourceAuthors { get; set; } = default!;
+
+        public DbSet<EventSourceCreator> SourceCreators { get; set; } = default!;
 
         // The keys that encrypt login tokens. See AccountSetup.
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = default!;

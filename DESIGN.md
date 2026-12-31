@@ -64,6 +64,9 @@ An event represents something that happened at a place and time. Events support 
 | title | string | yes | |
 | summary | string | no | |
 | eventIsCreationOfSource | bool | no | If true, this event IS the creation of a source document |
+| isbn | string | source events | Stored without spaces or hyphens. Required on a source event unless `noIsbnAvailable` |
+| noIsbnAvailable | bool | no | "No ISBN available" was checked. Tells a source that has none apart from one whose ISBN was never entered |
+| sourceAuthors | array | no | Who wrote the source, in order (not `revisionAuthor`). Source events only |
 | eventTime | object | yes | `{ earliestYear, earliestMonth, earliestDay, latestYear, latestMonth, latestDay }` |
 | primaryLocation | object | yes | `{ lat, long }` — the pin on the globe. Every event has one; `Create`/`Update` return 422 without it (2026-12) |
 | regionBoundaries | array | no | Array of `{ lat, long }` defining the event's geographic region. Empty = a precise point event; otherwise at least 3 points (2026-12) |
@@ -100,13 +103,14 @@ An **"Exact date" checkbox** (in both the event time and source publication edit
 | authors | array | no | Array of `{ authorName }` |
 | publicationTime | object | no | Same structure as eventTime |
 
-### Event Types (Design Intent)
+### Event Types
 
-Two categories of events are envisioned:
-- **RecordsCreated**: The event IS the creation of a source document. Requires no external source.
-- **EverythingElse**: Requires at least one source linking to a RecordsCreated event.
+- **Creation of a source** (`eventIsCreationOfSource`): needs no source of its own, but may cite others. Has an ISBN, or "No ISBN available", and authors.
+- **Everything else**: requires at least one source.
 
-`EditEventType.jsx` exists with a checkbox for this, but the full workflow (requiring sources, inline source creation) is not yet built.
+Sources are becoming events that other events cite by searching for them (`claudePlans/17.SourcesAsEvents.md`). Source events are done; saved drafts and citations are next. Until then, other events still carry typed-in sources (`EventSource` above).
+
+**ISBN check:** 13 digits starting 978 or 979, or 10 characters, with a correct check digit. One implementation per tier, `npmfrontend/src/isbn/isbn.js` and `WebAPI/Validation/Isbn.cs`, both checked against `npmfrontend/tests/fixtures/isbnContract.json`. `Create` drops all three source fields from an event that isn't a source, and an ISBN that is given wins over the checkbox.
 
 ### Revision Tracking
 
@@ -172,6 +176,7 @@ DetailsSection/
     EditEvent.jsx           — Container + Submit/Cancel
     EditEventHeader.jsx     — Title + tags editing
     EditEventType.jsx       — Source creation checkbox
+    EditSourceFields.jsx    — ISBN and authors of a source event
     EditEventImage.jsx      — Image upload, Delete button on the preview
     EditEventTime.jsx       — Event's date range (uses EditDateRange)
     EditDateRange.jsx       — Shared date range editor with the "Exact date" toggle
@@ -590,7 +595,8 @@ One list of rules decides everything (2026-12, claudePlans/14): `Edit/editValida
 
 **Submit requires:**
 - Title, summary, at least one tag, a primary location
-- At least one source (user decision 2026-12-20; checked in the editor only, the backend accepts none)
+- A source event: a valid ISBN, or "No ISBN available" checked (checked by the backend too)
+- At least one source, except on a source event (user decisions 2026-12-20 and 2026-12-31; checked in the editor only, the backend accepts none)
 - Event and source dates: integer year for both bounds; month 1-12 and day 1-31 if given; latest not before earliest
 - Each source: a title, and a latest date not before the event's earliest date (claudePlans/10)
 - A region that can be triangulated, if there is one (`regionValid`, published by `EditRegionMesh`)

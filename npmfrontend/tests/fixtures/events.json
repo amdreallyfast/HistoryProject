@@ -7,7 +7,7 @@
     "Title": "Test Event One",
     "Summary": "A fixture event for Playwright tests.",
     "Tags": [{ "Value": "rome" }],
-    "EventIsCreationOfSource": true,
+    "EventIsCreationOfSource": true, "NoIsbnAvailable": true,
     "EventImage": { "Id": "img-fixture-1", "ImageBinary": "" },
     "LBYear": 100, "LBMonth": 1, "LBDay": 1,
     "UBYear": 200, "UBMonth": 12, "UBDay": 31,

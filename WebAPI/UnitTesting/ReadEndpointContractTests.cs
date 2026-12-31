@@ -66,6 +66,7 @@ namespace WebAPI.Tests
             Assert.AreEqual(3, a.Region!.Count);
             Assert.IsNotNull(a.Tags);
             Assert.IsTrue(a.Tags!.Any());
+            Assert.AreEqual(1, a.SourceAuthors!.Count);
             Assert.IsNotNull(a.Sources);
             Assert.IsTrue(a.Sources!.Any());
             Assert.IsNotNull(a.Sources!.First().Authors);

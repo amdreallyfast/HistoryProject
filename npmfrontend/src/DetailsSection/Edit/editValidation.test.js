@@ -36,6 +36,24 @@ describe("validateEdit", () => {
   it("requires at least one source", () => {
     expect(check({}, {})).toMatchObject([{ section: "sources", message: "Must have at least one source" }])
   })
+  it("lets the creation of a source stand without a source", () => {
+    expect(check({ eventIsCreationOfSource: true, isbn: "9780306406157" }, {})).toEqual([])
+  })
+  it.each([
+    [{ isbn: null }, 1],
+    [{ isbn: " " }, 1],
+    [{ isbn: "9780306406158" }, 1],
+    [{ isbn: "9780306406158", noIsbnAvailable: true }, 1],
+    [{ isbn: null, noIsbnAvailable: true }, 0],
+    [{ isbn: "978-0-306-40615-7" }, 0],
+  ])("checks the ISBN of a source: %o", (event, count) => {
+    const problems = check({ eventIsCreationOfSource: true, ...event })
+    expect(problems).toHaveLength(count)
+    if (count) expect(problems[0]).toMatchObject({ section: "type", fields: ["isbn"] })
+  })
+  it("ignores the ISBN of an event that isn't a source", () => {
+    expect(check({ eventIsCreationOfSource: false, isbn: "nonsense" })).toEqual([])
+  })
   it("ties a source's problem to that source", () => {
     expect(check({}, { a: goodSource, b: { ...goodSource, title: null } }))
       .toMatchObject([{ section: "sources", sourceId: "b", fields: ["title"] }])
