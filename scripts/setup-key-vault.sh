@@ -60,15 +60,19 @@ if [[ "$ACTION" == rotate ]]; then
     trap 'az role assignment delete --assignee "$ME" --role "$ROLE" --scope "$KEY_ID" --output none' EXIT
     az role assignment create --assignee-object-id "$ME" --assignee-principal-type User \
         --role "$ROLE" --scope "$KEY_ID" --output none
+    # A new permission takes a few minutes to work. Errors until then are expected, so they are
+    # shown only if it never does.
+    ERRORS="$(mktemp)"
     for attempt in {1..10}; do
-        if VERSION="$(az keyvault key rotate --vault-name "$VAULT" --name "$KEY" --query key.kid --output tsv)"; then
+        if VERSION="$(az keyvault key rotate --vault-name "$VAULT" --name "$KEY" --query key.kid --output tsv 2>"$ERRORS")"; then
             echo "The newest version is now $VERSION"
             exit 0
         fi
-        echo "Your permission isn't active yet. Trying again in 30 seconds ($attempt of 10)"
+        echo "Waiting for your permission to take effect, which is normal. Trying again in 30 seconds ($attempt of 10)"
         sleep 30
     done
-    echo "Could not rotate the key. The messages above say why." >&2
+    cat "$ERRORS" >&2
+    echo "Could not rotate the key. The message above says why." >&2
     exit 1
 fi
 
