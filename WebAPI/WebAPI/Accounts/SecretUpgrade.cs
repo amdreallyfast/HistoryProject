@@ -6,10 +6,9 @@ using WebAPI.Models;
 
 namespace WebAPI.Accounts;
 
-// Runs at startup, before any login key is read. If the server got a better way of encrypting
-// since the login secrets were stored (none -> Account:EncryptionKey -> Account:KeyVaultKey), this
-// moves them to it. Accounts keep working: same password, same authenticator app entry, same
-// recovery codes.
+// Runs at startup, before any login key is read. If Account:KeyVaultKey was added after accounts
+// were made, this encrypts what is already in the database. Accounts keep working: same password,
+// same authenticator app entry, same recovery codes.
 internal class SecretUpgrade(HistoryProjectDbContext db, LoginSecrets secrets, ILogger<SecretUpgrade> logger)
 {
     public async Task RunAsync()
@@ -20,14 +19,20 @@ internal class SecretUpgrade(HistoryProjectDbContext db, LoginSecrets secrets, I
         try
         {
             var tokens = await db.UserTokens.Where(x => x.Value != null).ToListAsync();
-            var oldKeys = (await db.DataProtectionKeys.ToListAsync()).Where(IsOutdated).ToList();
-            // With a vault that doesn't work, everything stays as it is until a later start.
-            if (problem is null || !secrets.UsesVault)
+            if (secrets.UsesVault)
             {
-                await MoveAsync([.. tokens.Where(IsOutdated)], oldKeys);
-                oldKeys.Clear();
+                var readableKeys = (await db.DataProtectionKeys.ToListAsync())
+                    .Where(x => x.Xml?.Contains("AzureKeyVaultXmlDecryptor") != true).ToList();
+                // With a vault that doesn't work, everything stays as it is until a later start.
+                if (problem is null)
+                {
+                    await EncryptAsync([.. tokens.Where(x => !LoginSecrets.IsEncrypted(x.Value!))], readableKeys);
+                }
+                else
+                {
+                    secrets.OldKeysAreGone = readableKeys.Count == 0;
+                }
             }
-            secrets.OldKeysAreGone = oldKeys.Count == 0;
             CheckKey(tokens.Find(x => LoginSecrets.IsEncrypted(x.Value!)));
         }
         catch (Exception ex)
@@ -35,18 +40,6 @@ internal class SecretUpgrade(HistoryProjectDbContext db, LoginSecrets secrets, I
             // E.g. production before its migration is run. Reading events must keep working.
             logger.LogError(ex, "Could not check or encrypt the login secrets in the database");
         }
-    }
-
-    private bool IsOutdated(IdentityUserToken<Guid> token)
-        => secrets.UsesVault ? !LoginSecrets.IsCurrent(token.Value!)
-            : secrets.Encrypts && !LoginSecrets.IsEncrypted(token.Value!);
-
-    // A login key that was stored readable, or locked with a key that could be copied.
-    private bool IsOutdated(DataProtectionKey key)
-    {
-        bool lockedByVault = key.Xml?.Contains("AzureKeyVaultXmlDecryptor") == true;
-        return secrets.UsesVault ? !lockedByVault
-            : secrets.Encrypts && !lockedByVault && key.Xml?.Contains(nameof(KeyRingDecryptor)) != true;
     }
 
     private void CheckKey(IdentityUserToken<Guid>? encrypted)
@@ -62,28 +55,25 @@ internal class SecretUpgrade(HistoryProjectDbContext db, LoginSecrets secrets, I
         }
     }
 
-    private async Task MoveAsync(List<IdentityUserToken<Guid>> outdated, List<DataProtectionKey> oldKeys)
+    private async Task EncryptAsync(List<IdentityUserToken<Guid>> readableTokens, List<DataProtectionKey> readableKeys)
     {
-        // First, so that nothing changes if the old key is missing.
-        var values = outdated.Select(x => secrets.Decrypt(x.Value!, Purpose(x))).ToList();
-
-        // The old login keys may have been copied, so they are dropped rather than moved. That signs
-        // everyone out once. It is saved before encrypting, which needs a new login key. If the app
-        // stops in between, the next start finishes.
-        db.DataProtectionKeys.RemoveRange(oldKeys);
+        // A login key that was stored readable may have been copied, so it is dropped rather than
+        // encrypted. That signs everyone out once. It is saved before encrypting, which needs a new
+        // login key. If the app stops in between, the next start finishes.
+        db.DataProtectionKeys.RemoveRange(readableKeys);
         await db.SaveChangesAsync();
         secrets.OldKeysAreGone = true;
 
-        foreach (var (token, value) in outdated.Zip(values))
+        foreach (var token in readableTokens)
         {
-            token.Value = secrets.Encrypt(value, Purpose(token));
+            token.Value = secrets.Encrypt(token.Value!, Purpose(token));
         }
         await db.SaveChangesAsync();
 
-        if (oldKeys.Count + outdated.Count > 0)
+        if (readableKeys.Count + readableTokens.Count > 0)
         {
-            logger.LogInformation("Encrypted {Tokens} account secrets and dropped {Keys} old login keys",
-                outdated.Count, oldKeys.Count);
+            logger.LogInformation("Encrypted {Tokens} account secrets and dropped {Keys} readable login keys",
+                readableTokens.Count, readableKeys.Count);
         }
     }
 

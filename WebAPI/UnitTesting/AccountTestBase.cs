@@ -123,7 +123,7 @@ namespace WebAPI.Tests
 
         // Its own environment name, so Program.cs neither migrates nor seeds.
         internal sealed class AccountApp(
-            string? setupCode, string environment = "UnitTest", string? encryptionKey = null, InMemoryDatabaseRoot? database = null,
+            string? setupCode, string environment = "UnitTest", InMemoryDatabaseRoot? database = null,
             string? e2ePassword = null, FakeVault? vault = null)
             : WebApplicationFactory<Program>
         {
@@ -135,7 +135,6 @@ namespace WebAPI.Tests
             {
                 builder.UseEnvironment(environment);
                 builder.UseSetting("Account:SetupCode", setupCode);
-                builder.UseSetting("Account:EncryptionKey", encryptionKey);
                 builder.UseSetting("Account:E2EPassword", e2ePassword);
                 if (vault is not null) builder.UseSetting("Account:KeyVaultKey", FakeVault.Key);
                 builder.ConfigureTestServices(services =>
