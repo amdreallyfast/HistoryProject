@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using Azure.Core.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -12,6 +13,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Newtonsoft.Json.Linq;
+using WebAPI.Accounts;
 using WebAPI.Models;
 
 namespace WebAPI.Tests
@@ -122,7 +124,7 @@ namespace WebAPI.Tests
         // Its own environment name, so Program.cs neither migrates nor seeds.
         internal sealed class AccountApp(
             string? setupCode, string environment = "UnitTest", string? encryptionKey = null, InMemoryDatabaseRoot? database = null,
-            string? e2ePassword = null)
+            string? e2ePassword = null, FakeVault? vault = null)
             : WebApplicationFactory<Program>
         {
             // Pass one app's database to the next to test a restart.
@@ -135,6 +137,7 @@ namespace WebAPI.Tests
                 builder.UseSetting("Account:SetupCode", setupCode);
                 builder.UseSetting("Account:EncryptionKey", encryptionKey);
                 builder.UseSetting("Account:E2EPassword", e2ePassword);
+                if (vault is not null) builder.UseSetting("Account:KeyVaultKey", FakeVault.Key);
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<IDbContextOptionsConfiguration<HistoryProjectDbContext>>();
@@ -143,6 +146,10 @@ namespace WebAPI.Tests
                         .UseInMemoryDatabase("accounts", Database)
                         .ConfigureWarnings(x => x.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
                     services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
+                    if (vault is not null)
+                    {
+                        services.Replace(ServiceDescriptor.Singleton<IKeyEncryptionKeyResolver>(new VaultKeyResolver(vault)));
+                    }
                 });
             }
         }

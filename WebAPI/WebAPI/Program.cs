@@ -41,7 +41,7 @@ builder.Services.AddDbContext<HistoryProjectDbContext>(options =>
         .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
 });
 
-builder.Services.AddAccounts(builder.Environment);
+builder.Services.AddAccounts(builder.Environment, builder.Configuration);
 builder.Services.AddRequestLimits();
 
 // Enable CORS (which is useful...how?)

@@ -116,7 +116,7 @@ App starts in display mode. Editing copies selected event into edit slices. Subm
 - Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
 - Returns `Event` objects with eager-loaded related entities (Tags, EventImage, SpecificLocation, Region, Sources with Authors)
 - Reading is public. `Create` and `Update` need a login with 2FA (Development: 2FA not needed), `Delete` also an admin
-- `AccountController` at `api/Account/`: login, renewal, 2FA, one-time account creation, password change. Login secrets are encrypted in the database with the `Account:EncryptionKey` setting (not needed locally). Locally, sign in as `dev@localhost` / `local-development` (created at startup, Development only). See DESIGN.md "Accounts" and `claudePlans/15.AccountSystem.md`
+- `AccountController` at `api/Account/`: login, renewal, 2FA, one-time account creation, password change. Login secrets are encrypted in the database with keys locked by an Azure Key Vault key, the `Account:KeyVaultKey` setting (not needed locally; `claudePlans/16.RotatingCredentials.md`). Locally, sign in as `dev@localhost` / `local-development` (created at startup, Development only). See DESIGN.md "Accounts" and `claudePlans/15.AccountSystem.md`
 
 ### Data Model (`WebAPI/Models/`)
 - `Event`: Core entity with Id, EventId (shared across revisions), Revision, Title, Summary, time bounds (LB/UB Year/Month/Day/Hour/Min), SpecificLocation, Region, Sources, Tags, EventImage
