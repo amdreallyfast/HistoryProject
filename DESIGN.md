@@ -386,7 +386,7 @@ The backend model has `Id` (database PK), `EventId` (shared across revisions), `
 ### Infrastructure
 
 **Production (Azure):**
-- **Frontend**: Two Azure Static Web Apps (Free tier) — `historyprojectswa` (`main` branch) and `historyprojectswa-testing` (`test` branch); each has its own URL; the test workflow fetches its deployment token from Azure and replaces it after every deployment (claudePlans/16); CI/CD via manually maintained GitHub Actions workflows
+- **Frontend**: Two Azure Static Web Apps (Free tier) — `historyprojectswa` (`main` branch) and `historyprojectswa-testing` (`test` branch); each has its own URL; each workflow fetches its deployment token from Azure and replaces it after every deployment (claudePlans/16); CI/CD via manually maintained GitHub Actions workflows
 - **Backend**: Two App Services on a single B1 plan — `historyprojectapi` (production, Always On) and `historyprojectapi-testing` (test branch); deployed via GitHub Actions using Azure OIDC (Workload Identity Federation — no secrets to rotate)
 - **Database**: Two Azure SQL Basic databases on one logical SQL server — `HistoryProjectDb` (prod) and `HistoryProjectDb-Test` (test). Test auto-migrates on app startup (gated by `IsTesting()`); prod is migrated manually via `dotnet ef migrations script` to keep schema changes deliberate.
 - **Auth**: Managed Identity per App Service → Azure SQL (no passwords or connection string secrets in config). Connection strings use `Authentication=Active Directory Managed Identity` to go straight to IMDS rather than probing the full DefaultAzureCredential chain.
