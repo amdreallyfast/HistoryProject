@@ -24,7 +24,7 @@ jobs:
         uses: azure/login@v2
         with:
           # The identity histproj-prod-github (scripts/setup-github-identity.sh). Not a secret.
-          client-id: PENDING_CLIENT_ID
+          client-id: 3c573d4a-3a13-4118-951c-a83da5a00cb8
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Get the deployment token
