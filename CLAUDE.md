@@ -29,6 +29,7 @@ The user judges whether the app works; Claude handles the git and PR mechanics. 
   2. Generate the script **from prod's newest applied migration**, not from what `main` contains: `dotnet ef migrations script <prodLatest> <newestMigration> --idempotent` (from `WebAPI/WebAPI/`). Strip `GO` lines for the portal editor. Don't commit it.
   3. Read every migration in the range for preconditions (e.g. a unique index fails on existing duplicates) and give the user a read-only check query for each.
   4. User runs the script, then the history query again to confirm. Check the prod API afterwards (`https://historyprojectapi.azurewebsites.net/api/HistoricalEvent/GetFirst100`).
+- **Credentials on release:** before the first release with accounts, the user sets up the production Key Vault key. After that release is confirmed working, give the user the removal list. Both are in `claudePlans/16.RotatingCredentials.md` ("Remove after the production release").
 - **After merging into `test`:** tell the user what to try, on the test site (https://gray-ground-025c5820f.7.azurestaticapps.net; backend wakes slowly from idle) or locally.
 - **Commit messages:** follow the rules at the top of `TODO.md`, and start every subject with `w/claude: `.
 
