@@ -88,6 +88,7 @@ test('a source typed in before is shown as not linked, and found by its title', 
 test('entering an ISBN that another source has points to that source', async ({ page }) => {
   await open(page, fixtureEvents[0])
   await edit(page)
+  await page.getByLabel('No ISBN available').uncheck()
   await page.getByTestId('edit-isbn-input').fill('978-0-306-40615-7')
   await expect(page.getByTestId('same-isbn')).toContainText('Lives of the Caesars')
   await expect(submit(page)).toBeEnabled() // a warning only

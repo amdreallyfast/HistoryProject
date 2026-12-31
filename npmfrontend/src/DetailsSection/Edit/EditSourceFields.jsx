@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from "react-redux"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { useOpenEvent } from "../../AppState/useOpenEvent"
 import { useSourceSearch } from "../../api/useSourceSearch"
-import { isValidIsbn, normalizeIsbn } from "../../isbn/isbn"
+import { formatIsbn, isValidIsbn, normalizeIsbn } from "../../isbn/isbn"
 import { detailRestrictions } from "./detailRestrictions"
 import { hasField, messagesIn } from "./editValidation"
 
@@ -42,19 +42,23 @@ export function EditSourceFields({ problems }) {
           />
           No ISBN available
         </label>
-        <input
-          data-testid="edit-isbn-input"
-          type="text"
-          className={`field ${isbnInvalid ? "field-invalid" : ""}`}
-          aria-label="ISBN"
-          aria-invalid={isbnInvalid}
-          maxLength={detailRestrictions.maxTypedIsbnLength}
-          placeholder={noIsbnAvailable ? "Optional" : "978-0-306-40615-7"}
-          value={isbn}
-          onChange={(e) => reduxDispatch(editEventStateActions.setIsbn(e.target.value))}
-        />
-        <SameIsbn isbn={isbn} />
-        {messagesIn(problems, "isbn").map((m) => <p key={m} className="field-error">{m}</p>)}
+        {/* Hidden, not cleared: unchecking brings a typed ISBN back. It is left out on submit. */}
+        {!noIsbnAvailable && <>
+          <input
+            data-testid="edit-isbn-input"
+            type="text"
+            className={`field ${isbnInvalid ? "field-invalid" : ""}`}
+            aria-label="ISBN"
+            aria-invalid={isbnInvalid}
+            maxLength={detailRestrictions.maxTypedIsbnLength}
+            placeholder="978-0-306-40615-7"
+            value={isbn}
+            onChange={(e) => reduxDispatch(editEventStateActions.setIsbn(e.target.value))}
+            onBlur={() => reduxDispatch(editEventStateActions.setIsbn(formatIsbn(isbn)))}
+          />
+          <SameIsbn isbn={isbn} />
+          {messagesIn(problems, "isbn").map((m) => <p key={m} className="field-error">{m}</p>)}
+        </>}
       </div>
 
       <div className="flex flex-col gap-1">

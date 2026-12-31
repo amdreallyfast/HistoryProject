@@ -28,8 +28,10 @@ export function editHasChanges(editState) {
   return citationsKey(editState.citations) !== citationsKey(orig.citations)
 }
 
+const submittedIsbn = (ev) => (ev.noIsbnAvailable ? "" : normalizeIsbn(ev.isbn))
+
 const sourceFieldsDiffer = (a, b) =>
-  normalizeIsbn(a.isbn) !== normalizeIsbn(b.isbn)
+  submittedIsbn(a) !== submittedIsbn(b)
   || a.noIsbnAvailable !== b.noIsbnAvailable
   || JSON.stringify(a.sourceAuthors) !== JSON.stringify(b.sourceAuthors)
 

@@ -102,16 +102,17 @@ namespace WebAPI.Validation
         {
             if (!e.EventIsCreationOfSource) return null;
 
-            if (Isbn.Normalize(e.ISBN).Length == 0)
+            // With the box checked, Create discards whatever ISBN was sent.
+            if (!e.NoIsbnAvailable)
             {
-                if (!e.NoIsbnAvailable)
+                if (Isbn.Normalize(e.ISBN).Length == 0)
                 {
                     return "A source needs its ISBN, or \"No ISBN available\" checked.";
                 }
-            }
-            else if (!Isbn.IsValid(e.ISBN))
-            {
-                return $"'{e.ISBN}' is not a valid ISBN.";
+                if (!Isbn.IsValid(e.ISBN))
+                {
+                    return $"'{e.ISBN}' is not a valid ISBN.";
+                }
             }
 
             if (e.SourceAuthors is not null)

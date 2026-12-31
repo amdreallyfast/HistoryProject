@@ -1,3 +1,5 @@
+import { hyphenate } from "isbn3"
+
 // ISBN format check. Must agree with WebAPI/WebAPI/Validation/Isbn.cs; both are tested against
 // tests/fixtures/isbnContract.json.
 
@@ -17,4 +19,10 @@ export function isValidIsbn(isbn) {
     return [...s].reduce((sum, c, i) => sum + (c === "X" ? 10 : Number(c)) * (10 - i), 0) % 11 === 0
   }
   return false
+}
+
+// With its dashes in the official places, whichever way it was typed or stored. They depend on
+// tables of country and publisher ranges, which isbn3 has; text it doesn't know stays as it is.
+export function formatIsbn(isbn) {
+  return (isValidIsbn(isbn) && hyphenate(normalizeIsbn(isbn))) || isbn
 }

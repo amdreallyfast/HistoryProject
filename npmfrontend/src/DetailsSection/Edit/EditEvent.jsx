@@ -72,7 +72,7 @@ export function EditEvent() {
       tags: editState.tags,
       summary: editState.summary,
       eventIsCreationOfSource: editState.eventIsCreationOfSource,
-      isbn: editState.isbn,
+      isbn: editState.noIsbnAvailable ? null : editState.isbn,
       noIsbnAvailable: editState.noIsbnAvailable,
       sourceAuthors: editState.sourceAuthors,
       imageDataUrl: editState.imageDataUrl,
