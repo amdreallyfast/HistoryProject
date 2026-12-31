@@ -173,38 +173,6 @@ namespace WebAPI.Tests
             await Assert422(e, "tags");
         }
 
-        [TestMethod]
-        public async Task Create_SourcesOverCap_Returns422()
-        {
-            var e = TestSupport.ValidEvent(null);
-            e.Sources = new List<EventSource>();
-            for (int i = 0; i < EventValidation.MaxSources + 1; i++)
-            {
-                e.Sources.Add(new EventSource { Id = Guid.NewGuid(), Title = "s" + i });
-            }
-
-            await Assert422(e, "sources");
-        }
-
-        [TestMethod]
-        public async Task Create_AuthorsPerSourceOverCap_Returns422()
-        {
-            var e = TestSupport.ValidEvent(null);
-            var source = new EventSource
-            {
-                Id = Guid.NewGuid(),
-                Title = "crowded",
-                Authors = new List<EventSourceAuthor>(),
-            };
-            for (int i = 0; i < EventValidation.MaxAuthorsPerSource + 1; i++)
-            {
-                source.Authors.Add(new EventSourceAuthor { Id = Guid.NewGuid(), Name = "a" + i });
-            }
-            e.Sources = new List<EventSource> { source };
-
-            await Assert422(e, "authors");
-        }
-
         // The cap is a ceiling, not a target: a region exactly at it must still go through.
         [TestMethod]
         public async Task Create_RegionExactlyAtCap_ReturnsOk()

@@ -32,7 +32,7 @@ async function openEditor(page: Page, event: object) {
 test('a source is entered with an ISBN and authors, and without a source of its own', async ({ page }) => {
   const posted = await openEditor(page, { ...fixtureEvents[0], EventIsCreationOfSource: false, NoIsbnAvailable: false })
   await expect(isbn(page)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Delete source' }).click()
+  await page.getByRole('button', { name: 'Remove source' }).click()
   await expect(page.getByText('Must have at least one source')).toBeVisible()
 
   await isSource(page).check()
@@ -53,7 +53,7 @@ test('a source is entered with an ISBN and authors, and without a source of its 
 
   await expect.poll(posted).not.toBeNull()
   expect(posted()).toMatchObject({
-    EventIsCreationOfSource: true, ISBN: '9780306406157', NoIsbnAvailable: false, Sources: [],
+    EventIsCreationOfSource: true, ISBN: '9780306406157', NoIsbnAvailable: false, Citations: [],
     SourceAuthors: [{ Name: 'Miriam Griffin', OrderIndex: 0 }, { Name: 'Added By Leaving', OrderIndex: 1 }],
   })
   await expect(page.getByText('Miriam Griffin, Added By Leaving')).toBeVisible()

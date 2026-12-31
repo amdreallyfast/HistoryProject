@@ -1,6 +1,9 @@
 import { useRef } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
+import { useOpenEvent } from "../../AppState/useOpenEvent"
+import { useSourceSearch } from "../../api/useSourceSearch"
+import { isValidIsbn, normalizeIsbn } from "../../isbn/isbn"
 import { detailRestrictions } from "./detailRestrictions"
 import { hasField, messagesIn } from "./editValidation"
 
@@ -50,6 +53,7 @@ export function EditSourceFields({ problems }) {
           value={isbn}
           onChange={(e) => reduxDispatch(editEventStateActions.setIsbn(e.target.value))}
         />
+        <SameIsbn isbn={isbn} />
         {messagesIn(problems, "isbn").map((m) => <p key={m} className="field-error">{m}</p>)}
       </div>
 
@@ -84,4 +88,20 @@ export function EditSourceFields({ problems }) {
       </div>
     </div>
   )
+}
+
+// Points out sources already entered with this ISBN. Allowed, because two printings can share one.
+function SameIsbn({ isbn }) {
+  const eventId = useSelector((state) => state.editEventReducer.eventId)
+  const { data, outdated } = useSourceSearch(isValidIsbn(isbn) ? normalizeIsbn(isbn) : null)
+  const { openEvent, error } = useOpenEvent()
+  const others = isValidIsbn(isbn) && !outdated ? (data ?? []).filter((s) => s.eventId !== eventId) : []
+
+  return others.map((source) => (
+    <div key={source.eventId} data-testid="same-isbn" role="status" className="card flex-row items-center justify-between text-xs text-ink-muted">
+      <span className="min-w-0 break-words">A source with this ISBN already exists: <span className="text-ink">{source.title}</span></span>
+      <button type="button" className="btn-quiet min-h-7 flex-none px-2 text-xs" onClick={() => openEvent(source.eventId)}>Open it</button>
+      {error && <span className="field-error">{error}</span>}
+    </div>
+  ))
 }

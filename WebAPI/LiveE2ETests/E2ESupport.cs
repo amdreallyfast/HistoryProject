@@ -71,6 +71,10 @@ namespace WebAPI.LiveE2ETests
             (Guid.Parse("0e2e0005-0000-0000-0000-000000000005"), "Test Event 5 E2E"),
         };
 
+        // The source event that the others cite. A source needs no source of its own.
+        public static readonly (Guid EventId, string Title) PermanentSource =
+            (Guid.Parse("0e2e0006-0000-0000-0000-000000000006"), "E2E Reference Work");
+
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(100) };
 
         private static string Url(string path) => $"{BaseUrl}/api/HistoricalEvent/{path}";
@@ -125,7 +129,7 @@ namespace WebAPI.LiveE2ETests
         // Create any missing permanent events. Idempotent (create-if-absent); never bulk-deletes.
         public static async Task EnsureSeededAsync()
         {
-            foreach (var (eventId, title) in PermanentEvents)
+            foreach (var (eventId, title) in PermanentEvents.Prepend(PermanentSource))
             {
                 var (status, _) = await GetLatestRevisionAsync(eventId);
                 if (status == HttpStatusCode.NotFound)
@@ -140,7 +144,7 @@ namespace WebAPI.LiveE2ETests
         // ad-hoc runs). Namespace-scoped only — real data is never considered.
         public static async Task CleanupOrphansAsync()
         {
-            var permanentIds = PermanentEvents.Select(p => p.EventId).ToHashSet();
+            var permanentIds = PermanentEvents.Append(PermanentSource).Select(p => p.EventId).ToHashSet();
             var all = await GetFirst100Async();
             foreach (var e in all)
             {
@@ -161,10 +165,10 @@ namespace WebAPI.LiveE2ETests
 
         public static Event BuildCanonicalEvent(Guid eventId, int revision, string title)
         {
-            // Mirror the shape the frontend's frontendToBackend sends: Tags and Sources are
-            // required lists (send [] for none; null is a 400 from [ApiController] model
-            // validation). EventImage is optional (null = no image, claudePlans/9); the seed
+            // Mirror the shape the frontend's frontendToBackend sends: Tags is a required list
+            // (send [] for none; null is a 400 from [ApiController] model validation). EventImage is optional (null = no image, claudePlans/9); the seed
             // carries a real image so the UI has one to show.
+            bool isSource = eventId == PermanentSource.EventId;
             return new Event
             {
                 Id = Guid.NewGuid(),
@@ -174,7 +178,9 @@ namespace WebAPI.LiveE2ETests
                 RevisionAuthor = "e2e",
                 Title = title,
                 Summary = "Permanent E2E fixture event used by the live full-stack tests.",
-                EventIsCreationOfSource = false,
+                EventIsCreationOfSource = isSource,
+                NoIsbnAvailable = isSource,
+                SourceAuthors = isSource ? [new EventSourceCreator { Name = "E2E Author" }] : null,
                 // Real time bounds so the details panel reads "between '1200/01/01 AD' and
                 // '1400/12/31 AD'" instead of the ridiculous -99999/99999 sentinel defaults.
                 LBYear = 1200,
@@ -192,23 +198,7 @@ namespace WebAPI.LiveE2ETests
                     new() { Id = Guid.NewGuid(), Latitude = 42.0, Longitude = 13.0, OrderIndex = 1 },
                     new() { Id = Guid.NewGuid(), Latitude = 43.0, Longitude = 12.5, OrderIndex = 2 },
                 },
-                // One source with real publication years (its defaults are the same sentinel),
-                // so the Sources section renders a clean entry rather than an empty list.
-                Sources = new List<EventSource>
-                {
-                    new()
-                    {
-                        Id = Guid.NewGuid(),
-                        Title = "E2E Reference Work",
-                        Where = "ch. 1",
-                        Authors = new List<EventSourceAuthor>
-                        {
-                            new() { Id = Guid.NewGuid(), Name = "E2E Author" },
-                        },
-                        PublicationLBYear = 1300,
-                        PublicationUBYear = 1300,
-                    },
-                },
+                Citations = isSource ? [] : [new EventCitation { SourceEventId = PermanentSource.EventId, Where = "ch. 1" }],
             };
         }
 

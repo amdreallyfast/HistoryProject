@@ -60,7 +60,7 @@ namespace WebAPI.Tests
             Assert.IsTrue(Validate(e).IsValid);
         }
 
-        // Tags and Sources stay required as lists: a client sends [] for "none", not null.
+        // Tags stay required as a list: a client sends [] for "none", not null.
         [TestMethod]
         public void NullTags_FailsModelValidation()
         {
@@ -69,12 +69,13 @@ namespace WebAPI.Tests
             Assert.IsFalse(Validate(e).IsValid);
         }
 
+        // Typed-in sources are history; the frontend no longer sends the list at all.
         [TestMethod]
-        public void NullSources_FailsModelValidation()
+        public void NoSourcesList_PassesModelValidation()
         {
             var e = ImagelessPayload();
-            e.Sources = null!;
-            Assert.IsFalse(Validate(e).IsValid);
+            e.Sources = null;
+            Assert.IsTrue(Validate(e).IsValid);
         }
     }
 }

@@ -9,7 +9,7 @@ import { useThree } from "@react-three/fiber"
 //  - pointer and wheel input over the canvas: hover highlighting and pin/region drags are
 //    computed in useFrame (Scene, MouseHandler, EditPinMesh, EditRegionMesh), so they only
 //    run when a frame is drawn;
-//  - app state that a useFrame reads (selection, edit state, sources), and the hover and
+//  - app state that a useFrame reads (selection, edit state), and the hover and
 //    pin-selection fields, whose effects recolor materials directly (no prop change).
 // Deliberately NOT every Redux change: Scene's useFrame writes the hover raycast to the
 // mouse slice on every frame while the cursor is over the globe, so redrawing on any store
@@ -22,7 +22,6 @@ export function RedrawTriggers() {
 
   const eventState = useSelector((state) => state.eventReducer)
   const editState = useSelector((state) => state.editEventReducer)
-  const editSources = useSelector((state) => state.editSources)
   const selectedEvent = useSelector((state) => state.selectedEventReducer)
   const hoverLocId = useSelector((state) => state.mouseInfoReducer.hoverLocId)
   const hoverEventId = useSelector((state) => state.mouseInfoReducer.hoverEventId)
@@ -38,7 +37,7 @@ export function RedrawTriggers() {
   // Runs after the effects that recolor materials in the same commit, so the redraw shows them.
   useEffect(() => {
     invalidate()
-  }, [eventState, editState, editSources, selectedEvent, hoverLocId, hoverEventId, selectedLocId, invalidate])
+  }, [eventState, editState, selectedEvent, hoverLocId, hoverEventId, selectedLocId, invalidate])
 
   return null
 }

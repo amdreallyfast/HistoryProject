@@ -1,3 +1,4 @@
+import { backendToCitedSource } from "./eventMapper"
 import { imageBinaryToDataUrl } from "./imageDataUrl"
 import { fetchWithLogin, LoginEndedError } from "./loginTokens"
 
@@ -16,6 +17,14 @@ export async function getRandom(count) {
   const resp = await fetch(`${baseUrl}/api/HistoricalEvent/GetRandom/${count}`)
   if (!resp.ok) throw new Error(`GetRandom failed: ${resp.status}`)
   return resp.json()
+}
+
+// Source events whose title, authors or ISBN match, at most 20 (claudePlans/17). Empty text
+// returns the first ones by title.
+export async function searchSources(text) {
+  const resp = await fetch(`${baseUrl}/api/HistoricalEvent/SearchSources?text=${encodeURIComponent(text)}`)
+  if (!resp.ok) throw new Error(`Searching sources failed: ${resp.status}`)
+  return (await resp.json()).map(backendToCitedSource)
 }
 
 // Revisions come without image bytes: each has EventImage { Id, ImageBinary: "" }. Show an

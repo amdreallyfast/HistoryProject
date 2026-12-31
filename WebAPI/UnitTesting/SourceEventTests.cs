@@ -22,14 +22,19 @@ namespace WebAPI.Tests
             return e;
         }
 
-        private static async Task<(IActionResult Result, Event? Stored)> Post(Event e)
+        private static async Task<(IActionResult Result, Event? Stored)> Post(Event e, Event? cited = null)
         {
             var dbName = Guid.NewGuid().ToString();
+            if (cited is not null)
+            {
+                using var seed = TestSupport.NewInMemoryContext(dbName);
+                await TestSupport.NewController(seed).Create(cited);
+            }
             using (var db = TestSupport.NewInMemoryContext(dbName))
             {
                 var result = await TestSupport.NewController(db).Create(e);
                 using var verify = TestSupport.NewInMemoryContext(dbName);
-                return (result.Result!, await verify.Events.Include(x => x.SourceAuthors).SingleOrDefaultAsync());
+                return (result.Result!, await verify.Events.Include(x => x.SourceAuthors).SingleOrDefaultAsync(x => x.EventId == e.EventId));
             }
         }
 
@@ -116,9 +121,11 @@ namespace WebAPI.Tests
         [TestMethod]
         public async Task EventThatIsNotASource_StoresNoSourceFields()
         {
+            var source = SourceEvent(null, true);
             var e = SourceEvent("not checked", true, "Someone");
             e.EventIsCreationOfSource = false;
-            var (result, stored) = await Post(e);
+            e.Citations = [new EventCitation { SourceEventId = source.EventId }];
+            var (result, stored) = await Post(e, source);
             Assert.IsInstanceOfType(result, typeof(OkObjectResult));
             Assert.IsNull(stored!.ISBN);
             Assert.IsFalse(stored.NoIsbnAvailable);

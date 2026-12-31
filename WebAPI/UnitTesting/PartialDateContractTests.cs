@@ -72,69 +72,6 @@ namespace WebAPI.Tests
             }
         }
 
-        // ---- Create, end to end through EventValidation ----
-
-        private static Event EventWithSource(int lbYear, int? lbMonth, int? lbDay, EventSource source)
-        {
-            var e = TestSupport.ValidEvent(null);
-            e.LBYear = lbYear; e.LBMonth = lbMonth; e.LBDay = lbDay;
-            e.UBYear = lbYear + 1;
-            source.Id = Guid.NewGuid();
-            e.Sources = new List<EventSource> { source };
-            return e;
-        }
-
-        private static async Task<ActionResult<WebAPI.ModelDTOs.CreatedRevision>> Post(Event e)
-        {
-            using var db = TestSupport.NewInMemoryContext();
-            return await TestSupport.NewController(db).Create(e);
-        }
-
-        [TestMethod]
-        public async Task Create_SourceBeforeEvent_Returns422NamingTheSource()
-        {
-            var e = EventWithSource(1066, 10, 14, new EventSource
-            {
-                Title = "Early Chronicle", PublicationLBYear = 1040, PublicationUBYear = 1050,
-            });
-
-            var result = await Post(e);
-
-            Assert.IsInstanceOfType(result.Result, typeof(UnprocessableEntityObjectResult));
-            var message = (string)((UnprocessableEntityObjectResult)result.Result!).Value!;
-            StringAssert.Contains(message, "Early Chronicle");
-            StringAssert.Contains(message, "before the event");
-        }
-
-        [TestMethod]
-        public async Task Create_SourceOverlapsEvent_IsAccepted()
-        {
-            var e = EventWithSource(1066, null, null, new EventSource
-            {
-                Title = "Contemporary Annals", PublicationLBYear = 1060, PublicationUBYear = 1070,
-            });
-            Assert.IsInstanceOfType((await Post(e)).Result, typeof(OkObjectResult));
-        }
-
-        [TestMethod]
-        public async Task Create_SourceSameDayAsEvent_IsAccepted()
-        {
-            var e = EventWithSource(1066, 10, 14, new EventSource
-            {
-                Title = "Same Day", PublicationLBYear = 1066, PublicationLBMonth = 10, PublicationLBDay = 14,
-                PublicationUBYear = 1066, PublicationUBMonth = 10, PublicationUBDay = 14,
-            });
-            Assert.IsInstanceOfType((await Post(e)).Result, typeof(OkObjectResult));
-        }
-
-        [TestMethod]
-        public async Task Create_SourceWithNoDates_IsAccepted()
-        {
-            // Defaults are the -99999/+99999 sentinels, so an undated source never trips this.
-            var e = EventWithSource(1066, null, null, new EventSource { Title = "Undated" });
-            Assert.IsInstanceOfType((await Post(e)).Result, typeof(OkObjectResult));
-        }
-
         [TestMethod]
         public async Task Create_EventMonthsInvertedWithinAYear_Returns422()
         {
@@ -142,7 +79,8 @@ namespace WebAPI.Tests
             var e = TestSupport.ValidEvent(null);
             e.LBYear = 2026; e.LBMonth = 10;
             e.UBYear = 2026; e.UBMonth = 3;
-            var result = await Post(e);
+            using var db = TestSupport.NewInMemoryContext();
+            var result = await TestSupport.NewController(db).Create(e);
             Assert.IsInstanceOfType(result.Result, typeof(UnprocessableEntityObjectResult));
         }
     }

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { EVENT_LIST } from './fixtures/apiRoutes'
+import { citeSource, mockSourceSearch, source, type Source } from './fixtures/sources'
 
 // One saved draft per account (claudePlans/17). The mock keeps the draft like the backend does,
 // so a reload finds it again.
@@ -16,6 +17,7 @@ let draft: Draft | null
 let newerRevision: object | null
 let saves: number
 let created: any
+let sources: Source[]
 
 async function open(page: Page) {
   await page.goto('/')
@@ -24,6 +26,8 @@ async function open(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   draft = null; newerRevision = null; saves = 0; created = null
+  sources = [source('lives', 'Lives', 200, { Authors: ['Suetonius'] })]
+  await mockSourceSearch(page, sources)
   const summary = () => ({ Version: draft!.Version, Title: draft!.Title, SavedAt: draft!.SavedAt })
   await page.route(EVENT_LIST, (r) => r.fulfill({ json: fixtureEvents }))
   await page.route('**/api/HistoricalEvent/GetAllRevisions/**', (r) =>
@@ -52,17 +56,21 @@ test.beforeEach(async ({ page }) => {
 
 async function startNewEvent(page: Page, name: string) {
   await button(page, 'Create New Event').click()
-  const at = (await page.evaluate(() => window.__globeTest!.latLongClientXY(40, 12.5)))!
-  await page.mouse.click(at.x, at.y)
+  await startAt(page, 40, 12.5)
   await title(page).fill(name)
+}
+
+async function startAt(page: Page, lat: number, long: number) {
+  const at = (await page.evaluate(([lat, long]) => window.__globeTest!.latLongClientXY(lat, long), [lat, long]))!
+  await page.mouse.click(at.x, at.y)
 }
 
 test('an unfinished event is saved, survives a reload, and is resumed and submitted', async ({ page }) => {
   await open(page)
   await expect(card(page)).toHaveCount(0)
   await startNewEvent(page, 'Half an event')
-  await page.getByTestId('add-source-button').click()
-  await page.getByLabel('Source title').fill('Some source')
+  await citeSource(page, 'Lives')
+  await page.getByLabel('Where in source').fill('Caesar 82')
   await expect(submit(page)).toBeDisabled()
   await button(page, 'Save draft').click()
   await expect(page.getByTestId('draft-status')).toContainText('Draft saved')
@@ -74,7 +82,8 @@ test('an unfinished event is saved, survives a reload, and is resumed and submit
   await open(page)
   await button(page, 'Resume draft').click()
   await expect(title(page)).toHaveValue('Half an event')
-  await expect(page.getByLabel('Source title')).toHaveValue('Some source')
+  await expect(page.getByTestId('source-card')).toContainText('LivesSuetonius · 200')
+  await expect(page.getByLabel('Where in source')).toHaveValue('Caesar 82')
   await expect(button(page, 'Save draft')).toBeDisabled()
 
   await page.getByTestId('edit-tag-input').fill('rome')
@@ -83,12 +92,10 @@ test('an unfinished event is saved, survives a reload, and is resumed and submit
   for (const bound of ['earliest', 'latest']) {
     await page.getByTestId(`event-${bound}-subsection`).getByRole('textbox').first().fill('100')
   }
-  const years = page.getByTestId('source-card').getByPlaceholder('YYYY', { exact: true })
-  await years.nth(0).fill('200')
-  await years.nth(1).fill('200')
   await submit(page).click()
   await expect(page.getByTestId('details-event-title')).toHaveText('Half an event')
   expect(created.SpecificLocation).toMatchObject({ Latitude: pin.lat, Longitude: pin.long })
+  expect(created.Citations).toEqual([{ SourceEventId: 'lives', Where: 'Caesar 82', OrderIndex: 0 }])
   await expect.poll(() => draft).toBeNull()
   await closeX(page).click()
   await expect(button(page, 'Create New Event')).toBeVisible()
@@ -116,6 +123,37 @@ test('saving over another draft asks first', async ({ page }) => {
   await page.getByTestId('discard-prompt').getByRole('button', { name: 'Save draft' }).click()
   await prompt.getByRole('button', { name: 'Replace' }).click()
   await expect(card(page)).toContainText('Second')
+})
+
+test('a source missing from the search is entered while the event waits as a draft', async ({ page }) => {
+  await open(page)
+  await startNewEvent(page, 'Ides of March')
+  await citeSource(page, 'Lives')
+  await page.getByTestId('add-source-button').click()
+  await page.getByLabel('Search sources').fill('Moralia')
+  await expect(page.getByText('No source found.')).toBeVisible()
+  await button(page, 'Not listed? Enter a new source').click()
+
+  await expect(page.getByText('Your draft "Ides of March" is saved.')).toBeVisible()
+  await startAt(page, 38, 20)
+  await expect(page.getByTestId('source-for-draft')).toContainText('"Ides of March"')
+  await expect(page.getByLabel('This event is the creation of a record')).toBeChecked()
+  await title(page).fill('Moralia')
+  await page.getByTestId('edit-tag-input').fill('book')
+  await page.getByTestId('edit-tag-input').press('Enter')
+  await page.getByPlaceholder(/^Summary/).fill('Essays')
+  await page.getByTestId('event-exact-date-checkbox').check()
+  await page.getByTestId('event-earliest-subsection').getByRole('textbox').first().fill('100')
+  await page.getByLabel('No ISBN available').check()
+  await submit(page).click()
+
+  await expect(page.getByTestId('details-event-title')).toHaveText('Moralia')
+  expect(draft!.Title).toBe('Ides of March')
+  await button(page, 'Return to draft').click()
+  await expect(title(page)).toHaveValue('Ides of March')
+  await expect(page.getByTestId('source-card-title')).toHaveText(['Lives', 'Moralia'])
+  await expect(button(page, 'Save draft')).toBeEnabled()
+  await expect(page.getByTestId('return-to-draft')).toHaveCount(0)
 })
 
 test('leaving with edits made after the last save asks, and Discard keeps the saved draft', async ({ page }) => {

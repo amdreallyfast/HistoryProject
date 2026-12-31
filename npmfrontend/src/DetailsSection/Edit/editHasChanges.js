@@ -1,12 +1,12 @@
 import { normalizeIsbn } from "../../isbn/isbn"
 import { draftContent } from "./draftContent"
-import { sourcesDiffer } from "./comparableSource"
+import { citationsKey } from "./citationsKey"
 
 const sameText = (a, b) => (a ?? "") === (b ?? "")
 
 // Does the edit in progress differ from the event as it was loaded? Compares what the user can
 // edit. Positions are compared by lat/long only (sphere points get new ids and xyz).
-export function editHasChanges(editState, editSources) {
+export function editHasChanges(editState) {
   const orig = editState.originalEvent
   if (!editState.editModeOn || !orig) return false
 
@@ -25,8 +25,7 @@ export function editHasChanges(editState, editSources) {
   if (editState.regionBoundaries.some((b, i) =>
     b.lat !== orig.regionBoundaries[i].lat || b.long !== orig.regionBoundaries[i].long)) return true
 
-  const sources = Object.values(editSources)
-  return sources.length !== orig.sources.length || sources.some((s, i) => sourcesDiffer(s, orig.sources[i]))
+  return citationsKey(editState.citations) !== citationsKey(orig.citations)
 }
 
 const sourceFieldsDiffer = (a, b) =>
@@ -42,15 +41,15 @@ export function imageUnchanged(editState) {
     && (editState.imageId ?? null) === (orig?.imageId ?? null)
 }
 
-export const selectEditHasChanges = (state) => editHasChanges(state.editEventReducer, state.editSources)
+export const selectEditHasChanges = (state) => editHasChanges(state.editEventReducer)
 
 // Would leaving the editor lose anything? Not if it is all in the saved draft.
-export function hasUnsavedEdits(editState, editSources) {
-  if (!editHasChanges(editState, editSources)) return false
+export function hasUnsavedEdits(editState) {
+  if (!editHasChanges(editState)) return false
   const { draft } = editState
   return !draft
     || draft.imageDataUrl !== (editState.imageDataUrl ?? null)
-    || draft.content !== draftContent(editState, editSources)
+    || draft.content !== draftContent(editState)
 }
 
-export const selectHasUnsavedEdits = (state) => hasUnsavedEdits(state.editEventReducer, state.editSources)
+export const selectHasUnsavedEdits = (state) => hasUnsavedEdits(state.editEventReducer)

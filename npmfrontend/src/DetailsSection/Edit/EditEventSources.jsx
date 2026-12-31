@@ -1,23 +1,30 @@
-import { useEffect } from "react"
+import { useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
-import { v4 as uuid } from "uuid"
-import { editSourcesStateActions } from "../../AppState/stateSliceEditSources"
-import { EditSource } from "./EditSource"
+import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
+import { EditCitation } from "./EditCitation"
+import { SourceSearch } from "./SourceSearch"
 import { selectEditProblems } from "./editValidation"
 
-export function EditEventSources() {
+// The event's sources, each found by a search of the source events (claudePlans/17).
+// `onEnterNewSource` leaves this event as a draft to enter a source the search doesn't have.
+export function EditEventSources({ onEnterNewSource, saving }) {
   const isSource = useSelector((state) => state.editEventReducer.eventIsCreationOfSource)
-  const loadedSources = useSelector((state) => state.editEventReducer.sources)
-  const editSources = useSelector((state) => state.editSources)
+  const eventId = useSelector((state) => state.editEventReducer.eventId)
+  const citations = useSelector((state) => state.editEventReducer.citations)
+  const typedSources = useSelector((state) => state.editEventReducer.sources)
   const problems = useSelector(selectEditProblems).filter((p) => p.section === "sources")
   const reduxDispatch = useDispatch()
+  // null = closed; otherwise { typedIndex }, which typed-in source is being looked for, if any.
+  const [search, setSearch] = useState(null)
+  const typedSource = typedSources[search?.typedIndex]
 
-  // On load: populate the editSources slice from the event's sources array. Always, including
-  // an empty array: nothing else resets this slice, so skipping the load for an event with no
-  // sources (every new event) left the previously edited event's sources in place.
-  useEffect(() => {
-    reduxDispatch(editSourcesStateActions.loadSources(loadedSources ?? []))
-  }, [loadedSources, reduxDispatch])
+  const onPick = (source) => {
+    reduxDispatch(editEventStateActions.addCitation({
+      citation: { sourceEventId: source.eventId, whereInSource: typedSource?.whereInSource ?? "", source },
+      typedIndex: search.typedIndex,
+    }))
+    setSearch(null)
+  }
 
   return (
     <div data-testid="edit-sources-section" className={`edit-section ${problems.length ? "edit-section-invalid" : ""}`}>
@@ -28,19 +35,49 @@ export function EditEventSources() {
         <button
           data-testid="add-source-button"
           className="btn-quiet min-h-8 px-2.5 text-xs"
-          onClick={() => reduxDispatch(editSourcesStateActions.newSource({ id: uuid() }))}
+          onClick={() => setSearch({})}
+          disabled={search !== null}
         >
           + Add source
         </button>
       </div>
 
-      {isSource && Object.keys(editSources).length === 0 && (
+      {search && (
+        <SourceSearch
+          key={search.typedIndex ?? "new"}
+          initialText={typedSource?.title ?? ""}
+          ownEventId={eventId}
+          citedIds={citations.map((c) => c.sourceEventId)}
+          onPick={onPick}
+          onClose={() => setSearch(null)}
+          onEnterNewSource={onEnterNewSource}
+          saving={saving}
+        />
+      )}
+
+      {isSource && citations.length === 0 && !search && (
         <span className="field-hint">Optional, because this event is itself a source.</span>
       )}
 
-      {Object.keys(editSources).map((editId) => (
-        <EditSource key={editId} editId={editId} problems={problems.filter((p) => p.sourceId === editId)} />
+      {citations.map((citation) => (
+        <EditCitation
+          key={citation.sourceEventId}
+          citation={citation}
+          problems={problems.filter((p) => p.sourceId === citation.sourceEventId)}
+        />
       ))}
+
+      {typedSources.length > 0 && (
+        <div data-testid="typed-sources" className="card text-xs text-ink-muted">
+          <span>Typed in before sources were events of their own. Find each one to keep it in the new revision.</span>
+          {typedSources.map((source, index) => (
+            <div key={index} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 break-words text-ink">{source.title || "Untitled"}</span>
+              <button className="btn-quiet min-h-7 px-2 text-xs" onClick={() => setSearch({ typedIndex: index })}>Find</button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Problems of the section itself (no sources); each source shows its own. */}
       {problems.filter((p) => !p.sourceId).map((p) => <p key={p.slot} className="field-error">{p.message}</p>)}
