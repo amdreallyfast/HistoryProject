@@ -1,25 +1,26 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Xml.Linq;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json.Linq;
+using WebAPI.Accounts;
 using WebAPI.Models;
 
 namespace WebAPI.Tests
 {
-    // The login secrets are locked by a Key Vault key, and neither its rotation nor moving to it
-    // loses anything.
+    // The login secrets are unreadable in the database, locked by a Key Vault key, and neither its
+    // rotation nor adding it later loses anything.
     [TestClass]
     public class VaultKeyTests : AccountTestBase
     {
-        private const string OldKey = "an-encryption-key-with-32-characters-or-more";
         private readonly FakeVault vault = new();
 
         private AccountApp NewApp(
-            FakeVault? vault, InMemoryDatabaseRoot database, string? oldKey = null, string environment = "UnitTest")
-            => new(SetupCode, environment, oldKey, database, vault: vault);
+            FakeVault? vault, InMemoryDatabaseRoot database, string environment = "UnitTest", string? e2ePassword = null)
+            => new(SetupCode, environment, database, e2ePassword, vault);
 
         private void Use(AccountApp next)
         {
@@ -28,7 +29,7 @@ namespace WebAPI.Tests
             client = NewClient(app);
         }
 
-        private void Restart(FakeVault? vault, string? oldKey = null) => Use(NewApp(vault, app.Database, oldKey));
+        private void Restart(FakeVault? vault) => Use(NewApp(vault, app.Database));
 
         private async Task<(JObject Tokens, string Key, List<string> Codes)> SetupWithTwoFactorAsync()
         {
@@ -120,24 +121,22 @@ namespace WebAPI.Tests
         }
 
         [TestMethod]
-        public async Task MovingFromTheOldKey_KeepsTheAccount_AndThenNeedsNoOldKey()
+        public async Task AddingTheVaultLater_EncryptsWhatIsThere_AndKeepsTheAccount()
         {
-            Restart(null, OldKey);
             var (tokens, key, codes) = await SetupWithTwoFactorAsync();
-
-            Restart(vault, OldKey);
-            await AssertAllInVaultAsync();
-            await AssertError(await RefreshAsync(tokens), HttpStatusCode.Unauthorized, "LoginExpired");
-            await AssertCanSignInAsync(key, codes[0]);
+            var before = await StoredAsync();
+            Assert.IsTrue(before.Secrets.Contains(key) && before.Keys.Any(x => x.Contains("<masterKey")), "readable without a vault");
 
             Restart(vault);
-            await AssertCanSignInAsync(key, codes[1]);
+            await AssertAllInVaultAsync();
+            // The old login key may have been copied, so logins made with it end.
+            await AssertError(await RefreshAsync(tokens), HttpStatusCode.Unauthorized, "LoginExpired");
+            await AssertCanSignInAsync(key, codes[0]);
         }
 
         [TestMethod]
         public async Task AnInterruptedMove_IsFinishedByTheNextStart()
         {
-            Restart(null, OldKey);
             var (_, key, codes) = await SetupWithTwoFactorAsync();
 
             // Stopped after dropping the old login keys, before the secrets were saved.
@@ -148,44 +147,71 @@ namespace WebAPI.Tests
                 await db.SaveChangesAsync();
             }
 
-            Restart(vault, OldKey);
-            await AssertAllInVaultAsync();
-            await AssertCanSignInAsync(key, codes[0]);
-        }
-
-        [TestMethod]
-        public async Task MovingWithoutTheOldKey_ChangesNothing()
-        {
-            Restart(null, OldKey);
-            var (_, key, codes) = await SetupWithTwoFactorAsync();
-            var before = await StoredAsync();
-
             Restart(vault);
-            var after = await StoredAsync();
-            CollectionAssert.AreEquivalent(before.Secrets, after.Secrets);
-            Assert.IsTrue(before.Keys.All(after.Keys.Contains));
-
-            Restart(vault, OldKey);
+            await AssertAllInVaultAsync();
             await AssertCanSignInAsync(key, codes[0]);
         }
 
         // Until the move is done, a login key that will be dropped must not encrypt anything lasting.
         [TestMethod]
-        public async Task WhenTheVaultFailsDuringTheMove_ChangesMadeMeanwhileSurvive()
+        public async Task WhenTheVaultFailsDuringTheMove_NothingIsLost()
         {
-            Restart(null, OldKey);
             var (_, key, codes) = await SetupWithTwoFactorAsync();
+            var before = await StoredAsync();
 
             vault.IsDown = true;
-            Restart(vault, OldKey);
-            await AssertCanSignInAsync(key, codes[0]); // rewrites the recovery codes
+            Restart(vault);
             vault.IsDown = false;
-            await AssertCanSignInAsync(key, codes[1]);
+            // Using up a recovery code would save the others.
+            Assert.AreNotEqual(HttpStatusCode.OK, await TryAsync(() => LoginAsync(recoveryCode: codes[0])));
+            CollectionAssert.AreEquivalent(before.Secrets, (await StoredAsync()).Secrets);
 
-            Restart(vault, OldKey);
+            Restart(vault);
             await AssertAllInVaultAsync();
-            await AssertCanSignInAsync(key, codes[2]);
-            await AssertError(await LoginAsync(recoveryCode: codes[1]), HttpStatusCode.Unauthorized, "WrongCode");
+            await AssertCanSignInAsync(key, codes[0]);
+        }
+
+        [TestMethod]
+        public async Task AtStartup_EncryptingComesBeforeAnythingUsesALoginKey()
+        {
+            // The live test account's changed password uses one while the app starts.
+            const string oldPassword = "the-old-live-test-password", newPassword = "the-new-live-test-password";
+            Use(NewApp(null, app.Database, "Testing", oldPassword));
+            Assert.AreEqual(HttpStatusCode.OK, (await LoginAsync(AccountCreator.LiveTestEmail, oldPassword)).StatusCode);
+
+            Use(NewApp(vault, app.Database, "Testing", newPassword));
+            var login = await LoginAsync(AccountCreator.LiveTestEmail, newPassword);
+            Assert.AreEqual(HttpStatusCode.OK, login.StatusCode);
+
+            Use(NewApp(vault, app.Database, "Testing", newPassword));
+            Assert.AreEqual(HttpStatusCode.OK, (await RefreshAsync(await ReadAsync(login))).StatusCode);
+        }
+
+        [TestMethod]
+        public void AnEncryptedValue_CantBeMovedOrChanged()
+        {
+            Restart(vault);
+            var secrets = app.Services.GetRequiredService<LoginSecrets>();
+            var encrypted = secrets.Encrypt("secret", "user 1");
+            Assert.AreEqual("secret", secrets.Decrypt(encrypted, "user 1"));
+            Assert.AreNotEqual(encrypted, secrets.Encrypt("secret", "user 1"), "each time different");
+
+            var changed = encrypted[..^5] + (encrypted[^5] == 'A' ? 'B' : 'A') + encrypted[^4..];
+            foreach (var (value, purpose) in new[] { (encrypted, "user 2"), (changed, "user 1") })
+            {
+                Assert.ThrowsException<CryptographicException>(() => secrets.Decrypt(value, purpose));
+            }
+        }
+
+        [TestMethod]
+        public async Task WithoutAVault_TheAdminIsWarned_AndProductionSetupIsBlocked()
+        {
+            await SetupAsync(client);
+            var me = await ReadAsync(await SendAsync(HttpMethod.Get, "Me", token: Access(await LoginOkAsync())));
+            StringAssert.Contains((string?)me["Warning"], "has no Account__KeyVaultKey");
+
+            Use(NewApp(null, new(), "Production"));
+            await AssertError(await SetupAsync(client), HttpStatusCode.Forbidden, "NoEncryptionKey");
         }
 
         [TestMethod]
@@ -200,18 +226,17 @@ namespace WebAPI.Tests
 
             Restart(vault);
             Assert.AreEqual(HttpStatusCode.OK, (await SendToAsync(HttpMethod.Get, "api/HistoricalEvent/GetFirst100")).StatusCode);
-            var login = await TryLoginAsync(key);
-            Assert.AreNotEqual(HttpStatusCode.OK, login);
+            Assert.AreNotEqual(HttpStatusCode.OK, await TryAsync(() => LoginAsync(twoFactorCode: Totp(key))));
             CollectionAssert.AreEquivalent(before.Keys, (await StoredAsync()).Keys);
 
             vault.IsDown = false;
-            Assert.AreEqual(HttpStatusCode.OK, await TryLoginAsync(key));
+            Assert.AreEqual(HttpStatusCode.OK, await TryAsync(() => LoginAsync(twoFactorCode: Totp(key))));
         }
 
         // The test server passes on what a real one answers with status 500.
-        private async Task<HttpStatusCode> TryLoginAsync(string key)
+        private static async Task<HttpStatusCode> TryAsync(Func<Task<HttpResponseMessage>> send)
         {
-            try { return (await LoginAsync(twoFactorCode: Totp(key))).StatusCode; }
+            try { return (await send()).StatusCode; }
             catch (Exception) { return HttpStatusCode.InternalServerError; }
         }
 
@@ -219,7 +244,7 @@ namespace WebAPI.Tests
         public async Task ProductionSetup_NeedsAVaultKeyThatWorks_AndNamesItsVersion()
         {
             vault.IsDown = true;
-            Use(NewApp(vault, new(), environment: "Production"));
+            Use(NewApp(vault, new(), "Production"));
             await AssertError(await SetupAsync(client), HttpStatusCode.Forbidden, "NoEncryptionKey");
 
             vault.IsDown = false;

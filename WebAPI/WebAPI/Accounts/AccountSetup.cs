@@ -3,7 +3,6 @@ using Azure.Identity;
 using Azure.Security.KeyVault.Keys.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Identity;
 using WebAPI.Models;
 
@@ -38,20 +37,12 @@ internal static class AccountSetup
             .PersistKeysToDbContext<HistoryProjectDbContext>();
 
         // Locked with a key that is not in the database. See LoginSecrets.
-        services.AddSingleton<SecretCipher>();
         services.AddSingleton<LoginSecrets>();
         if (config[LoginSecrets.VaultKeySetting] is { Length: > 0 } vaultKey)
         {
             // No password: Azure gives the App Service its identity.
             dataProtection.ProtectKeysWithAzureKeyVault(vaultKey, _ => new VaultKeyResolver(
                 new KeyResolver(new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned))));
-        }
-        else
-        {
-            services.AddOptions<KeyManagementOptions>().Configure<SecretCipher>((options, cipher) =>
-            {
-                if (cipher.IsOn) options.XmlEncryptor = new KeyRingEncryptor(cipher);
-            });
         }
 
         services.AddAuthentication(IdentityConstants.BearerScheme)
