@@ -6,6 +6,7 @@ import { EditSource } from "./EditSource"
 import { selectEditProblems } from "./editValidation"
 
 export function EditEventSources() {
+  const isSource = useSelector((state) => state.editEventReducer.eventIsCreationOfSource)
   const loadedSources = useSelector((state) => state.editEventReducer.sources)
   const editSources = useSelector((state) => state.editSources)
   const problems = useSelector(selectEditProblems).filter((p) => p.section === "sources")
@@ -32,6 +33,10 @@ export function EditEventSources() {
           + Add source
         </button>
       </div>
+
+      {isSource && Object.keys(editSources).length === 0 && (
+        <span className="field-hint">Optional, because this event is itself a source.</span>
+      )}
 
       {Object.keys(editSources).map((editId) => (
         <EditSource key={editId} editId={editId} problems={problems.filter((p) => p.sourceId === editId)} />

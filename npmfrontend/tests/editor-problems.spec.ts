@@ -79,6 +79,7 @@ test('a missing tag blocks Submit', async ({ page }) => {
 })
 
 test('an event needs at least one source', async ({ page }) => {
+  await page.getByLabel('This event is the creation of a record').uncheck()
   await page.getByRole('button', { name: 'Delete source' }).click()
   await expect(page.getByText('Must have at least one source')).toBeVisible()
   await expect(sourcesSection(page)).toHaveClass(/edit-section-invalid/)

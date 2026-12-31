@@ -36,6 +36,7 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
+                .Include(x => x.SourceAuthors)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)
@@ -63,6 +64,7 @@ namespace WebAPI.Controllers
                 .OrderByDescending(x => x.Revision)   // biggest revision number first
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
+                .Include(x => x.SourceAuthors)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)
@@ -142,6 +144,7 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
+                .Include(x => x.SourceAuthors)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)
@@ -177,6 +180,7 @@ namespace WebAPI.Controllers
                 .Take(100)
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
+                .Include(x => x.SourceAuthors)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)
@@ -218,6 +222,7 @@ namespace WebAPI.Controllers
                 .OrderBy(e => e.Id)   // deterministic across split queries
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
+                .Include(x => x.SourceAuthors)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)
@@ -244,6 +249,7 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
+                .Include(x => x.SourceAuthors)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)
@@ -312,6 +318,8 @@ namespace WebAPI.Controllers
             {
                 e.EventImage = null;
             }
+
+            NormalizeSourceFields(e);
 
             // SERVER AUTHORITY OVER IDENTITY. The client does not get to choose any of these.
             // Nothing here is forgeable because the values the client sends are discarded.
@@ -406,6 +414,27 @@ namespace WebAPI.Controllers
             return Ok(new CreatedRevision(e.Id, e.EventId, e.Revision, e.RevisionDateTime, savedImageId));
         }
 
+        // ISBN and source authors describe a source, so an event that isn't one stores none.
+        private static void NormalizeSourceFields(Event e)
+        {
+            if (!e.EventIsCreationOfSource)
+            {
+                e.ISBN = null;
+                e.NoIsbnAvailable = false;
+                e.SourceAuthors = null;
+                return;
+            }
+
+            var isbn = Isbn.Normalize(e.ISBN);
+            e.ISBN = isbn.Length == 0 ? null : isbn;
+            // An ISBN that was given wins over the checkbox, so the two can't contradict.
+            e.NoIsbnAvailable = e.ISBN is null;
+            foreach (var sourceAuthor in e.SourceAuthors ?? [])
+            {
+                sourceAuthor.Id = Guid.NewGuid();
+            }
+        }
+
         [Route("Update")]
         [HttpPost]
         [Authorize(AccountSetup.CanEdit)]
@@ -463,6 +492,7 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
+                .Include(x => x.SourceAuthors)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)

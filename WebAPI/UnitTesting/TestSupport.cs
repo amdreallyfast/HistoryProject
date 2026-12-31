@@ -88,6 +88,8 @@ namespace WebAPI.Tests
                 Title = title,
                 Summary = "Test Summary",
                 EventIsCreationOfSource = true,
+                ISBN = "9780306406157",
+                SourceAuthors = new List<EventSourceCreator> { new() { Id = Guid.NewGuid(), Name = "Writer A" } },
                 LBYear = 100, LBMonth = 1, LBDay = 1,
                 UBYear = 200, UBMonth = 12, UBDay = 31,
                 Tags = new List<Tag> { new() { Id = Guid.NewGuid(), Value = "rome" } },

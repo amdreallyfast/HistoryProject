@@ -1,0 +1,128 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using WebAPI.Models;
+using WebAPI.Validation;
+
+namespace WebAPI.Tests
+{
+    // Events that record the creation of a source: ISBN and authors (claudePlans/17).
+    [TestClass]
+    public class SourceEventTests
+    {
+        private static Event SourceEvent(string? isbn, bool noIsbn = false, params string[] authors)
+        {
+            var e = TestSupport.ValidEvent(null);
+            e.EventIsCreationOfSource = true;
+            e.ISBN = isbn;
+            e.NoIsbnAvailable = noIsbn;
+            e.Sources = [];
+            e.SourceAuthors = authors.Select((name, i) => new EventSourceCreator { Name = name, OrderIndex = i }).ToList();
+            return e;
+        }
+
+        private static async Task<(IActionResult Result, Event? Stored)> Post(Event e)
+        {
+            var dbName = Guid.NewGuid().ToString();
+            using (var db = TestSupport.NewInMemoryContext(dbName))
+            {
+                var result = await TestSupport.NewController(db).Create(e);
+                using var verify = TestSupport.NewInMemoryContext(dbName);
+                return (result.Result!, await verify.Events.Include(x => x.SourceAuthors).SingleOrDefaultAsync());
+            }
+        }
+
+        private static async Task AssertRejected(Event e, string messagePart)
+        {
+            var (result, stored) = await Post(e);
+            Assert.IsInstanceOfType(result, typeof(UnprocessableEntityObjectResult));
+            StringAssert.Contains((string)((UnprocessableEntityObjectResult)result).Value!, messagePart);
+            Assert.IsNull(stored);
+        }
+
+        [TestMethod]
+        public void Isbn_MatchesContract()
+        {
+            string? path = null;
+            for (var probe = new DirectoryInfo(AppContext.BaseDirectory); probe is not null; probe = probe.Parent)
+            {
+                var candidate = Path.Combine(probe.FullName, "npmfrontend", "tests", "fixtures", "isbnContract.json");
+                if (File.Exists(candidate)) { path = candidate; break; }
+            }
+            Assert.IsNotNull(path, "Could not locate npmfrontend/tests/fixtures/isbnContract.json. "
+                + "If the fixture moved, update BOTH sides of this contract.");
+
+            var cases = JsonDocument.Parse(File.ReadAllText(path!)).RootElement.GetProperty("cases").EnumerateArray().ToList();
+            Assert.IsTrue(cases.Count > 0);
+            foreach (var c in cases)
+            {
+                var name = c.GetProperty("name").GetString();
+                var isbn = c.GetProperty("isbn").GetString();
+                Assert.AreEqual(c.GetProperty("valid").GetBoolean(), Isbn.IsValid(isbn), name);
+                if (c.TryGetProperty("normalized", out var normalized))
+                {
+                    Assert.AreEqual(normalized.GetString(), Isbn.Normalize(isbn), name);
+                }
+            }
+        }
+
+        [TestMethod]
+        public async Task SourceWithIsbn_NeedsNoSource_AndIsStoredNormalizedWithItsAuthors()
+        {
+            var (result, stored) = await Post(SourceEvent("978-0-306-40615-7", false, "Second to none", "Another"));
+            Assert.IsInstanceOfType(result, typeof(OkObjectResult));
+            Assert.AreEqual("9780306406157", stored!.ISBN);
+            Assert.IsFalse(stored.NoIsbnAvailable);
+            CollectionAssert.AreEqual(new[] { "Second to none", "Another" },
+                stored.SourceAuthors!.OrderBy(x => x.OrderIndex).Select(x => x.Name).ToArray());
+        }
+
+        [TestMethod]
+        public async Task SourceWithoutIsbn_IsRejected_UnlessNoIsbnIsChecked()
+        {
+            await AssertRejected(SourceEvent(null), "needs its ISBN");
+            await AssertRejected(SourceEvent(" - "), "needs its ISBN");
+
+            var (result, stored) = await Post(SourceEvent("", noIsbn: true));
+            Assert.IsInstanceOfType(result, typeof(OkObjectResult));
+            Assert.IsNull(stored!.ISBN);
+            Assert.IsTrue(stored.NoIsbnAvailable);
+        }
+
+        [TestMethod]
+        public async Task BadIsbn_IsRejected_EvenIfNoIsbnIsChecked()
+        {
+            await AssertRejected(SourceEvent("9780306406158"), "not a valid ISBN");
+            await AssertRejected(SourceEvent("9780306406158", noIsbn: true), "not a valid ISBN");
+        }
+
+        [TestMethod]
+        public async Task GivenIsbn_WinsOverTheCheckbox()
+        {
+            var (_, stored) = await Post(SourceEvent("9780306406157", noIsbn: true));
+            Assert.AreEqual("9780306406157", stored!.ISBN);
+            Assert.IsFalse(stored.NoIsbnAvailable);
+        }
+
+        [TestMethod]
+        public async Task BlankOrTooManyAuthors_AreRejected()
+        {
+            await AssertRejected(SourceEvent("9780306406157", false, "A", " "), "cannot be blank");
+            var many = Enumerable.Range(0, EventValidation.MaxAuthorsPerSource + 1).Select(i => $"a{i}").ToArray();
+            await AssertRejected(SourceEvent("9780306406157", false, many), "cannot exceed");
+        }
+
+        [TestMethod]
+        public async Task EventThatIsNotASource_StoresNoSourceFields()
+        {
+            var e = SourceEvent("not checked", true, "Someone");
+            e.EventIsCreationOfSource = false;
+            var (result, stored) = await Post(e);
+            Assert.IsInstanceOfType(result, typeof(OkObjectResult));
+            Assert.IsNull(stored!.ISBN);
+            Assert.IsFalse(stored.NoIsbnAvailable);
+            Assert.AreEqual(0, stored.SourceAuthors?.Count ?? 0);
+        }
+    }
+}
