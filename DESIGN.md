@@ -42,7 +42,7 @@ Glass panels floating over a full-window globe (2026-12, claudePlans/13; mock-up
 |---------|-----------|---------|
 | Behind everything | `GlobeSection/GlobeSectionMain` | 3D globe with pins, regions, raycasting; centered on the free middle cell by `ViewOffset` (camera `setViewOffset`), so it sits between the panels |
 | Left panel | `SearchSection/SearchSectionMain` | Search form (fixed) and results list (scrolls): 10 random events, each with its color swatch and years |
-| Upper right corner | `Account/AccountToolbar` | "Sign in", or the signed-in name. At 40% opacity with no background until hovered or focused, then solid with the account menu, which hangs over the details panel. The account windows (`AccountDialog`) open in the same corner |
+| Upper right corner | `Account/AccountToolbar` | "Sign in", or the signed-in name. At 40% opacity with no background until hovered or focused, then solid with the account menu, which hangs over the details panel. Hovering opens the menu until half a second after the cursor leaves; a click on the bar keeps it open until a click elsewhere, Esc, or the bar again. While open, an invisible 20px margin counts as the menu and takes clicks. The account windows (`AccountDialog`) open in the same corner |
 | Right panel, below the account bar | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
 | Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis; overlapping events in separate rows; grows up to 25vh, then scrolls; clicking a block selects the event |
 
