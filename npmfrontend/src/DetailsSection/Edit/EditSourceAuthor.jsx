@@ -64,7 +64,7 @@ export function EditSourceAuthor({ author, authorEditedCallback, authorDeletedCa
       <div className="flex flex-col">
         {/* Input text box */}
         <input ref={authorInputRef}
-          className="m-1 text-black text-left"
+          className="field"
           type="text"
           value={authorName}
           maxLength={detailRestrictions.maxSourceAuthorLength}
@@ -75,10 +75,10 @@ export function EditSourceAuthor({ author, authorEditedCallback, authorDeletedCa
 
         {/* Cancel button and char count*/}
         <div className="flex flex-row-reverse">
-          <button className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-1 px-2 mx-1 rounded " onClick={() => cancelEdit()}>
+          <button className="btn-quiet min-h-8 px-2.5 text-xs" onClick={() => cancelEdit()}>
             Cancel
           </button>
-          <label ref={authorCharCountLabelRef} className="text-right">{`${authorName?.length}/${detailRestrictions.maxSourceAuthorLength}`}</label>
+          <label ref={authorCharCountLabelRef} className="field-hint mr-2 self-center">{`${authorName?.length}/${detailRestrictions.maxSourceAuthorLength}`}</label>
         </div>
       </div>
     )
@@ -91,7 +91,7 @@ export function EditSourceAuthor({ author, authorEditedCallback, authorDeletedCa
         {/* Buttons */}
         <div className="flex flex-row-reverse">
           {/* Delete */}
-          <button type="button" className="inline-flex items-center rounded-md bg-gray-600 hover:bg-gray-800 dark:bg-gray-800 dark:hover:bg-gray-700" onClick={() => authorDeletedCallback(author)}>
+          <button type="button" className="btn-icon hover:bg-danger/25" aria-label="Delete author" onClick={() => authorDeletedCallback(author)}>
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -100,7 +100,7 @@ export function EditSourceAuthor({ author, authorEditedCallback, authorDeletedCa
           </button>
 
           {/* Edit */}
-          <button type="button" className="inline-flex items-center rounded-md bg-gray-600 hover:bg-gray-800 dark:bg-gray-800 dark:hover:bg-gray-700" onClick={() => setEditing(true)}>
+          <button type="button" className="btn-icon mr-1" aria-label="Edit author" onClick={() => setEditing(true)}>
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="butt" strokeLinejoin="bevel">
               <polygon points="16 3 21 8 8 21 3 21 3 16 16 3">
               </polygon>
@@ -110,7 +110,7 @@ export function EditSourceAuthor({ author, authorEditedCallback, authorDeletedCa
         </div>
 
         {/* Name */}
-        <label className="text-left" key={author.id}>{authorName}</label>
+        <label className="text-sm" key={author.id}>{authorName}</label>
       </div>
     )
   }
@@ -125,7 +125,7 @@ export function EditSourceAuthor({ author, authorEditedCallback, authorDeletedCa
   }, [editing])
 
   return (
-    <div className="m-1 border-2 border-gray-600">
+    <div className="rounded-lg bg-white/[0.04] p-2">
       {reactElement}
     </div>
   )

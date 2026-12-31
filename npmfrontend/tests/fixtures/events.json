@@ -8,7 +8,7 @@
     "Summary": "A fixture event for Playwright tests.",
     "Tags": [{ "Value": "rome" }],
     "EventIsCreationOfSource": true,
-    "EventImage": { "ImageBinary": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMCAQDJ/IAYAAAAAElFTkSuQmCC" },
+    "EventImage": { "Id": "img-fixture-1", "ImageBinary": "" },
     "LBYear": 100, "LBMonth": 1, "LBDay": 1,
     "UBYear": 200, "UBMonth": 12, "UBDay": 31,
     "SpecificLocation": { "Latitude": 41.9, "Longitude": 12.5 },
@@ -18,6 +18,12 @@
       { "Latitude": 43.0, "Longitude": 13.0, "OrderIndex": 2 },
       { "Latitude": 43.0, "Longitude": 12.0, "OrderIndex": 3 }
     ],
-    "Sources": []
+    "Sources": [
+      {
+        "Title": "Fixture Chronicle", "ISBN": null, "Where": null, "Authors": [],
+        "PublicationLBYear": 2000, "PublicationLBMonth": null, "PublicationLBDay": null,
+        "PublicationUBYear": 2000, "PublicationUBMonth": null, "PublicationUBDay": null
+      }
+    ]
   }
 ]

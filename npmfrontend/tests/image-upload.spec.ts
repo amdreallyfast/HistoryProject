@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // Real fixture images. The PNG/JPEG are genuine images; atomBohrModel.svg is a real
 // SVG; perfectlyNormalPng.png is HTML+script wearing a .png name (bytes start
@@ -13,7 +14,7 @@ const REAL_SVG = join(imagesDir, 'atomBohrModel.svg')
 const DISGUISED = join(imagesDir, 'perfectlyNormalPng.png')
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  await page.route(EVENT_LIST, (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -30,15 +31,6 @@ async function openEditMode(page) {
   await page.getByTestId('edit-event-button').click()
   await expect(page.getByTestId('image-upload-input')).toBeVisible()
 }
-
-test('backend image bytes are rebuilt into a displayable data URL', async ({ page }) => {
-  // The fixture event carries EventImage.ImageBinary (base64 PNG). backendToFrontend
-  // must sniff the magic bytes and reconstruct a data:image/png URL for <img>.
-  await page.getByTestId('search-button').click()
-  await page.getByTestId('search-result-item').first().click()
-  const src = await page.getByTestId('display-event-image').getAttribute('src')
-  expect(src).toMatch(/^data:image\/png;base64,/)
-})
 
 test('a valid PNG upload shows a preview and no error', async ({ page }) => {
   await openEditMode(page)

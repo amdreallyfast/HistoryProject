@@ -8,6 +8,7 @@ export function DisplayRegion({ eventId, primaryLoc, regionBoundaries, globeInfo
   const hoverEventId  = useSelector((state) => state.mouseInfoReducer.hoverEventId)
   const editModeOn    = useSelector((state) => state.editEventReducer.editModeOn)
   const editEventId   = useSelector((state) => state.editEventReducer.eventId)
+  const editRegionPointCount = useSelector((state) => state.editEventReducer.regionBoundaries.length)
   const isHovered     = hoverEventId === eventId
   const isBeingEdited = editModeOn && editEventId === eventId
 
@@ -16,7 +17,14 @@ export function DisplayRegion({ eventId, primaryLoc, regionBoundaries, globeInfo
   }
 
   let primaryPinColor, regionPinColor, regionColor
-  if (editModeOn && isBeingEdited) {
+  if (editModeOn && isBeingEdited && editRegionPointCount === 0) {
+    // The user removed the region in the editor (or this event never had one, in which case
+    // there's no fill to color). Show the saved shape in dull red until submit/cancel, so it
+    // reads as "going away" rather than "still here".
+    primaryPinColor = displayPinMeshInfo.selectedPrimaryPinColor
+    regionPinColor  = displayPinMeshInfo.removedRegionPinColor
+    regionColor     = displayPinMeshInfo.removedRegionColor
+  } else if (editModeOn && isBeingEdited) {
     // Ghost reference: original region shape shown in selected blue while the user edits above it.
     primaryPinColor = displayPinMeshInfo.selectedPrimaryPinColor
     regionPinColor  = displayPinMeshInfo.selectedRegionPinColor

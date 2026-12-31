@@ -110,6 +110,41 @@ namespace WebAPI.Tests
             Assert.IsInstanceOfType(result.Result, typeof(OkObjectResult));
         }
 
+        // ---- location required, region optional (claudePlans/11) ---------------------------
+
+        [TestMethod]
+        public async Task Create_NoSpecificLocation_Returns422()
+        {
+            var e = TestSupport.ValidEvent(null);
+            e.SpecificLocation = null;
+            await Assert422(e, "Primary location");
+        }
+
+        // A region does not stand in for the primary location any more.
+        [TestMethod]
+        public async Task Create_RegionWithoutSpecificLocation_Returns422()
+        {
+            var e = TestSupport.ValidEvent(null);
+            e.SpecificLocation = null;
+            e.Region = SmallValidRegion();
+            await Assert422(e, "Primary location");
+        }
+
+        [TestMethod]
+        public async Task Create_LocationWithNoRegion_ReturnsOk()
+        {
+            foreach (var region in new List<EventLocation>?[] { null, new List<EventLocation>() })
+            {
+                var e = TestSupport.ValidEvent(null);
+                e.Region = region;
+
+                var result = await Post(e);
+
+                Assert.IsInstanceOfType(result.Result, typeof(OkObjectResult),
+                    region is null ? "null region" : "empty region");
+            }
+        }
+
         // ---- list caps --------------------------------------------------------------------
 
         [TestMethod]

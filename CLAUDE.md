@@ -21,8 +21,15 @@ The user judges whether the app works; Claude handles the git and PR mechanics. 
 - **Branches:** `test` is the integration branch and deploys to the Azure test environment on merge. `main` is production. Never commit directly to either.
 - **Doing work:** branch from the latest `test` (e.g. `fix/…`, `feature/…`, `todo/…`), commit, push, and open a PR into `test` with `gh pr create --base test`. The PR description says what changed, how it was tested, and anything not verified.
 - **Required checks:** `backend-tests` and `frontend-tests` must pass before a PR can merge into `test` or `main` (GitHub rulesets enforce this). If one fails, fix it on the branch.
+- **Auto-fix:** after opening a PR into `test`, offer to turn on the app's Auto-fix for it (the user clicks to enable; it pushes fixes for failing checks or merge conflicts to the PR's branch, and never merges). Never offer it on a `test` → `main` release PR: that PR's branch is `test` itself, so a fix would be committed directly to `test`.
 - **Merging into `test`:** Claude merges its own PR (`gh pr merge <n> --merge --delete-branch`) once the required checks pass. No approval is needed; GitHub never lets the author approve their own PR anyway. Use a merge commit, not squash, so individual commit messages survive.
 - **Merging into `main`:** only when the user explicitly says so (e.g. "release", "promote to main"), every time. Open a PR from `test` into `main`, wait for checks, then merge. Never merge into `main` on your own judgment.
+- **Production database on release:** prod is migrated by hand (the test App Service auto-migrates; prod doesn't). Prod's schema can lag behind `main`'s code: in 2026-11 it was missing a migration promoted months earlier, which broke prod reads silently. On every release:
+  1. Ask the user to run `SELECT TOP 5 MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId DESC;` on `HistoryProjectDb` (Azure portal → SQL database → Query editor; it shows only the **last** statement's result, so give one query per block).
+  2. Generate the script **from prod's newest applied migration**, not from what `main` contains: `dotnet ef migrations script <prodLatest> <newestMigration> --idempotent` (from `WebAPI/WebAPI/`). Strip `GO` lines for the portal editor. Don't commit it.
+  3. Read every migration in the range for preconditions (e.g. a unique index fails on existing duplicates) and give the user a read-only check query for each.
+  4. User runs the script, then the history query again to confirm. Check the prod API afterwards (`https://historyprojectapi.azurewebsites.net/api/HistoricalEvent/GetFirst100`).
+- **Credentials on release:** before the first release with accounts, the user sets up the production Key Vault key. After that release is confirmed working, give the user the removal list. Both are in `claudePlans/16.RotatingCredentials.md` ("Remove after the production release").
 - **After merging into `test`:** tell the user what to try, on the test site (https://gray-ground-025c5820f.7.azurestaticapps.net; backend wakes slowly from idle) or locally.
 - **Commit messages:** follow the rules at the top of `TODO.md`, and start every subject with `w/claude: `.
 
@@ -49,10 +56,12 @@ npm run test:e2e # Playwright E2E tests (boots Vite, API mocked; no backend need
 ## Frontend Architecture (`npmfrontend/`)
 
 ### Main Layout (App.jsx)
-- **SearchSection** (left): Search interface, loads events from `events.json`, displays clickable results
-- **GlobeSection** (center): 3D globe with react-three/fiber, handles raycasting and mouse interactions
-- **DetailsSection** (right): Shows/edits event details, toggles between Display and Edit modes
-- **Timeline** (bottom): Placeholder for timeline functionality
+The globe canvas fills the window; the other sections are glass panels floating over it (claudePlans/13, DESIGN.md "Frontend Layout").
+- **GlobeSection** (behind): 3D globe with react-three/fiber, handles raycasting and mouse interactions. Renders on demand (`frameloop="demand"`, see `RedrawTriggers`)
+- **SearchSection** (left panel): Search loads 10 random events (`GetRandom/10`), displays clickable, color-coded results
+- **AccountToolbar** (upper right corner): "Sign in", or the signed-in name with the account menu; the account windows (`AccountDialog`) open there too
+- **DetailsSection** (right panel): Shows/edits event details, toggles between Display and Edit modes
+- **Timeline** (bottom panel): Loaded events as colored blocks, overlapping events stacked in rows
 
 ### State Management
 
@@ -63,6 +72,7 @@ Redux Toolkit slices in `src/AppState/`:
 - `stateSliceEditSourceAuthors`: Author editing state (`editSourceAuthorsReducer`)
 - `stateSliceMouseInfo`: Mouse position, raycasting intersections, hover states (`mouseInfoReducer`)
 - `stateSliceSelectedEvent`: Selected event state for Display components (`selectedEventReducer`)
+- `stateSliceAccount`: Who is signed in and which account window is open (`accountReducer`)
 
 React Query (`@tanstack/react-query`) handles data fetching in SearchSectionMain.
 
@@ -82,6 +92,10 @@ Mesh names and group names are centralized in `constValues.jsx`.
 
 Playwright E2E tests live in `npmfrontend/tests/` (TypeScript). Run `npm run test:e2e` (or `npx playwright show-report`). The backend API is mocked via `page.route` from `tests/fixtures/events.json`, so no backend/DB is needed; Playwright boots the Vite dev server itself. Fixtures use the backend's PascalCase JSON shape with a counterclockwise region boundary (clockwise crashes ear-clipping). UI hooks are `data-testid`. CI: `.github/workflows/playwright.yml`. See DESIGN.md "Testing" for scenario coverage.
 
+### Visual checks (seeing the 3D UI yourself)
+
+Playwright tests assert behavior but can't show the mouse cursor or what a person sees mid-drag. For UI changes on the globe, also run a visual check: `npm run visual:<name>` from `npmfrontend/` (e.g. `visual:cursors`). It runs a real headed Chromium on an invisible virtual X screen, drives it with **real** X mouse input (press, hold, move, release), and captures the screen **with the OS cursor** into `npmfrontend/visual-output/<name>/` (git-ignored). Read the captured PNGs (especially `strip.png`) to judge the look. Needs `xvfb` and `ffmpeg` (installed on the dev machine). New scenarios go in `npmfrontend/visual/scenarios/` using `visual/harness.mjs`; see DESIGN.md "Visual checks".
+
 ### Coordinate System Notes
 
 - Globe coordinates convert lat/long to XYZ via `convertLatLongXYZ.jsx`
@@ -98,10 +112,12 @@ App starts in display mode. Editing copies selected event into edit slices. Subm
 
 ## Backend Architecture (`WebAPI/`)
 
-### API Controller
+### API Controllers
 - `HistoricalEventController` at route `api/HistoricalEvent/`
 - Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
 - Returns `Event` objects with eager-loaded related entities (Tags, EventImage, SpecificLocation, Region, Sources with Authors)
+- Reading is public. `Create` and `Update` need a login with 2FA (Development: 2FA not needed), `Delete` also an admin
+- `AccountController` at `api/Account/`: login, renewal, 2FA, one-time account creation, password change. Login secrets are encrypted in the database with keys locked by an Azure Key Vault key, the `Account:KeyVaultKey` setting (not needed locally; `claudePlans/16.RotatingCredentials.md`). Locally, sign in as `dev@localhost` / `local-development` (created at startup, Development only). See DESIGN.md "Accounts" and `claudePlans/15.AccountSystem.md`
 
 ### Data Model (`WebAPI/Models/`)
 - `Event`: Core entity with Id, EventId (shared across revisions), Revision, Title, Summary, time bounds (LB/UB Year/Month/Day/Hour/Min), SpecificLocation, Region, Sources, Tags, EventImage

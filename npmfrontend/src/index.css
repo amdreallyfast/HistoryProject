@@ -1,3 +1,158 @@
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Glass-panel look (claudePlans/13). --glass-blur is set to 0 on software renderers
+   (see Layout/renderQuality.js), where re-blurring the live canvas every frame is too slow.
+   Tuned 2026-12-19 at the user's request: more see-through, only a light blur, so the stars
+   behind a panel stay small dots (14px blur smeared them into big faint blobs). */
+:root {
+  --glass-rest: 0.35;
+  --glass-focus: 0.6;
+  --glass-blur: 3px;
+  --glass-tint: 13 18 32;
+}
+
+body {
+  @apply bg-[#03050b] font-sans text-ink;
+}
+
+/* Thin, faint scrollbars that suit the dark glass (the default is a bright gray bar). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+}
+
+input[type="checkbox"] {
+  accent-color: theme("colors.accent.DEFAULT");
+}
+
+@layer components {
+  .glass {
+    background-color: rgb(var(--glass-tint) / var(--glass-rest));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid rgb(255 255 255 / 0.08);
+    box-shadow: 0 10px 40px rgb(0 0 0 / 0.35);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  /* Blur off (software renderers): remove the filter entirely. blur(0px) still makes the
+     browser read back the moving canvas under every panel each frame, which measured as
+     costly as the blur itself on SwiftShader. */
+  html[data-glass-blur="off"] .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass:hover,
+  .glass:focus-within {
+    background-color: rgb(var(--glass-tint) / var(--glass-focus));
+    border-color: rgb(255 255 255 / 0.18);
+  }
+
+  /* The account bar: only its text shows, faintly, until it is in use. Then solid, because its
+     menu covers the details panel. */
+  .account-toolbar {
+    @apply border border-transparent opacity-40 transition;
+  }
+  .account-toolbar:hover,
+  .account-toolbar:has(:focus-visible),
+  .account-toolbar[data-open="true"] {
+    @apply border-white/15 bg-[#0d1220] opacity-100;
+  }
+  .account-toolbar[data-open="true"] {
+    box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
+  }
+  /* Nothing to hover with on a touch screen. */
+  @media (hover: none) {
+    .account-toolbar { @apply opacity-100; }
+  }
+
+  .field {
+    @apply rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-ink outline-none placeholder:text-ink-faint;
+  }
+  .field:focus {
+    @apply border-accent ring-[3px] ring-accent/25;
+  }
+  .field-invalid {
+    @apply border-danger bg-danger/10;
+  }
+  .field-invalid:focus {
+    @apply border-danger ring-danger/25;
+  }
+
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-accent font-semibold text-accent-ink hover:bg-[#8cc8ff];
+  }
+  .btn-secondary {
+    @apply btn border border-white/15 bg-transparent text-ink hover:bg-white/5;
+  }
+  .btn-quiet {
+    @apply btn bg-white/10 text-ink hover:bg-white/15;
+  }
+  .btn-danger {
+    @apply btn border border-danger/40 bg-transparent text-danger-soft hover:bg-danger/10;
+  }
+  /* A button on top of an image: mostly transparent until hovered or focused, then solid. */
+  .image-overlay-button {
+    @apply btn min-h-8 border border-current bg-[#0d1220] px-2.5 text-xs opacity-40 transition-opacity hover:opacity-100 focus-visible:opacity-100;
+  }
+  /* Nothing to hover with on a touch screen. */
+  @media (hover: none) {
+    .image-overlay-button { @apply opacity-100; }
+  }
+
+  /* Heading of a group inside a panel (When, Where, Sources...). Groups are separated by
+     spacing, not outlines. */
+  .section-heading {
+    @apply m-0 text-[13px] font-semibold text-ink-soft;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/15 px-2.5 py-0.5 text-xs text-ink;
+  }
+  /* A grouped block inside a section, e.g. one source. */
+  .card {
+    @apply flex flex-col gap-1 rounded-[10px] bg-white/[0.04] p-3;
+  }
+  .card-invalid {
+    @apply bg-danger/[0.06] ring-1 ring-danger/55;
+  }
+  /* One group of the editor. Outlined (red) only when it has a problem; no "valid" color. */
+  .edit-section {
+    @apply flex flex-col gap-2 rounded-[10px] border border-transparent p-3 text-left;
+  }
+  .edit-section-invalid {
+    @apply border-danger/55 bg-danger/[0.06];
+  }
+  .field-error {
+    @apply m-0 text-xs text-danger-soft;
+  }
+  .field-hint {
+    @apply text-xs text-ink-faint;
+  }
+  /* Square icon button (delete, edit) */
+  .btn-icon {
+    @apply inline-flex size-7 items-center justify-center rounded-md bg-white/[0.06] text-ink transition-colors hover:bg-white/15;
+  }
+  .section-label {
+    @apply text-xs uppercase tracking-[0.08em] text-ink-muted;
+  }
+  .row-item {
+    @apply rounded-lg text-left transition-colors hover:bg-white/5;
+  }
+  .row-item-selected {
+    @apply bg-accent/15 font-semibold text-white hover:bg-accent/20;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass, .account-toolbar { transition: none; }
+}

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
+import { EVENT_LIST } from './fixtures/apiRoutes'
 
 // "Exact date" mode stores a single point in time via the begin==end proxy (no boolean
 // column): the editors mirror the earliest bound into the latest bound so the persisted
@@ -33,7 +34,7 @@ function exactEventWithSource() {
 }
 
 function mockGetFirst100(page, events) {
-  return page.route('**/api/HistoricalEvent/GetFirst100', (route) =>
+  return page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(events) })
   )
 }
@@ -93,8 +94,8 @@ test('checking "Exact date" persists begin==end on submit (year-only partial dat
 
   // Enter a year only and clear month/day — required fields unchanged, this must submit.
   await page.getByPlaceholder('YYYY (ex: -500)').fill('603')
-  await page.getByPlaceholder('MM (optional)').fill('')
-  await page.getByPlaceholder('DD (optional)').fill('')
+  await page.getByPlaceholder('MM (optional)').first().fill('')
+  await page.getByPlaceholder('DD (optional)').first().fill('')
 
   const submit = page.getByTestId('submit-event-button')
   await expect(submit).toBeEnabled()

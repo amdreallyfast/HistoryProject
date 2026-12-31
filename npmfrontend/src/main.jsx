@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
+import { applyGlassBlur } from './Layout/renderQuality'
 import { stateStore } from './AppState/stateStore.jsx'
 import { Provider as ReduxProvider } from 'react-redux'
 
@@ -10,6 +11,8 @@ import { Provider as ReduxProvider } from 'react-redux'
 // Learn React Query In 50 Minutes
 //  https://www.youtube.com/watch?v=r8Dg0KVnfMA
 import { QueryClient as ReactQueryClient, QueryClientProvider as ReactQueryClientProvider } from '@tanstack/react-query'
+
+applyGlassBlur()
 
 const reactQueryClient = new ReactQueryClient()
 

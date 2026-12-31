@@ -27,29 +27,30 @@ export function RevisionStack({ eventId }) {
     selectEvent(dispatch, rev)
   }
 
-  if (isLoading) return <div className="text-gray-400 text-sm m-2">Loading revisions...</div>
+  if (isLoading) return <div className="text-xs text-ink-faint">Loading revisions...</div>
   if (isError || !revisions?.length) return null
 
   return (
-    <div className="flex flex-col mx-2 my-1 border border-gray-600 rounded">
-      <span className="text-xs text-gray-400 px-2 pt-1">Revision history</span>
+    <div className="flex flex-col gap-2">
+      <h3 className="section-heading">Revision history</h3>
       {/* Cap the height and scroll: revisions only ever grow (append-only edits), so a
           long-lived event's history would otherwise push the panel arbitrarily tall. */}
-      <div className="max-h-48 overflow-y-auto">
-        {revisions.map(rev => (
-          <button
-            key={rev.revision}
-            data-testid="revision-row"
-            onClick={() => onRevisionClick(rev)}
-            className={`w-full grid grid-cols-[1fr_auto] gap-2 items-baseline px-2 py-1 text-sm border-b border-gray-700 last:border-0
-              ${rev.revision === currentRevision
-                ? "bg-gray-600 text-white"
-                : "text-gray-300 hover:bg-gray-700"}`}
-          >
-            <span className="text-left">Rev {rev.revision} — {rev.revisionAuthor}</span>
-            <span data-testid="revision-date" className="text-right text-gray-400">{formatRevisionDate(rev.revisionDateTime)}</span>
-          </button>
-        ))}
+      <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto">
+        {revisions.map(rev => {
+          const current = rev.revision === currentRevision
+          return (
+            <button
+              key={rev.revision}
+              data-testid="revision-row"
+              aria-current={current ? "true" : undefined}
+              onClick={() => onRevisionClick(rev)}
+              className={`row-item grid w-full grid-cols-[1fr_auto] items-baseline gap-2 px-2.5 py-1.5 text-[13px] ${current ? "row-item-selected" : "text-ink-soft"}`}
+            >
+              <span className="text-left">Rev {rev.revision} — {rev.revisionAuthor}</span>
+              <span data-testid="revision-date" className="text-right text-xs font-normal text-ink-faint">{formatRevisionDate(rev.revisionDateTime)}</span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )

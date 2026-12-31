@@ -1,8 +1,11 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using WebAPI;
+using WebAPI.Accounts;
 using WebAPI.ModelDTOs;
 using WebAPI.Models;
 using WebAPI.Validation;
@@ -50,7 +53,8 @@ namespace WebAPI.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Event>>> GetAllRevisions(Guid eventId)
         {
-            // RESPONSE CONTRACT: no image bytes. Each revision's EventImage is { Id, ImageBinary: "" };
+            // RESPONSE CONTRACT: no image bytes. Each revision's EventImage is { Id, ImageBinary: "" },
+            // or null when the revision has no image;
             // the client fetches an image by Id from GetImage/{imageId} only when it's shown, and
             // revisions sharing an image (see Create) fetch it once. Including the bytes made the
             // history payload grow with every revision (one full copy per revision).
@@ -69,22 +73,36 @@ namespace WebAPI.Controllers
                 return NotFound($"Unknown HistoricalEvent EventId: '{eventId}'");
             }
 
-            var imageIdByRevisionId = await dbContext.Events
-                .Where(x => x.EventId == eventId)
-                .Select(x => new { x.Id, ImageId = EF.Property<Guid>(x, "EventImageId") })
-                .ToDictionaryAsync(x => x.Id, x => x.ImageId);
-            foreach (var revision in eventRevisions)
-            {
-                revision.EventImage = new EventImage { Id = imageIdByRevisionId[revision.Id] };
-            }
+            await AttachImageIdStubs(eventRevisions);
 
             //List<EventDto> dtos = eventRevisions.Select(x => x.ToDto()).ToList();
             return Ok(eventRevisions);
         }
 
+        // Sets each event's EventImage to an Id-only stub ({ Id, ImageBinary: "" }), or null when
+        // it has no image, without loading any image bytes. Used by the list endpoints
+        // (GetFirst100, GetAllRevisions); the client fetches bytes from GetImage/{imageId} only
+        // for the image it shows. The events must have been loaded without .Include(EventImage)
+        // and AsNoTracking, so the stub is never mistaken for a real row.
+        private async Task AttachImageIdStubs(List<Event> events)
+        {
+            var revisionIds = events.Select(x => x.Id).ToList();
+            var imageIdByRevisionId = await dbContext.Events
+                .Where(x => revisionIds.Contains(x.Id))
+                .Select(x => new { x.Id, ImageId = EF.Property<Guid?>(x, "EventImageId") })
+                .ToDictionaryAsync(x => x.Id, x => x.ImageId);
+            foreach (var e in events)
+            {
+                e.EventImage = imageIdByRevisionId[e.Id] is Guid imageId
+                    ? new EventImage { Id = imageId }
+                    : null;
+            }
+        }
+
         // An image's raw bytes, by image row Id (from an event's EventImage.Id). Image rows are
         // never modified after insert (a changed image is a new row), so the response can be
-        // cached indefinitely by the browser. 204 if the row exists but holds no image.
+        // cached indefinitely by the browser. 204 if the row exists but holds no image (no longer
+        // written since claudePlans/9, where "no image" became no row; kept for safety).
         [Route("GetImage/{imageId}")]
         [HttpGet]
         public async Task<ActionResult> GetImage(Guid imageId)
@@ -141,6 +159,10 @@ namespace WebAPI.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Event>>> GetFirst100()
         {
+            // RESPONSE CONTRACT: no image bytes, same as GetAllRevisions. Each event's EventImage is
+            // { Id, ImageBinary: "" }, or null when it has no image; the client fetches the image
+            // from GetImage/{imageId} when the event is selected (claudePlans/12). Sending the bytes
+            // made the initial search carry up to 100 full images.
             // Return only the latest revision per EventId. The NOT EXISTS subquery
             // filters out any row where a newer revision of the same EventId exists.
             var latestRevisions = await dbContext.Events
@@ -154,13 +176,55 @@ namespace WebAPI.Controllers
                 .OrderBy(e => e.Id)
                 .Take(100)
                 .Include(x => x.Tags)
-                .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.Region)
                 .Include(x => x.Sources)
                     .ThenInclude(source => source.Authors)
+                .AsNoTracking()
                 .ToListAsync();
+            await AttachImageIdStubs(latestRevisions);
             return Ok(latestRevisions);
+        }
+
+        // Most events GetRandom returns in one call.
+        public const int MaxRandomCount = 50;
+
+        // `count` random events (latest revision each), for the search panel's "random 10"
+        // until real search and "event of the day" exist (claudePlans/13). Same response contract
+        // as GetFirst100: related entities included, image Id stubs, no image bytes. count is
+        // clamped to [1, MaxRandomCount]; fewer events than count returns all of them.
+        //
+        // Two queries on purpose: the random pick happens on the Ids first, then the chosen rows
+        // are loaded with their collections. A random ORDER BY can't be used with split queries
+        // (Program.cs), since each collection's query would re-run it and pick different events.
+        // Picking from all latest-revision Ids in memory is fine at this data size; revisit
+        // (e.g. TABLESAMPLE or ORDER BY NEWID() on an Id-only query) if the table grows large.
+        [Route("GetRandom/{count}")]
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<Event>>> GetRandom(int count)
+        {
+            count = Math.Clamp(count, 1, MaxRandomCount);
+
+            var latestIds = await dbContext.Events
+                .Where(e => !dbContext.Events.Any(e2 =>
+                    e2.EventId == e.EventId &&
+                    e2.Revision > e.Revision))
+                .Select(e => e.Id)
+                .ToListAsync();
+            var pickedIds = latestIds.OrderBy(_ => Random.Shared.Next()).Take(count).ToList();
+
+            var picked = await dbContext.Events
+                .Where(e => pickedIds.Contains(e.Id))
+                .OrderBy(e => e.Id)   // deterministic across split queries
+                .Include(x => x.Tags)
+                .Include(x => x.SpecificLocation)
+                .Include(x => x.Region)
+                .Include(x => x.Sources)
+                    .ThenInclude(source => source.Authors)
+                .AsNoTracking()
+                .ToListAsync();
+            await AttachImageIdStubs(picked);
+            return Ok(picked);
         }
 
         [Route("GetEventOfTheDay")]
@@ -203,8 +267,19 @@ namespace WebAPI.Controllers
 
         [Route("Create")]
         [HttpPost]
+        [Authorize(AccountSetup.CanEdit)]
         public async Task<ActionResult<CreatedRevision>> Create(Event e)
         {
+            // Read from the database rather than the token: the name may have changed, or the
+            // account may be gone, since the token was issued.
+            var author = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var authorId)
+                ? await dbContext.Users.FindAsync(authorId)
+                : null;
+            if (author is null)
+            {
+                return Unauthorized();
+            }
+
             // The client is untrusted: every rule the UI enforces is re-enforced here before
             // anything is persisted. See EventValidation for what is checked and why.
             var validationError = EventValidation.Validate(e);
@@ -229,24 +304,14 @@ namespace WebAPI.Controllers
             //var newEvent = new HistoricalEvent(eventDto);
             //dbContext.Events.Add(newEvent);
 
-            // Guarantee an EventImage row even when the event has no image.
-            //
-            // NOT cosmetic. Event.EventImage is a [Required] reference navigation, so EF treats
-            // the relationship as required and every .Include(x => x.EventImage) becomes an INNER
-            // JOIN. An event stored without an EventImage row is therefore invisible to EVERY read
-            // endpoint -- GetLatestRevision, GetAllRevisions, GetSpecificRevision and GetFirst100
-            // all include it. The write would succeed and the event could never be read back.
-            //
-            // The frontend already always sends a wrapper (frontendToBackend emits
-            // { Id, ImageBinary: "" } even with no image), which is why this has never bitten in
-            // practice -- and is exactly the smell the open TODO "Reconsider [Required] on
-            // Event.EventImage" describes. But validation accepts a null wrapper, so a minimal or
-            // tampered client could otherwise write an event that silently disappears.
-            //
-            // This normalizes rather than rejects, because an event with no image is legitimate.
-            // The real fix is making the navigation optional, which needs a migration and belongs
-            // to that TODO item.
-            e.EventImage ??= new EventImage { Id = Guid.NewGuid(), ImageBinary = Array.Empty<byte>() };
+            // No image is stored as no image row (EventImageId NULL). A client may say "no image"
+            // by omitting EventImage, or with a wrapper holding empty bytes (what the frontend
+            // always sent before claudePlans/9, including next to ExistingImageId), so both
+            // become null here.
+            if (e.EventImage is { } sentImage && (sentImage.ImageBinary?.Length ?? 0) == 0)
+            {
+                e.EventImage = null;
+            }
 
             // SERVER AUTHORITY OVER IDENTITY. The client does not get to choose any of these.
             // Nothing here is forgeable because the values the client sends are discarded.
@@ -281,6 +346,8 @@ namespace WebAPI.Controllers
             e.Revision = (highestRevision ?? 0) + 1;
             e.Id = Guid.NewGuid();
             e.RevisionDateTime = DateTime.UtcNow;
+            e.RevisionAuthor = author.DisplayName;
+            e.RevisionAuthorId = author.Id;
 
             // IMAGE SHARING (claudePlans/8). Revisions are full snapshots, but an image that
             // didn't change is shared with earlier revisions instead of stored again, so an edit
@@ -292,8 +359,8 @@ namespace WebAPI.Controllers
             //    and an image row cascades to every event referencing it, so an image shared
             //    across different events would take the other event down with it.
             var chainImages = await dbContext.Events
-                .Where(x => x.EventId == e.EventId)
-                .Select(x => new { Id = EF.Property<Guid>(x, "EventImageId"), Hash = x.EventImage!.ImageMD5Hash })
+                .Where(x => x.EventId == e.EventId && EF.Property<Guid?>(x, "EventImageId") != null)
+                .Select(x => new { Id = EF.Property<Guid?>(x, "EventImageId")!.Value, Hash = x.EventImage!.ImageMD5Hash })
                 .Distinct()
                 .ToListAsync();
 
@@ -307,37 +374,41 @@ namespace WebAPI.Controllers
                 }
                 reuseImageId = requestedImageId;
             }
-            else
+            else if (e.EventImage is not null)
             {
-                // Bytes were sent (or normalized to empty above). Reuse if they're identical to an
-                // earlier revision's image, e.g. the same file uploaded again.
+                // Bytes were sent. Reuse if they're identical to an earlier revision's image,
+                // e.g. the same file uploaded again.
                 reuseImageId = chainImages.FirstOrDefault(x => x.Hash == e.EventImage.ImageMD5Hash)?.Id;
             }
 
             if (reuseImageId is Guid sharedImageId)
             {
                 // Point at the existing row via the FK, without loading its (possibly multi-MB)
-                // bytes. Order matters: drop the navigation BEFORE Add. Nulling a required
-                // navigation on an already-tracked new entity makes EF treat it as an orphan and
-                // silently detach it, so the revision would never be saved.
+                // bytes. Drop the navigation BEFORE Add, so EF doesn't insert it as a new row
+                // and the FK value set below is what's saved.
                 e.EventImage = null;
                 dbContext.Events.Add(e);
                 dbContext.Entry(e).Property("EventImageId").CurrentValue = sharedImageId;
             }
             else
             {
-                // A new image row. Server picks its Id, like the other identity fields above.
-                e.EventImage.Id = Guid.NewGuid();
+                // A new image row (server picks its Id, like the other identity fields above), or
+                // no image at all.
+                if (e.EventImage is not null)
+                {
+                    e.EventImage.Id = Guid.NewGuid();
+                }
                 dbContext.Events.Add(e);
             }
 
             await dbContext.SaveChangesAsync();
-            var savedImageId = reuseImageId ?? e.EventImage!.Id;
+            var savedImageId = reuseImageId ?? e.EventImage?.Id;
             return Ok(new CreatedRevision(e.Id, e.EventId, e.Revision, e.RevisionDateTime, savedImageId));
         }
 
         [Route("Update")]
         [HttpPost]
+        [Authorize(AccountSetup.CanEdit)]
         public async Task<ActionResult<Event>> Update(Event e)
         {
             var existingEvent = await dbContext.Events
@@ -371,12 +442,12 @@ namespace WebAPI.Controllers
 
         [Route("Delete/{eventId}")]
         [HttpDelete]
+        [Authorize(AccountSetup.CanDelete)]
         public async Task<ActionResult> Delete(Guid eventId)
         {
             // There is no user-facing delete: the app is append-only (editing always creates a
-            // new revision), so this endpoint exists purely for test/admin cleanup. Until a real
-            // account/permission system exists, gate it to dev/test environments so prod events
-            // cannot be destroyed through the public API. (TODO: replace with admin permission.)
+            // new revision), so this endpoint exists purely for test/admin cleanup. It needs an admin
+            // login, and is still kept out of production, where nothing should erase history.
             if (!webHostEnvironment.IsDevelopment() && !webHostEnvironment.IsTesting())
             {
                 return StatusCode(StatusCodes.Status403Forbidden,

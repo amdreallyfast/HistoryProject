@@ -36,14 +36,17 @@ The frontend is the primary development focus. The backend is wired up and servi
 
 ### Frontend Layout (App.jsx)
 
-Four main sections, matching the UI mockup:
+Glass panels floating over a full-window globe (2026-12, claudePlans/13; mock-up https://claude.ai/artifact/Lek9Nn1ay9LGVeYsX8LyRY). The 3D canvas fills the window; a `pointer-events-none` overlay grid (300px | free | 380px, timeline row across the bottom) holds the panels, each of which takes the mouse back, so the empty middle cell passes input through to the globe.
 
 | Section | Component | Purpose |
 |---------|-----------|---------|
-| Left | `SearchSection/SearchSectionMain` | Search interface, results list |
-| Center | `GlobeSection/GlobeSectionMain` | 3D globe with pins, regions, raycasting |
-| Right | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
-| Bottom | Timeline (placeholder) | Not yet implemented |
+| Behind everything | `GlobeSection/GlobeSectionMain` | 3D globe with pins, regions, raycasting; centered on the free middle cell by `ViewOffset` (camera `setViewOffset`), so it sits between the panels |
+| Left panel | `SearchSection/SearchSectionMain` | Search form (fixed) and results list (scrolls): 10 random events, each with its color swatch and years |
+| Upper right corner | `Account/AccountToolbar` | "Sign in", or the signed-in name. At 40% opacity with no background until hovered or focused, then solid with the account menu, which hangs over the details panel. The account windows (`AccountDialog`) open in the same corner |
+| Right panel, below the account bar | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
+| Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis; overlapping events in separate rows; grows up to 25vh, then scrolls; clicking a block selects the event |
+
+**Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.35) opacity, `--glass-focus` (0.6) while hovered or focused (`:focus-within`), `backdrop-filter: blur(var(--glass-blur))` (3px), faint 1px border. Started at 0.55 / 0.82 / 14px; the user found that blur smeared stars into big faint blobs and asked for more transparency and less blur (2026-12-19). See Styling Conventions.
 
 ---
 
@@ -57,13 +60,13 @@ An event represents something that happened at a place and time. Events support 
 |-------|------|----------|-------|
 | eventId | int | yes | Shared across all revisions of this event |
 | revision | int | yes | Incremented on each edit |
-| revisionAuthor | string | yes | Who created this revision |
+| revisionAuthor | string | yes | Public name of whoever created this revision. The server takes it from the login and links the account in `RevisionAuthorId` (null for revisions from before accounts) |
 | title | string | yes | |
 | summary | string | no | |
 | eventIsCreationOfSource | bool | no | If true, this event IS the creation of a source document |
 | eventTime | object | yes | `{ earliestYear, earliestMonth, earliestDay, latestYear, latestMonth, latestDay }` |
-| primaryLocation | object | yes | `{ lat, long }` — the pin on the globe |
-| regionBoundaries | array | no | Array of `{ lat, long }` defining the event's geographic region |
+| primaryLocation | object | yes | `{ lat, long }` — the pin on the globe. Every event has one; `Create`/`Update` return 422 without it (2026-12) |
+| regionBoundaries | array | no | Array of `{ lat, long }` defining the event's geographic region. Empty = a precise point event; otherwise at least 3 points (2026-12) |
 | sources | array | conditional | Required for non-source-creation events |
 | tags | array | no | Strings for categorization |
 | eventImage | object | no | Image binary data |
@@ -71,6 +74,10 @@ An event represents something that happened at a place and time. Events support 
 ### Event Time
 
 Both events and sources use the same time representation: an **earliest possible** and **latest possible** date. Each bound has year (required), month (optional), and day (optional). When earliest equals latest, the time is exact.
+
+**Comparing partial dates.** A bound with a missing month or day is a span, so comparisons read it as widely as possible: an *earliest* bound as the start of its period (missing month → 1, day → 1), a *latest* bound as the end (month → 12, day → 31). A check only fails when every reading of the dates is impossible. One implementation per tier, `npmfrontend/src/dates/partialDate.js` and `WebAPI/Validation/PartialDate.cs`, both checked against the same cases in `npmfrontend/tests/fixtures/partialDateContract.json`. Day 31 for every month is a simplification; real month lengths belong to the `JulianCalendar` item.
+
+**A source can't predate its event.** For every source, the event's earliest date must be on or before the source's latest date. Otherwise the editor shows an error on that source and blocks Submit, and `Create` returns 422. Overlapping ranges are allowed on purpose (they are planned to raise an "uncertain" flag, a separate design item), and so is an event that ends before its source begins. Stored revisions aren't re-checked; editing one that breaks the rule shows the error until the dates are fixed. Plan: `claudePlans/10.SourceBeforeEventValidation.md`.
 
 ```
 eventTime: {
@@ -134,13 +141,15 @@ Key design: Edit and Display use **separate Redux slices**. Editing copies data 
 
 The app starts in display mode (`editModeOn: false`). Entering edit mode copies the selected event into the edit slices. Canceling discards changes. Submitting creates a new revision.
 
-**Confirmation guard**: If the user selects a different event while editing, a confirmation dialog asks whether to discard unsaved changes.
+**Leaving the panel** (claudePlans/14): an X in the fixed top bar (`PanelHeader`) deselects the event in display mode and leaves the editor in edit mode, like Cancel. If there are unsaved changes, `DiscardPrompt` asks in the page (never the browser's `confirm()`); without changes nothing asks. The X, Cancel, and clicking another event in the list or timeline all use it: `requestExit({ eventId? })` sets `pendingExit` in the edit slice, and Discard ends edit mode and goes on to that event through `pendingGlobeEventSelection`.
 
-**Change detection**: Submit is disabled when the edit state matches the original event (deep comparison).
+**Change detection**: Submit is disabled when the edit state matches the original event (deep comparison, `Edit/editHasChanges.js`). The discard prompt uses the same check. A new event counts as changed once something besides its first pin is entered.
+
+**Image**: "unchanged" means both the bytes and the backend image Id are. Removing an image clears both, because an image loaded by Id has no bytes to compare. Submitting then sends neither `EventImage` nor `ExistingImageId`.
 
 **Deselection**: Clicking an already-selected search result or globe region again deselects the event — the details section returns to "no event selected".
 
-**Edit mode globe behavior**: While editing, all other events' display regions and pins render in gray and are non-interactive (hover suppressed, clicks blocked). The event being edited shows its display region as a blue ghost for visual reference. Clicking on other regions or search results during edit triggers the confirmation guard rather than switching events.
+**Edit mode globe behavior**: While editing, all other events' display regions and pins render in gray and are non-interactive (hover suppressed, clicks blocked). The event being edited shows its display region as a blue ghost for visual reference. Clicking on other regions or search results during edit doesn't switch events silently: regions do nothing, and search results go through the discard prompt.
 
 ### Component Organization
 
@@ -163,8 +172,12 @@ DetailsSection/
     EditEvent.jsx           — Container + Submit/Cancel
     EditEventHeader.jsx     — Title + tags editing
     EditEventType.jsx       — Source creation checkbox
-    EditEventImage.jsx      — Image upload
-    EditEventTime.jsx       — Time range inputs with validation
+    EditEventImage.jsx      — Image upload, Delete button on the preview
+    EditEventTime.jsx       — Event's date range (uses EditDateRange)
+    EditDateRange.jsx       — Shared date range editor with the "Exact date" toggle
+    editValidation.js       — The one list of what is wrong with the edit
+    editHasChanges.js       — Does the edit differ from the loaded event
+    DiscardPrompt.jsx       — "Discard your changes?"
     EditEventRegion.jsx     — Region boundary management
     EditEventSummary.jsx    — Summary textarea
     EditEventSources.jsx    — Sources list management
@@ -181,7 +194,9 @@ DetailsSection/
 The Three.js scene hierarchy:
 
 ```
-GlobeSectionMain          — Canvas, camera (PerspectiveCamera), OrbitControls, mouse events
+GlobeSectionMain          — Canvas (frameloop="demand"), camera (PerspectiveCamera), OrbitControls, mouse events
+  RedrawTriggers          — What makes the on-demand Canvas draw a frame (see below)
+  ViewOffset              — Centers the globe on the free area between the panels
   Scene                   — Frame-by-frame raycasting, mesh management
     Globe                 — Earth sphere with custom GLSL shaders (vertex + fragment in src/assets/shaders/)
     Stars                 — Background star field
@@ -202,6 +217,10 @@ GlobeSectionMain          — Canvas, camera (PerspectiveCamera), OrbitControls,
 - **Pin sizing**: Display pins are ~0.25x the scale of edit pins (defined in `constValues.jsx` as `displayPinMeshInfo` vs `pinMeshInfo`).
 
 - **Pin scale follows camera zoom (2026-09).** Edit pins (primary and boundary) are scaled by camera distance so they hold a roughly constant *apparent* size — `pinZoomScale.js`, tuned by `pinZoomScaleInfo` in `constValues.jsx`, applied in `EditPinMesh`. Without it, pins are a fixed world size, so zooming in grows them on screen exactly as fast as the gaps between them and never helps separate crowded boundaries. That is a hard blocker for **Subdivide**: at the default region, 8 boundary pins sit ~0.55 world units apart while a pin's bounding box (the raycast grab target) is ~0.17 wide, so doubling to 32 pins drops spacing to ~0.14 and the targets overlap. It is applied as an **object** scale, not by re-baking geometry — the mesh origin is already the surface point, so a uniform scale shrinks the pin and its standoff together, and it multiplies on top of the baked geometry scale. `referenceDistance` is the camera's initial Z (25), so the default view renders exactly as it did pre-change. Three.js raycasting honours `matrixWorld`, so the hit target shrinks with the pin. Display pins are deliberately excluded (already ~0.25x, and dimmed during editing).
+
+- **Render on demand (2026-12, claudePlans/13).** The Canvas draws only when something changes; an idle globe draws nothing (asserted by `globe-render-on-demand.spec.ts` via `__globeTest.frameCount()`). R3F redraws on its own when React changes a three.js object's props and when OrbitControls moves the camera (damping included). `RedrawTriggers` adds pointer/wheel input over the canvas (hover highlighting and pin/region drags run in `useFrame`) and the app state those `useFrame`s or material-recoloring effects read (event, edit, sources, selected-event slices; hover and selected location/event ids). **Not every Redux change:** anything a `useFrame` writes back to the store every frame would keep it drawing forever. Scene's hover raycast therefore writes only when the hit changes beyond a sub-pixel tolerance (`sameIntersections`, 1e-3 world units): OrbitControls' damping nudges the camera by ever-smaller amounts that never reach exactly zero. A new per-frame dispatch is a regression to watch for; the idle spec catches it.
+
+- **Render quality on software rasterizers (2026-12).** `Layout/renderQuality.js` reads the WebGL renderer once at startup. On SwiftShader / llvmpipe / "Software" (the dev VM, headless test browsers) it removes the panels' backdrop filter entirely (`html[data-glass-blur="off"]`; note `blur(0px)` is *not* free, it still reads back the canvas under every panel each frame) and renders the canvas at 0.7 DPR. Real GPUs get full blur and the device pixel ratio. `?blur=on|off` and `?dpr=<n>` override. Measured on SwiftShader at 1920×1080, rotating: old layout 46 fps; new layout 44 fps (auto settings), 21 fps with blur forced on; idle 0 frames.
 
 - **Mesh names and group names**: Centralized in `constValues.jsx` for raycaster identification.
 
@@ -246,11 +265,11 @@ Antipodal or near-antipodal neighbours are skipped with a `console.error`: their
 
 ### Search Flow
 
-1. User clicks Search button
-2. `SearchSectionMain` fetches from the backend API (`GetFirst100` / search endpoint) via TanStack React Query
-3. Results are filtered to latest revisions per `eventId` (`getLatestRevisions.jsx`)
-4. All events render as `DisplayRegion` components on the globe
-5. Clicking a search result or globe region selects the event, populating Display components; clicking the already-selected event deselects it
+1. The page loads a random sample on startup; after that, the user clicks Search (or Shuffle). The text and year inputs are captured but not applied yet. While a load is in flight the Search button shows a spinner ("Loading…") and a status line notes the server may be waking up; only the newest request updates the list.
+2. `SearchSectionMain` fetches `GetRandom/10` (`getRandom` in `api/historyEventApi.js`): 10 random events, latest revision each, no image bytes. Revisit with "event of the day" / real search once there is more data.
+3. `useLoadedEvents` (shared by search and timeline) takes the latest revision per `eventId`, sorts by title, and gives each event a color from `EVENT_COLORS` by position (10 hues, repeating).
+4. All events render as `DisplayRegion` components on the globe and as blocks on the timeline.
+5. Clicking a search result, a timeline block or a globe region selects the event, populating Display components; clicking the already-selected event deselects it. Timeline and globe clicks go through `mouseInfoReducer.pendingGlobeEventSelection`, which `SearchSectionMain` handles, so all three share one selection path (edit-mode guard included).
 
 ---
 
@@ -265,7 +284,8 @@ Controller: `HistoricalEventController` at `api/HistoricalEvent/`
 | `GetLatestRevision/{eventId}` | GET | Latest revision of an event |
 | `GetAllRevisions/{eventId}` | GET | Full revision history |
 | `GetSpecificRevision/{eventId}/{revision}` | GET | Specific revision (filters on `EventId`; filtered on the `Id` PK until 2026-10 and could not work as documented) |
-| `GetFirst100` | GET | First 100 events |
+| `GetFirst100` | GET | First 100 events (latest revision each; image Id stubs, no bytes). No longer called by the UI; kept for live-E2E |
+| `GetRandom/{count}` | GET | `count` random events (clamped 1..50), same contract as `GetFirst100`. Picks Ids first, then loads them: a random `ORDER BY` can't be used with split queries |
 | `GetEventOfTheDay` | GET | Random/featured event |
 | `Create` | POST | New event or new revision; server assigns Revision/Id/timestamp |
 | `Update` | PUT | Update (new revision) |
@@ -276,15 +296,14 @@ Controller: `HistoricalEventController` at `api/HistoricalEvent/`
 `Validation/EventValidation.cs` is the single entry point; `Create` and `Update` each make one
 `EventValidation.Validate(e)` call and turn a non-null result into a **422 whose body is the
 reason** (the string is shown to the user, so messages name the offending field, boundary point,
-or source). Covers: Title/Summary present, location-or-region present, image bytes (PNG/JPEG
+or source). Covers: Title/Summary present, primary location present, region empty or 3+ points, image bytes (PNG/JPEG
 signature + 5 MB cap), coordinate ranges and finiteness, list caps, region winding, and calendar
 field ranges.
 
 **Why it exists.** The frontend is user-loaded JS: every client-side guardrail can be removed in
-devtools and arbitrary data POSTed. **What it is not: access control.** The API has no
-authentication yet, so an attacker needs no forgery — they can POST unlimited well-formed garbage.
-This is damage limitation and data integrity. The account-system discussion is the prerequisite
-for the stronger claim, and was deliberately sequenced after this.
+devtools and arbitrary data POSTed. **What it is not: access control.** That is the login that
+writing requires since 2026-12 (see "Accounts" in the Design Decisions Log). This is damage
+limitation and data integrity for whatever a signed-in client sends.
 
 **Server authority over identity.** `Create` assigns `Revision` (max + 1 for the EventId), `Id`,
 and `RevisionDateTime` itself and discards whatever the client sent; a unique index on
@@ -333,8 +352,9 @@ sign (shortest arcs go the other way round and it encloses the complement) — c
 `EarClipping` accepts both orientations at that scale, so the two disagree there. Rings on a great
 circle are sampling-dependent and are excluded from the contract fixture.
 
-**Dates** are checked per field (month 1-12, day 1-31, hour 0-23, minute 0-59, earliest year not
-after latest), on the event and every source publication range. Null means unspecified and is
+**Dates** are checked per field (month 1-12, day 1-31, hour 0-23, minute 0-59, earliest date not
+after latest, compared as partial dates), on the event and every source publication range, plus the
+"source can't predate its event" rule (see "Event Time"). Null means unspecified and is
 allowed — partial dates are first-class. Equal bounds are allowed, since that is how the editor
 records an exact date. Per-month validity (Feb 30) is **deliberately excluded**: it depends on the
 calendar system, which the `JulianCalendar` item owns and both tiers are meant to share.
@@ -344,13 +364,18 @@ reads the real C# and JS sources and fails if a duplicated limit drifts — curr
 the PNG/JPEG signatures, and the region point cap. Latitude/longitude ranges are deliberately not
 covered: they exist only on the backend, so there is no duplication to guard.
 
-**A trap worth knowing.** `Event.EventImage` is a `[Required]` *reference navigation*, so EF treats
-the relationship as required and `.Include(x => x.EventImage)` becomes an **INNER JOIN**. An event
-stored without an EventImage row is therefore invisible to *every* read endpoint — the write
-succeeds and can never be read back. The frontend always sends a wrapper (`{ Id, ImageBinary: "" }`)
-so it has never bitten in practice, which is exactly why the `[Required] EventImage` TODO exists;
-`Create` now fills in an empty wrapper when one is absent. The real fix is making the navigation
-optional, which needs a migration and belongs to that item.
+**No image is no image row (2026-11).** `Event.EventImage` is an *optional* reference navigation:
+`Events.EventImageId` is nullable and `NULL` means the event has no image. The frontend sends no
+`EventImage` at all for no image, and the backend returns `EventImage: null`. `Create` also still
+accepts the older shape, a wrapper with empty bytes, and stores it as `NULL`. It used to be
+`[Required]`, which caused two problems. `[ApiController]` model validation rejected a missing
+wrapper with 400. Worse, EF made every `.Include(x => x.EventImage)` an **INNER JOIN**, so an event
+stored without an image row disappeared from every read. "No image" therefore had to be stored as
+an empty-bytes row. Migration `OptionalEventImage` made the column nullable, unlinked events from
+those empty rows, and deleted the rows. The image→event FK changed from Cascade to no action, so
+deleting an image row can never delete events (`Delete` removes the events itself). `Tags` and
+`Sources` stay `[Required]`: they are collections, which never cause INNER JOINs, so the only
+effect is that a client sends `[]` for "none", never `null`. Plan: `claudePlans/9.OptionalEventImage.md`.
 
 ### Data Model (Entity Framework)
 
@@ -361,7 +386,7 @@ The backend model has `Id` (database PK), `EventId` (shared across revisions), `
 ### Infrastructure
 
 **Production (Azure):**
-- **Frontend**: Two Azure Static Web Apps (Free tier) — `historyprojectswa` (`main` branch) and `historyprojectswa-testing` (`test` branch); each has its own URL and API token; CI/CD via manually maintained GitHub Actions workflows
+- **Frontend**: Two Azure Static Web Apps (Free tier) — `historyprojectswa` (`main` branch) and `historyprojectswa-testing` (`test` branch); each has its own URL; each workflow fetches its deployment token from Azure and replaces it after every deployment (claudePlans/16); CI/CD via manually maintained GitHub Actions workflows
 - **Backend**: Two App Services on a single B1 plan — `historyprojectapi` (production, Always On) and `historyprojectapi-testing` (test branch); deployed via GitHub Actions using Azure OIDC (Workload Identity Federation — no secrets to rotate)
 - **Database**: Two Azure SQL Basic databases on one logical SQL server — `HistoryProjectDb` (prod) and `HistoryProjectDb-Test` (test). Test auto-migrates on app startup (gated by `IsTesting()`); prod is migrated manually via `dotnet ef migrations script` to keep schema changes deliberate.
 - **Auth**: Managed Identity per App Service → Azure SQL (no passwords or connection string secrets in config). Connection strings use `Authentication=Active Directory Managed Identity` to go straight to IMDS rather than probing the full DefaultAzureCredential chain.
@@ -393,14 +418,20 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 **Scenarios covered** (reproduce/extend here):
 - `smoke.spec.ts` (no mocking) — page loads with the expected `<title>`; the Three.js `<canvas>` is visible.
 - `search.spec.ts` (mocks `GET **/api/HistoricalEvent/GetFirst100` in `beforeEach`) — search form visible on load; clicking Search renders result items; empty search still loads results without crashing; a result shows the fixture title; clicking a result populates the details panel.
-- `image-upload.spec.ts` (mocks `GetFirst100`, and `POST Create` for the submit case) — backend `EventImage.ImageBinary` is rebuilt into a `data:image/png` URL on display; a valid PNG/JPEG upload previews with no error; a real SVG and HTML-disguised-as-`.png` are rejected with an inline error; submitting a valid image posts non-empty `ImageBinary` (stripped base64) and preserves `EventIsCreationOfSource`. Extra `data-testid`s: `edit-event-button`, `image-upload-input`, `edit-image-preview`, `image-upload-error`, `submit-event-button`, `display-event-image`.
+- `image-upload.spec.ts` (mocks `GetFirst100`, and `POST Create` for the submit case) — a valid PNG/JPEG upload previews with no error; a real SVG and HTML-disguised-as-`.png` are rejected with an inline error; submitting a valid image posts non-empty `ImageBinary` (stripped base64) and preserves `EventIsCreationOfSource`. Extra `data-testid`s: `edit-event-button`, `image-upload-input`, `edit-image-preview`, `image-upload-error`, `submit-event-button`, `display-event-image`.
+- `lazy-search-image.spec.ts` (mocks `GetFirst100`, `GetAllRevisions/**`, `GetImage/**`, `POST Create`) — searching downloads no images; selecting a result downloads only its image, once, rebuilt into a `data:image/png` URL; editing previews it and, left unchanged, submits `ExistingImageId` with no `EventImage`. The shared fixture `tests/fixtures/events.json` carries only the image Id, like the real backend; tests that show it serve `tests/fixtures/fixtureImage.ts`'s bytes from a mocked `GetImage`.
 - `exact-date.spec.ts` (mocks `GetFirst100` per-test with tailored events; `POST Create` for the submit case) — event time opens in range mode when `begin != end` and exact mode when `begin == end`; display renders the exact date plainly (no "(exact)" suffix); checking "Exact date" and entering a year-only date posts `LB == UB` with null month/day (proves the begin==end proxy *and* that partial dates still submit); the source publication editor opens exact when `begin == end`. Extra `data-testid`s: `event-exact-date-checkbox`, `event-latest-subsection`, `source-exact-date-checkbox`, `source-latest-subsection`.
 - `revision-history.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**`) — selecting an event renders the revision history as a 2-column table: `Rev N — author` on the left and the UTC submittal time (`formatRevisionDate`, e.g. `2026-06-28 14:30 UTC`) on the right. `data-testid`s: `revision-row`, `revision-date`.
 - `edit-submit-selection.spec.ts` (mocks `GetFirst100`, `GetAllRevisions`, and `POST Create`) — a successful submit shows the pending overlay (`submit-overlay`) while a delayed Create is in flight, then closes the panel and makes the event the active selection (details panel shows the new title, `display-event-image` visible, `search-result-item` highlighted); a failed Create (500) keeps the edit panel open with an inline `submit-error` (containing the backend reason), clears the overlay, and commits nothing (search list still 1 — no phantom). (New-event creation needs a globe click to place the pin; when written, it can now aim with `window.__globeTest.latLongClientXY` — see "3D canvas interactions" below. Until then: manual verification + the `selectEvent` unit test.)
 - `globe-drag-camera-lock.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**` with its own event, see below) — in edit mode, dragging a pin or the region moves it while the camera stays still (`CameraDragLock`), including with focus elsewhere first; dragging empty globe still rotates, and keeps rotating after a pin drag (lock released); display-mode drags rotate (lock is edit-only); pressing the instant the cursor reaches/leaves the region grabs what's actually under it (press-time raycast, `cursorRaycast.js`); clicking an event on the globe selects it and clicking empty globe deselects.
 
+- `optional-region.spec.ts` (mocks `GetFirst100`, `GetAllRevisions/**`, `POST Create`) — a new event starts as a single point with **Add region** (`add-region-button`); adding builds the 8-point ring, **Remove region** (`remove-region-button`) clears it; editing a stored event with no region adds nothing and leaves Submit disabled, and submits `Region: []`; adding a region to a point event submits the ring; removing a region submits `Region: []` with the location kept; removing a clockwise (invalid) region unblocks Submit.
+- `globe-middle-mouse-pan.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**`) — middle-button drag pans (orbit target moves, camera-to-target distance unchanged) both sideways and up/down; the wheel still zooms; a middle-drag starting on a pin in edit mode pans and leaves the pin alone.
+
+- `globe-edit-cursors.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**` with its own event) — edit mode: hollow four-way arrows over the region and solid while pressed, `grab`/`grabbing` on a pin, default cursor on empty globe (also while rotating), and default again after leaving edit mode; display mode stays default. Cursor logic is a pure function (`GlobeSection/editCursors.js`, unit-tested) applied by `EditCursor.jsx` to the canvas.
+
 **3D canvas interactions** (pattern from `globe-drag-camera-lock.spec.ts`):
-- **Aiming:** non-production builds expose a read-only `window.__globeTest` (`GlobeSection/GlobeTestHook.jsx`; absent from production bundles): `cameraPosition()`, `pinClientXY(locationId)` (the id on the pin's `region-location-row`), and `latLongClientXY(lat, long)`. Don't aim at the region via its mesh bounding box: it uses a pre-sized vertex buffer, so the box doesn't match the visible shape.
+- **Aiming:** non-production builds expose a read-only `window.__globeTest` (`GlobeSection/GlobeTestHook.jsx`; absent from production bundles): `cameraPosition()`, `cameraTarget()` (OrbitControls target: pan moves it, zoom doesn't), `pinClientXY(locationId)` (the id on the pin's `region-location-row`), and `latLongClientXY(lat, long)`. Don't aim at the region via its mesh bounding box: it uses a pre-sized vertex buffer, so the box doesn't match the visible shape.
 - **Asserting:** "camera didn't move" = `cameraPosition()` unchanged; "pin/region moved" = its `region-location-row` text changed.
 - **Driving a drag:** `page.mouse.move` to the target, `down`, hold past `MouseHandler`'s 200 ms drag threshold, `move` with `steps`, `up`.
 - **Fixture spacing:** the shared fixture's primary pin sits almost on a boundary pin (41.9, 12.5 vs 42, 12), so a press can grab the wrong one. Interaction specs should use their own event with well-separated pins (that spec uses a 30–50°N, 0–25°E region with the primary outside it), wound counterclockwise.
@@ -408,13 +439,20 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 
 **Fixture constraints** (a fixture that violates these silently breaks tests): backend **PascalCase** shape that `eventMapper.backendToFrontend` reads (`EventId`, `Title`, `SpecificLocation.Latitude`, `Region` as a flat array of `{Latitude, Longitude, OrderIndex}`); `SpecificLocation` non-null (selection dereferences it); region boundary wound **counterclockwise** (clockwise makes `EarClipping` throw). As of the region error boundary (2026-06) a clockwise region no longer blanks the whole UI — it is caught per-region and skipped — but valid fixtures should still be CCW so the region actually renders. `region-error-boundary.spec.ts` deliberately feeds a clockwise region (`fixtures/events-with-bad-region.json`) to assert the boundary contains the crash. UI selectors are `data-testid`: `search-input`, `search-button`, `search-result-item`, `details-event-title`.
 
+**Visual checks** (`npmfrontend/visual/`, `npm run visual:*`; local and manual, not in CI). Playwright screenshots never include the mouse cursor (the OS draws it) and Playwright's mouse is synthetic, so the look of cursor- and drag-dependent UI couldn't be checked automatically. `visual/harness.mjs` (`openSession`):
+- starts an invisible X screen (`Xvfb -noreset`; without `-noreset` the server resets, pointer back to center, whenever its last client disconnects), a Vite dev server (port 5199), and a **headed** Chromium on that screen, with the Wayland variables removed and `--ozone-platform=x11` (otherwise Chromium opens on the developer's real Wayland desktop);
+- `mouse.moveTo/down/up` move and press the **real** X pointer through XTest (`visual/xinput.py`, ctypes, no extra packages), and each move is verified against the page's own `mousemove` coordinates;
+- `capture.screen/aroundPointer/strip` grab the screen with `ffmpeg -f x11grab -draw_mouse 1`, so the OS cursor (Yaru theme) is in the image.
+
+Aiming uses `window.__globeTest`, so it runs against the dev server, not deployed builds. Scenario `edit-cursors.mjs` (`visual:cursors`) asserts the page's cursor at each step and saves a strip: hollow arrows / solid arrows over the region, open / closed hand on a pin, normal arrow on empty globe. It reproduced exactly what the user saw when confirming the cursors (2026-11-25). Scenario `optional-region.mjs` (`visual:region`) removes then re-adds an event's region in edit mode and saves a strip (with region / removed / added); it asserts the spot where the removed polygon was no longer shows the region cursor. Scenario `overhaul.mjs` (`visual:overhaul`) loads 10 color-coded events and saves the whole screen three times (automatic blur; `?blur=on` with the cursor on the details panel; the same event in edit mode); it asserts the canvas fills the screen, the three panels exist, the timeline stacks into 3 rows and the selected event is ringed. After a page navigation, call `mouse.recalibrate()`.
+
 **CI:** `.github/workflows/playwright.yml`, job `frontend-tests` (lint, Vitest, Playwright). Runs on every PR into `main`/`test` (no path filter, because it's a required check) and on pushes that touch `npmfrontend/**`.
 
 ### Backend tests (two layers)
 
 The frontend suites above mock the API, so they deliberately don't verify the frontend↔backend contract. Two backend layers cover that gap.
 
-**Layer 1 — per-push deterministic** (`WebAPI/UnitTesting`, MSTest). No Azure/SQL: controller tests run over EF Core **InMemory**. `CreateImageValidationTests` asserts `Create` returns 200 for a valid PNG/JPEG/no-image and 422 for oversized / non-image (disguised) bytes. `ReadEndpointContractTests` asserts `GetFirst100` returns latest-only per `EventId` and eager-loads the related entities (queried via a fresh context so a missing `.Include` would surface). `JsonContractTests` reproduces the `Program.cs` Newtonsoft settings (`ReferenceLoopHandling.Ignore` + `DefaultContractResolver`) and asserts the PascalCase key/shape contract `backendToFrontend` reads — the casing-drift guard. Run: `dotnet test WebAPI/UnitTesting/UnitTesting.csproj`. CI: `.github/workflows/dotnet-tests.yml` (push/PR to `main`/`test`, paths `WebAPI/**`).
+**Layer 1 — per-push deterministic** (`WebAPI/UnitTesting`, MSTest). No Azure/SQL: controller tests run over EF Core **InMemory**. `CreateImageValidationTests` asserts `Create` returns 200 for a valid PNG/JPEG/no-image and 422 for oversized / non-image (disguised) bytes. `ReadEndpointContractTests` asserts `GetFirst100` returns latest-only per `EventId` and eager-loads the related entities (queried via a fresh context so a missing `.Include` would surface), with `EventImage` as an Id-only stub (no bytes). `JsonContractTests` reproduces the `Program.cs` Newtonsoft settings (`ReferenceLoopHandling.Ignore` + `DefaultContractResolver`) and asserts the PascalCase key/shape contract `backendToFrontend` reads — the casing-drift guard. Run: `dotnet test WebAPI/UnitTesting/UnitTesting.csproj`. CI: `.github/workflows/dotnet-tests.yml` (push/PR to `main`/`test`, paths `WebAPI/**`).
 
 **Layer 2 — nightly/manual live-DB** (`WebAPI/LiveE2ETests`, MSTest + `HttpClient` against the deployed test App Service). Verifies the real live JSON contract and genuine long-term persistence/edits. **Data lifecycle — namespaced, capped, never wipe:** all test data lives under a reserved `__e2e__` tag; a small set of **permanent** `Test Event N E2E` events (fixed `EventId`s) is seeded idempotently (create-if-absent), read/contract tests run against them, and edit tests **append a new revision** (history grows, event count stays capped). `ClassInitialize` sweeps **orphans** (any `__e2e__`-tagged event not in the permanent set) — cleanup is namespace-scoped only, so the DB is never wiped and real data is never touched. Gated on the `E2E_API_BASE_URL` env var (repo variable; e.g. the test App Service URL); when unset the tests **skip** (`Assert.Inconclusive`), so they're no-ops per-push and locally. CI: `.github/workflows/live-e2e.yml` (nightly cron + `workflow_dispatch`; warms the App Service first for cold-start tolerance).
 
@@ -422,11 +460,22 @@ The frontend suites above mock the API, so they deliberately don't verify the fr
 
 ## Design Decisions Log
 
+### Accounts: Login That Lasts, and 2FA (2026-12)
+Reading is public; creating and editing needs a login. Only the owner has an account and there is no sign-up. Decisions, reasons and the steps for creating the account are in `claudePlans/15.AccountSystem.md`. In short:
+- **ASP.NET Core Identity in the existing database** (`WebAPI/Accounts/`, `AccountController`), with bearer tokens: one hour of access, renewed by a refresh token that lasts 10 days from its last use. So 10 days *without a visit* end a login. The keys that protect the tokens are in the database, so a deployment signs nobody out.
+- **Policies:** `CanEdit` (2FA is on) for Create and Update, `CanDelete` for Delete. Two exceptions, neither possible in production: the Development account, and the live tests' account on the test site.
+- **Ending logins:** changing the password, turning 2FA on or off, and "Sign out other devices" change the account's security stamp. Every request with a login is checked against it (`CurrentLogins`), so the other logins end at once.
+- **Encryption:** authenticator keys and recovery codes are encrypted in the database by ASP.NET Data Protection (`LoginSecrets`), each value tied to its account and field. Data Protection's own keys, which also protect the login tokens, are in the `DataProtectionKeys` table, locked by an Azure Key Vault key that never leaves the vault (`Account:KeyVaultKey` setting, managed identity). Both kinds of key rotate every 90 days, and everything encrypted names the key and version it needs, so nothing older breaks. **Never delete rows from `DataProtectionKeys` or old versions of the vault key.** If the setting is added later, `SecretUpgrade` encrypts what is there at startup, before anything reads a login key. Without the setting nothing is encrypted: normal in Development, a warning in the admin's account menu elsewhere, and production refuses to create an account. Setup and reasons: `claudePlans/16.RotatingCredentials.md`.
+- **Lockout:** five wrong passwords or codes lock the account for five minutes, wherever they were entered. A try is counted before it is checked (`LoginAttempts`), so tries sent at the same moment are all counted. Login requests are also limited to 30 per minute and address (`RequestLimits`).
+- **Changing how an account signs in** needs the login again: the password for a new password, and the password plus a code for moving 2FA or making new recovery codes. The first recovery codes after turning on 2FA are the exception.
+- **Frontend:** `src/Account/` has the toolbar and the windows; `api/loginTokens.js` stores and renews the tokens. If a login ends during an edit, the sign-in window opens over the editor and the edit is kept.
+- **Known limit:** a script running on the page could steal the tokens. See "Safer logins" in TODO.md.
+
 ### Event Delete: Whole-Event Hard Delete, Gated to Non-Prod (2026-07)
-`Delete/{eventId}` hard-deletes the **entire** event — every revision of the `EventId` plus its owned children (Region locations, specific location, image, sources, source authors) — via load-graph + `RemoveRange` (no schema/cascade migration). It previously loaded one row without includes and `Remove`d it, which both (a) **500'd** on the real DB (Region/Source rows carry `NO ACTION` FKs to the Event, so removing the Event alone violates them) and (b) only removed a **single revision**. There is **no user-facing delete** — the app is append-only (editing always appends a revision) — so this endpoint is backend-only test/admin cleanup; the live-E2E orphan cleanup is its only caller. Until an account/permission system exists it is **gated to dev/test** (`IsDevelopment() || IsTesting()`); prod returns 403. Tags are shared via the `EventTag` many-to-many join, so their join rows drop by DB cascade but the `Tag` entities are left for other events. Soft-delete was considered and rejected: the append-only UI already guarantees history persistence, and soft-delete wouldn't free the test-DB rows this endpoint exists to clean.
+`Delete/{eventId}` hard-deletes the **entire** event — every revision of the `EventId` plus its owned children (Region locations, specific location, image, sources, source authors) — via load-graph + `RemoveRange` (no schema/cascade migration). It previously loaded one row without includes and `Remove`d it, which both (a) **500'd** on the real DB (Region/Source rows carry `NO ACTION` FKs to the Event, so removing the Event alone violates them) and (b) only removed a **single revision**. There is **no user-facing delete** — the app is append-only (editing always appends a revision) — so this endpoint is backend-only test/admin cleanup; the live-E2E orphan cleanup is its only caller. It needs an admin login with 2FA (or the test site's live-test account), and is also **gated to dev/test** (`IsDevelopment() || IsTesting()`); prod returns 403. Tags are shared via the `EventTag` many-to-many join, so their join rows drop by DB cascade but the `Tag` entities are left for other events. Soft-delete was considered and rejected: the append-only UI already guarantees history persistence, and soft-delete wouldn't free the test-DB rows this endpoint exists to clean.
 
 ### Event Image Persistence (2026-06)
-Event images persist as **raw bytes** in `EventImage.ImageBinary` (`varbinary(max)`); no re-encoding and no stored MIME type. The frontend captures an upload as a base64 data URL; `eventMapper.frontendToBackend` strips the `data:...;base64,` prefix and sends the bare base64 body, which Newtonsoft deserializes to `byte[]`. On read, `backendToFrontend` rebuilds the data URL and derives the MIME by **sniffing the leading magic bytes** (PNG `89 50 4E 47`, JPEG `FF D8 FF`) rather than carrying a label. Uploads are validated by **magic-byte signature + a 5 MB size cap** on the client (`api/imageDataUrl.js`) *and* re-validated server-side in `HistoricalEventController.Create` (→ 422) — validation, not the MIME label, is what prevents arbitrary bytes from being stored; the `MAX_IMAGE_BYTES` constant is mirrored in both. Images are rendered via `<img src={dataUrl}>`, which runs untrusted SVG without executing script — but SVG is rejected at upload anyway (only PNG/JPEG pass). Known follow-up: `GetFirst100` eager-loads images, so the search payload carries every result's bytes — a lazy-load-on-selection optimization is tracked in TODO.md. Unchanged images are shared across revisions (see "Snapshots Share Unchanged Images (2026-11)"). The `Event.EventIsCreationOfSource` flag (already wired through the frontend) is now a persisted backend column as part of the same work.
+Event images persist as **raw bytes** in `EventImage.ImageBinary` (`varbinary(max)`); no re-encoding and no stored MIME type. The frontend captures an upload as a base64 data URL; `eventMapper.frontendToBackend` strips the `data:...;base64,` prefix and sends the bare base64 body, which Newtonsoft deserializes to `byte[]`. On read, `backendToFrontend` rebuilds the data URL and derives the MIME by **sniffing the leading magic bytes** (PNG `89 50 4E 47`, JPEG `FF D8 FF`) rather than carrying a label. Uploads are validated by **magic-byte signature + a 5 MB size cap** on the client (`api/imageDataUrl.js`) *and* re-validated server-side in `HistoricalEventController.Create` (→ 422) — validation, not the MIME label, is what prevents arbitrary bytes from being stored; the `MAX_IMAGE_BYTES` constant is mirrored in both. Images are rendered via `<img src={dataUrl}>`, which runs untrusted SVG without executing script — but SVG is rejected at upload anyway (only PNG/JPEG pass). Search results don't carry image bytes; the selected event's image is fetched on demand (see "Snapshots Share Unchanged Images (2026-11)" and claudePlans/12). Unchanged images are shared across revisions (see "Snapshots Share Unchanged Images (2026-11)"). The `Event.EventIsCreationOfSource` flag (already wired through the frontend) is now a persisted backend column as part of the same work.
 
 ### Confirm-Before-Commit Submit (2026-06)
 `EditEvent.onSubmitClick` awaits the backend `createEvent` **before** mutating local state. While the request is in flight the edit panel stays open under a semi-transparent scrim with an orbiting comet ("Submitting...", Tailwind `animate-spin` on a glowing dot — no library/CSS-config change) and the buttons are disabled. On **failure** it drops the scrim, stays in edit mode, and shows the backend's reason inline (`createEvent` now includes the response body in its thrown error, so a 422 like "Image exceeds 5MB limit." is shown) so the user can fix and retry. This replaces the earlier *optimistic* flow (append/select/exit first, then fire-and-`console.error`), which left a **phantom** event/revision in `allEvents` on any rejection (422/500/network) until reload — newly reachable once server-side image validation could 422.
@@ -453,8 +502,8 @@ Each edit creates a complete new event object rather than storing diffs. This is
 ### Snapshots Share Unchanged Images (2026-11)
 Revisions are still logical full snapshots, but an **unchanged image is shared** with earlier revisions of the same event instead of stored again (the git model: snapshots that share unchanged objects). Diffs were considered and rejected: rebuilding "latest" would mean replaying a chain, search would need a separate current copy, and the text fields are a few KB anyway; the image is what costs megabytes. The schema already allowed it (`Event → EventImage` is many-to-one), so no table change was needed. Plan and measurements: `claudePlans/8.ImageSharingAndSlimPayloads.md`.
 - **Fingerprint:** `EventImage.ImageMD5Hash` is plain MD5 of the bytes (duplicate detection, not security), computed server-side only. It used to be a randomly keyed `HMACMD5`, so identical images never matched; migration `FixImageMD5Hash` recomputed stored values with `HASHBYTES('MD5', ...)`.
-- **Write (`Create`):** reuse when the client sends `ExistingImageId` (a `[NotMapped]` request field; the frontend sends it when the image wasn't changed in the editor, with no bytes), or when the sent bytes hash-match an earlier revision's image. Reuse is limited to the **same `EventId`**: a client can't attach another event's image, and `Delete` stays safe (an image row cascades to every event using it, so cross-event sharing would need reference counting). Unknown/foreign `ExistingImageId` → 422. New image rows get a server-chosen Id. Gotcha: the image navigation must be cleared *before* `Add`; nulling a required navigation on a tracked new entity makes EF treat it as an orphan and silently drop the revision.
-- **Read (`GetAllRevisions`):** no image bytes at all; each revision has `EventImage { Id, ImageBinary: "" }`. Images come from **`GetImage/{imageId}`** (raw bytes, `Cache-Control: public, max-age=31536000, immutable`, since image rows are never modified; 204 if the row holds no image). The frontend fetches by Id only when an image is shown (`api/useEventImageDataUrl.js`, React Query key `["eventImage", id]`, never stale), so revisions sharing an image download it once. `Create` returns the saved `EventImageId`, and the editor caches a just-uploaded image under it so the new revision doesn't download it straight back. Search (`GetFirst100`) still carries images inline (lazy-load TODO).
+- **Write (`Create`):** reuse when the client sends `ExistingImageId` (a `[NotMapped]` request field; the frontend sends it when the image wasn't changed in the editor, with no bytes), or when the sent bytes hash-match an earlier revision's image. Reuse is limited to the **same `EventId`**: a client can't attach another event's image, and `Delete` stays safe (deleting a chain deletes its image rows, and an image still referenced by another event would fail that delete on the FK; cross-event sharing would need reference counting). Unknown/foreign `ExistingImageId` → 422. New image rows get a server-chosen Id. When reusing a row, `Create` clears the image navigation *before* `Add` and sets the `EventImageId` FK directly (this was required while the navigation was `[Required]`: nulling it on a tracked new entity made EF drop the revision as an orphan).
+- **Read (`GetAllRevisions`, and `GetFirst100` since 2026-12):** no image bytes at all; each revision has `EventImage { Id, ImageBinary: "" }`, or `EventImage: null` if it has no image. Images come from **`GetImage/{imageId}`** (raw bytes, `Cache-Control: public, max-age=31536000, immutable`, since image rows are never modified; 204 if the row holds no image). The frontend fetches by Id only when an image is shown (`api/useEventImageDataUrl.js`, React Query key `["eventImage", id]`, never stale), so revisions sharing an image download it once. `Create` returns the saved `EventImageId` (null for no image), and the editor caches a just-uploaded image under it so the new revision doesn't download it straight back. Search (`GetFirst100`) used to carry each result's image inline (up to 100 images on the first search, plus a data URL per event held in `allEvents`); since claudePlans/12 it sends the same `{ Id }` stubs, built by the shared `AttachImageIdStubs` helper, and an image is downloaded when its event is selected. `GetLatestRevision`/`GetSpecificRevision` still include bytes.
 - **Related:** all multi-`Include` reads use **split queries** (`Program.cs`), so collections no longer repeat the event row (and joined image bytes) per combination; queries with `Take`/`Skip` need an `OrderBy` for that. `Create` returns only `CreatedRevision { Id, EventId, Revision, RevisionDateTime, EventImageId }`, not the saved event. `RevisionStack` doesn't refetch on window focus (`staleTime` 60 s).
 - **Result (local, 4.5 MB image, 5 text-only edits):** submit 6 MB up + 6 MB down → ~1 KB; revision history 30.7 MB / 9.4 s → 8 KB / 10 ms, plus one 4.6 MB image download (raw, cacheable) when shown; stored 22.5 MB → 4.5 MB.
 
@@ -489,11 +538,22 @@ Brand-new events are created via a three-stage workflow when nothing is selected
 
 1. **Idle.** `DetailsMain.jsx` shows "No event selected" plus a "Create New Event" button.
 2. **Awaiting placement.** Clicking the button dispatches `prepareNewEvent`, which sets a `newEventAwaitingPlacement` flag in `stateSliceEditEvent`. The details panel swaps to a disabled "Click on globe" button and a Cancel button. Edit mode is NOT yet on. Display-mesh and search-result clicks are ignored in this state — explicit Cancel (`endEditMode`, which resets to `initialState`) is the only exit.
-3. **Globe click → edit mode.** `MouseHandler.jsx` detects `newEventAwaitingPlacement && clickedGlobe` and dispatches a single combined action `startNewEvent(spherePoint)` that atomically sets `editModeOn: true`, generates a fresh `eventId` via `uuid()`, sets `primaryLoc`, clears the awaiting flag, and stores an empty `originalEvent` snapshot. The empty snapshot is required because `EditEvent.hasChanges` returns false when `originalEvent` is null, which would leave Submit permanently disabled for a new event. `EditableRegion` then auto-creates the default 8-pin ring from `primaryLoc?.id` changing.
+3. **Globe click → edit mode.** `MouseHandler.jsx` detects `newEventAwaitingPlacement && clickedGlobe` and dispatches a single combined action `startNewEvent(spherePoint)` that atomically sets `editModeOn: true`, generates a fresh `eventId` via `uuid()`, sets `primaryLoc`, clears the awaiting flag, and stores an empty `originalEvent` snapshot. The empty snapshot is required because `EditEvent.hasChanges` returns false when `originalEvent` is null, which would leave Submit permanently disabled for a new event. The new event starts as a single point; the default 8-pin ring is only created when the user clicks **Add region** (2026-12, see "Location Required, Region Optional").
 
 Two existing patterns extended at the same time: empty-globe-click (no display mesh, not editing, not awaiting) now deselects the current event by dispatching `setSelectedEvent(null)` + `selectedEventStateActions.clear()` (mirroring the search-result re-click pattern in `SearchSectionMain.jsx`). `EditEvent.onSubmitClick` was hardened to optional-chain `allEvents.forEach` because `allEvents` is null until the user has run Search at least once.
 
 Also during this work: `EventSource.Where` was flipped from `[Required, MaxLength(128)]` to nullable `string?` because the frontend has no UI for it and the data-model comment in `stateSliceEditEvent.jsx` documents it as optional ("Chapter 3, paragraph 28"). EF migration `MakeEventSourceWhereNullable` (2026-05-23) makes the column nullable. Test auto-migrates on app startup; prod will need a manual `dotnet ef migrations script` run before its next deploy.
+
+### Location Required, Region Optional (2026-12)
+Every event has a primary location; a region is added only when the place is uncertain or covers an area. A precise point event has no boundary at all. (Plan: `claudePlans/11.LocationRequiredRegionOptional.md`.)
+
+- **Backend.** `EventValidation` returns 422 "Missing required value: 'Primary location'" when `SpecificLocation` is null. A region no longer substitutes for it. A region with 1–2 points is also a 422: it encloses nothing and no viewer draws it. Empty or null `Region` is fine. Rejected requests save nothing (validation runs before any database work).
+- **No database constraint, on purpose.** `SpecificLocationId` stays nullable. Marking the navigation `[Required]` would make every `.Include(x => x.SpecificLocation)` an INNER JOIN, so any row that ever lacked a location would vanish from every read endpoint (the `EventImage` trap, claudePlans/9). No migration, so nothing to run on prod.
+- **Editor.** `EditableRegion` no longer creates the default ring when the boundary list is empty. That used to run on new events *and* on editing a stored event with no region, which silently added an 8-point ring and enabled Submit with no real change. The Where panel (`EditEventRegion`) now has **Add region** (no region: builds the default ring around the pin via `regionDefault.js`) and **Remove region** (next to Subdivide: clears the ring and any selection on its pins). Removing an invalid (red) region unblocks Submit, because `EditRegionMesh` publishes `regionValid = true` for < 3 points; it also empties its buffers (draw range 0, so the raycaster can't grab a leftover shape) and the wireframe.
+- **Removed-region ghost (2026-12-16).** While editing, `DisplayRegion` draws the event's *saved* shape as a blue ghost behind the edit. After **Remove region** the ghost stays until submit (the saved event still has a region), which read as "the region didn't go away". So when the edit has no boundary points, the ghost fill and its boundary pins turn dull red (`displayPinMeshInfo.removedRegionColor`); Add region turns it blue again. Test hook `__globeTest.displayRegionColor(eventId)` lets Playwright check it.
+- **Mapper.** `frontendToBackend` sends `Region: []` for fewer than 3 points.
+- **Display** already handled a pin with no polygon (`DisplayRegion` only builds the mesh for 3+ points).
+- **Tests.** `CreatePayloadValidationTests` (no location, region without location, location with null/empty region), `RegionWindingValidationTests` (1–2 points → 422), `optional-region.spec.ts`, and the visual check `visual:region`.
 
 ### .NET 10 Migration (2026-04)
 The backend was retargeted from .NET 8 to .NET 10. The development machine only has the .NET 10 SDK installed, making .NET 8 non-functional locally. No API or EF Core changes were required — the migration was a `<TargetFramework>` change in the project file only.
@@ -521,24 +581,30 @@ This principle applies project-wide. `EditEventRegion` was also corrected during
 
 ---
 
+### Glass Panels Over a Full-Window Globe (2026-12)
+The UI was restyled from a fixed 10-column grid with bright outlines to translucent panels floating over a full-window globe (claudePlans/13, user-approved mock-up). The cost was measured before building it: on a software rasterizer the full-window canvas cost about a third of the frame rate and the blur about 40% more. The answers were render-on-demand (idle costs nothing) and turning the blur off, plus reducing resolution, on software renderers only. Search became "random 10" with per-event colors shared by a new timeline, as a stand-in until real search and "event of the day".
+
 ## Validation Rules
 
-### EditEventHeader
-- Title is required
-- At least one tag is required
-- Border changes color: red (with error) / green (valid)
-- Slightly rounded borders and input styling
+One list of rules decides everything (2026-12, claudePlans/14): `Edit/editValidation.js`. `validateEdit` is a pure function from edit state to a list of problems; components read it through the memoized `selectEditProblems`. The red fields, source cards and sections **and** the Submit button all use that list, so they can't disagree (before, each component had its own checks and Submit a shorter list, so a blank year was shown as an error yet submitted as -99999). Add a rule there, never in a component.
 
-### EditEventTime
-- Year is required for both earliest and latest
-- Year, month, day must be valid numbers if provided
-- Same red/green border behavior as header
+**Submit requires:**
+- Title, summary, at least one tag, a primary location
+- At least one source (user decision 2026-12-20; checked in the editor only, the backend accepts none)
+- Event and source dates: integer year for both bounds; month 1-12 and day 1-31 if given; latest not before earliest
+- Each source: a title, and a latest date not before the event's earliest date (claudePlans/10)
+- A region that can be triangulated, if there is one (`regionValid`, published by `EditRegionMesh`)
+
+**Display:** red spreads outward from the field (`.field-invalid`, `aria-invalid`) to its source card (`.card-invalid`) to its section (`.edit-section-invalid`). A line above Submit counts the problems. In "Exact date" mode a problem counts once though both bounds hold it.
+
+The editor's inputs are controlled from Redux: no component keeps its own copy of a value or an error. Undo/redo will rely on this. `EditDateRange` is the date editor for both the event and its sources.
 
 ---
 
 ## Styling Conventions
 
-- **Tailwind CSS** for all styling
-- **Display components**: No borders, `text-white` for primary text, `text-gray-400` for labels, `m-1` spacing, "NA" for missing values
-- **Edit components**: Bordered sections with validation-based border colors (red = error, green = valid), rounded corners
-- Dark theme throughout (the globe section dictates a dark background)
+- **Tailwind CSS** for all styling. Tokens live in `tailwind.config.js` (`ink`, `ink-soft/muted/faint`, `accent` #6cb8ff, `accent-ink`, `danger`, `pin`); shared classes in `index.css`: `.glass`, `.field` / `.field-invalid`, `.btn-primary` / `.btn-secondary` / `.btn-quiet` / `.btn-danger` / `.btn-icon`, `.section-label` (uppercase panel label), `.section-heading` (When, Where, Sources...), `.chip` (tags), `.card` (one source), `.row-item` / `.row-item-selected`, and for the editor `.edit-section` / `.edit-section-invalid`, `.field-error`, `.field-hint`. Change the look there, not per component.
+- **Fonts:** Inter (text) and Space Grotesk (`font-display`, headings), bundled via `@fontsource` (no request to Google).
+- **Color means something:** one accent for primary actions and selection, red only for errors, the 10 `EVENT_COLORS` only for telling loaded events apart. No decorative outlines: group with spacing and headings.
+- **Details panel layout:** Display and Edit both have a body that scrolls between a fixed top (title / "Editing · new revision" label) and a fixed footer bar (author plus Edit, or Cancel and Submit), so the main actions never scroll away. Pin and region rows show a dot in the globe's pin color (red pin, amber region corner).
+- Dark theme throughout (the globe dictates a dark background)

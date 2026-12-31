@@ -1,51 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { mouseStateActions } from "../../AppState/stateSliceMouseInfo"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { subdivideRegionBoundaries } from "../../GlobeSection/Region/regionSubdivide"
+import { createDefaultRegionBoundaries } from "../../GlobeSection/Region/regionDefault"
 import { globeInfo, regionInfo } from "../../GlobeSection/constValues"
 import { roundFloat } from "../RoundFloat";
+import { selectEditProblems } from "./editValidation"
 
 export function EditEventRegion() {
   const editState = useSelector((state) => state.editEventReducer)
   const mouseState = useSelector((state) => state.mouseInfoReducer)
   const reduxDispatch = useDispatch()
 
-  const [error, setError] = useState(null)
-
-  // Validation function
-  const isComplete = (primaryLoc) => {
-    if (!primaryLoc || primaryLoc.lat === undefined || primaryLoc.long === undefined) {
-      setError("Missing required value: 'Primary location'")
-      return false
-    }
-    if (primaryLoc.lat === null || primaryLoc.long === null) {
-      setError("Primary location must have valid latitude and longitude")
-      return false
-    }
-    setError(null)
-    return true
-  }
-
-  // Determine border color based on validation state
-  const getBorderClass = () => {
-    if (error) {
-      return "border-red-500 border-opacity-80 border-2"
-    } else {
-      return "border-green-600 border-opacity-80 border-2"
-    }
-  }
+  const problems = useSelector(selectEditProblems).filter((p) => p.section === "region")
 
   const htmlClass = {
-    PrimaryLoc: "w-full text-red-400 text-left border-2 border-gray-400 rounded-md mb-1 pl-2",
-    PrimaryLocHighlighted: "w-full text-red-500 text-left border-2 border-gray-400 rounded-md mb-1 font-bold pl-2",
-    RegionBoundary: "w-full text-yellow-300 text-left border-2 border-gray-400 rounded-md mb-1 pl-2",
-    RegionBoundaryHighlighted: "w-full text-yellow-300 text-left border-2 border-gray-400 rounded-md mb-1 font-bold pl-2"
+    // Dot color matches the pin on the globe; the selected pin's row is highlighted.
+    PrimaryLoc: "row-item flex cursor-pointer items-center gap-2.5 px-2 py-1",
+    PrimaryLocHighlighted: "row-item row-item-selected flex cursor-pointer items-center gap-2.5 px-2 py-1",
+    RegionBoundary: "row-item flex cursor-pointer items-center gap-2.5 px-2 py-1",
+    RegionBoundaryHighlighted: "row-item row-item-selected flex cursor-pointer items-center gap-2.5 px-2 py-1"
   }
-
-  useEffect(() => {
-    isComplete(editState.primaryLoc)
-  }, [editState.primaryLoc])
 
   // Scroll to selected location when selection changes
   useEffect(() => {
@@ -82,6 +58,27 @@ export function EditEventRegion() {
     reduxDispatch(editEventStateActions.setRegionBoundaries(
       subdivideRegionBoundaries(editState.regionBoundaries, globeInfo.radius)
     ))
+  }
+
+  // A region is optional (claudePlans/11): an event with no boundary is a precise point.
+  // Add region builds the default ring around the primary location; Remove region clears it,
+  // and the event is submitted with no region. Like Subdivide, both go through
+  // setRegionBoundaries and everything downstream reacts on its own.
+  const onAddRegionClicked = () => {
+    if (!editState.primaryLoc || boundaryCount > 0) {
+      return
+    }
+    reduxDispatch(editEventStateActions.setRegionBoundaries(
+      createDefaultRegionBoundaries(editState.primaryLoc, globeInfo)
+    ))
+  }
+
+  const onRemoveRegionClicked = () => {
+    // Don't leave a selection pointing at a pin that no longer exists.
+    if (editState.regionBoundaries.some(b => b.id === mouseState.selectedLocId)) {
+      reduxDispatch(mouseStateActions.setSelectedLocId(null))
+    }
+    reduxDispatch(editEventStateActions.setRegionBoundaries([]))
   }
 
   const subdivideLabel = !hasRegion
@@ -123,7 +120,9 @@ export function EditEventRegion() {
           className={className}
           onClick={() => onLocationTextClicked(location)}
         >
-          {`${roundedLat}, ${roundedLong}`}
+          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${isPrimary ? "bg-pin-primary" : "bg-pin-boundary"}`} />
+          <span>{`${roundedLat}, ${roundedLong}`}</span>
+          <span className="ml-auto text-[11px] font-normal text-ink-faint">{isPrimary ? "pin" : "region"}</span>
         </p>
       )
     })
@@ -132,38 +131,56 @@ export function EditEventRegion() {
   const locationRows = buildLocationRows()
 
   return (
-    <div className={`flex flex-col m-1 rounded-md ${getBorderClass()}`}>
+    <div className={`edit-section ${problems.length ? "edit-section-invalid" : ""}`}>
       {/* Header: title and note - always visible */}
-      <div className="w-full">
-        <h3 className="text-white font-medium w-full text-center">Where</h3>
-        <span className="text-white text-sm text-left block mb-2 pl-1">Lat, long. Red == primary location.</span>
+      <div className="flex flex-col gap-1">
+        <h3 className="section-heading">Where</h3>
+        <span className="field-hint">Lat, long. Red dot = the event pin. A region is optional: add one only when the place is uncertain or covers an area.</span>
       </div>
 
       {/* Region items - renders only if there are items */}
       {locationRows && locationRows.length > 0 && (
-        <div className="w-full">
+        <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto text-[13px] tabular-nums">
           {locationRows}
+        </div>
+      )}
+
+      {/* No region yet: offer to add one */}
+      {editState.primaryLoc && boundaryCount === 0 && (
+        <div className="flex gap-2">
+          <button
+            data-testid="add-region-button"
+            className="btn-secondary min-h-9 px-3 text-[13px]"
+            onClick={onAddRegionClicked}
+          >
+            Add region
+          </button>
         </div>
       )}
 
       {/* Subdivide - only meaningful once there's a boundary ring to double */}
       {hasRegion && (
-        <div className="w-full flex justify-center my-2">
+        <div className="flex gap-2">
           <button
             data-testid="subdivide-region-button"
-            className={`text-white text-sm font-bold py-1 px-3 rounded ${subdivideDisabled ? "bg-gray-700 opacity-50 cursor-not-allowed" : "bg-gray-500 hover:bg-gray-700"}`}
+            className="btn-secondary min-h-9 px-3 text-[13px]"
             onClick={onSubdivideClicked}
             disabled={subdivideDisabled}
           >
             {subdivideLabel}
           </button>
+          <button
+            data-testid="remove-region-button"
+            className="btn-danger min-h-9 px-3 text-[13px]"
+            onClick={onRemoveRegionClicked}
+          >
+            Remove region
+          </button>
         </div>
       )}
 
       {/* Error display - renders only if there's an error */}
-      {error && (
-        <label className="text-red-500 text-sm m-1 block text-left">{error}</label>
-      )}
+      {problems.map((p) => <p key={p.slot} className="field-error">{p.message}</p>)}
     </div>
   )
 }

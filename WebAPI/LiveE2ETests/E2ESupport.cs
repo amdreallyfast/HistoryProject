@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using Newtonsoft.Json;
 using WebAPI.Models;
@@ -22,6 +22,35 @@ namespace WebAPI.LiveE2ETests
             Environment.GetEnvironmentVariable("E2E_API_BASE_URL")?.TrimEnd('/');
 
         public static bool IsConfigured => !string.IsNullOrWhiteSpace(BaseUrl);
+
+        // The live tests' own account on the test site (claudePlans/15). The password is the
+        // Account:E2EPassword setting there; the workflow makes a new one for each run.
+        private const string AccountEmail = "e2e@historyproject.test";
+
+        // Signs in for the calls that change events. Without a password this fails rather than
+        // skips: skipping would quietly stop testing every write.
+        public static async Task SignInAsync()
+        {
+            var password = Environment.GetEnvironmentVariable("E2E_ACCOUNT_PASSWORD");
+            if (string.IsNullOrEmpty(password))
+            {
+                throw new InvalidOperationException("E2E_ACCOUNT_PASSWORD is not set; the live tests can't sign in.");
+            }
+
+            // Wakes a sleeping server first; the retries are for reads only.
+            (await GetWithRetryAsync(Url("GetFirst100"))).EnsureSuccessStatusCode();
+
+            var login = new StringContent(JsonConvert.SerializeObject(new { Email = AccountEmail, Password = password }),
+                Encoding.UTF8, "application/json");
+            var resp = await Http.PostAsync($"{BaseUrl}/api/Account/Login", login);
+            var body = await resp.Content.ReadAsStringAsync();
+            if (!resp.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException($"Sign-in failed ({(int)resp.StatusCode} {resp.StatusCode}): {body}");
+            }
+            var token = (string?)Newtonsoft.Json.Linq.JObject.Parse(body)["accessToken"];
+            Http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        }
 
         public static void RequireConfigured()
         {
@@ -132,9 +161,10 @@ namespace WebAPI.LiveE2ETests
 
         public static Event BuildCanonicalEvent(Guid eventId, int revision, string title)
         {
-            // Mirror the shape the frontend's frontendToBackend sends: the Event model marks
-            // EventImage, Tags, and Sources [Required], and the controller is [ApiController], so
-            // any of them being null makes model binding return 400 before the action runs.
+            // Mirror the shape the frontend's frontendToBackend sends: Tags and Sources are
+            // required lists (send [] for none; null is a 400 from [ApiController] model
+            // validation). EventImage is optional (null = no image, claudePlans/9); the seed
+            // carries a real image so the UI has one to show.
             return new Event
             {
                 Id = Guid.NewGuid(),

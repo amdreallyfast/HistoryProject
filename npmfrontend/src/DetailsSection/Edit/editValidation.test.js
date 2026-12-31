@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest"
+import { dateRangeProblems, hasField, messagesIn, sourceProblems, validateEdit } from "./editValidation"
+
+const range = (eY, eM, eD, lY, lM, lD) => ({
+  earliestYear: eY, earliestMonth: eM, earliestDay: eD, latestYear: lY, latestMonth: lM, latestDay: lD,
+})
+const goodSource = { title: "Chronicle", publicationTime: range("1070", null, null, "1080", null, null), authors: [] }
+const goodEvent = {
+  title: "Hastings", tags: ["battle"], summary: "A battle.",
+  eventTime: range("1066", "10", "14", "1066", "10", "15"),
+  primaryLoc: { lat: 50.9, long: 0.5 }, regionValid: true,
+}
+const check = (event = {}, sources = { a: goodSource }) => validateEdit({ ...goodEvent, ...event }, sources)
+
+describe("validateEdit", () => {
+  it("finds nothing wrong with a complete event", () => {
+    expect(check()).toEqual([])
+  })
+  it.each([
+    ["title", { title: "  " }, "header"],
+    ["title", { title: null }, "header"],
+    ["tags", { tags: [] }, "header"],
+    ["summary", { summary: "" }, "summary"],
+    ["primaryLoc", { primaryLoc: null }, "region"],
+    ["primaryLoc", { primaryLoc: { lat: null, long: 1 } }, "region"],
+    ["region", { regionValid: false }, "region"],
+    ["earliestYear", { eventTime: range("", null, null, "1066", null, null) }, "time"],
+  ])("reports %s for %o in its section", (field, event, section) => {
+    const problems = check(event)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toMatchObject({ section, fields: [field] })
+  })
+  it("accepts a pin at latitude and longitude 0", () => {
+    expect(check({ primaryLoc: { lat: 0, long: 0 } })).toEqual([])
+  })
+  it("requires at least one source", () => {
+    expect(check({}, {})).toMatchObject([{ section: "sources", message: "Must have at least one source" }])
+  })
+  it("ties a source's problem to that source", () => {
+    expect(check({}, { a: goodSource, b: { ...goodSource, title: null } }))
+      .toMatchObject([{ section: "sources", sourceId: "b", fields: ["title"] }])
+  })
+})
+
+describe("dateRangeProblems", () => {
+  it("accepts partial, BC and numeric dates", () => {
+    expect(dateRangeProblems(range("-500", null, "", "-400", "2", "3"))).toEqual([])
+    expect(dateRangeProblems(range(100, 1, 1, 200, 12, 31))).toEqual([])
+  })
+  it.each(["abc", "10.5", "1e3"])("rejects year '%s'", (year) => {
+    expect(hasField(dateRangeProblems(range(year, null, null, "2000", null, null)), "earliestYear")).toBe(true)
+  })
+  it.each([["latestMonth", "0"], ["latestMonth", "13"], ["latestMonth", "x"], ["latestDay", "32"], ["latestDay", "1.5"]])(
+    "rejects %s = %s", (field, value) => {
+      const problems = dateRangeProblems({ ...range("1", null, null, "2", null, null), [field]: value })
+      expect(problems).toMatchObject([{ slot: "latest", fields: [field] }])
+    })
+  it("reports every bad part, not just the first", () => {
+    expect(dateRangeProblems(range("1", "13", "40", "2", null, null)).map((p) => p.fields[0])).toEqual(["earliestMonth", "earliestDay"])
+  })
+  it("marks the latest date when the range is inverted", () => {
+    const problems = dateRangeProblems(range("200", null, null, "100", null, null))
+    expect(messagesIn(problems, "latest")).toEqual(["Latest date cannot be earlier than earliest date"])
+    expect(hasField(problems, "latestYear")).toBe(true)
+    expect(hasField(problems, "earliestYear")).toBe(false)
+  })
+  it("counts a problem shared by both bounds once (exact date mode)", () => {
+    const problems = dateRangeProblems(range("1066", "13", null, "1066", "13", null))
+    expect(problems).toHaveLength(1)
+    expect(problems[0].fields).toEqual(["earliestMonth", "latestMonth"])
+  })
+})
+
+describe("sourceProblems", () => {
+  it("marks the latest date of a source written before the event", () => {
+    const problems = sourceProblems({ ...goodSource, publicationTime: range("1040", null, null, "1050", null, null) }, goodEvent.eventTime)
+    expect(problems).toMatchObject([{ slot: "beforeEvent", fields: ["latestYear", "latestMonth", "latestDay"] }])
+  })
+})

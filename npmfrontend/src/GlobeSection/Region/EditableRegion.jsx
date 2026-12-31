@@ -1,45 +1,11 @@
 import { useEffect, useState } from "react"
-import * as THREE from "three"
 import { useDispatch, useSelector } from "react-redux"
-import { meshNames, pinMeshInfo, regionInfo } from "../constValues"
+import { meshNames, pinMeshInfo } from "../constValues"
 import { EditPinMesh } from "../EditPinMesh"
 import { v4 as uuid } from "uuid"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
-import { ConvertLatLongToVec3 } from "../convertLatLongXYZ"
-import { createSpherePointFromXYZ } from "../createSpherePoint"
 import { EditRegionMesh } from "./EditRegionMesh"
 import { ErrorBoundary } from "./ErrorBoundary"
-
-// Generate a set of default points in a circle around the origin.
-// Note: Have to do this in 3D space because lat/long get squished near the poles, while 3D 
-// rotation with a quaternion does not.
-const createDefaultRegionBoundaries = (origin, globeInfo) => {
-  let regionBoundaries = []
-
-  // Up a bit 
-  // Note: The Latitude change is always a constant distance (unlike the longitude), so use that 
-  // and rotate in a circle. 
-  let offset = {
-    lat: origin.lat + regionInfo.defaultRegionRadius,
-    long: origin.long
-  }
-  let offsetPoint = ConvertLatLongToVec3(offset.lat, offset.long, globeInfo.radius)
-
-  // Generate the rest of the default region points by rotating the offset around the origin.
-  let originCoord = new THREE.Vector3(origin.x, origin.y, origin.z)
-  let rotationAxis = (new THREE.Vector3()).subVectors(originCoord, globeInfo.pos).normalize()
-  const rotateOffset = (radians) => {
-    let rotatedOffsetVector = offsetPoint.clone().applyAxisAngle(rotationAxis, radians)
-    let rotatedPoint = createSpherePointFromXYZ(rotatedOffsetVector.x, rotatedOffsetVector.y, rotatedOffsetVector.z, globeInfo.radius)
-    return rotatedPoint
-  }
-  for (let radians = 0; radians < (Math.PI * 2); radians += (Math.PI / 4)) {
-    let rotated = rotateOffset(radians)
-    regionBoundaries.push(rotated)
-  }
-
-  return regionBoundaries
-}
 
 export function EditableRegion({ globeInfo }) {
   // TODO: once I have an aray of searchable POIs, get rid of "lat, long" inputs, search the POIs for this ID, and extract the necessary data
@@ -58,12 +24,9 @@ export function EditableRegion({ globeInfo }) {
     }
 
     if (editState.primaryLoc) {
-      let regionBoundaries = editState.regionBoundaries
-      if (regionBoundaries.length == 0) {
-        regionBoundaries = createDefaultRegionBoundaries(editState.primaryLoc, globeInfo)
-      }
-      reduxDispatch(editEventStateActions.setRegionBoundaries(regionBoundaries))
-
+      // No default region: an event with no boundary stays a point event (claudePlans/11).
+      // The "Add region" button in EditEventRegion creates the default ring on request.
+      // EditRegionMesh is mounted regardless and draws nothing while there are < 3 points.
       setPrimaryLocationPinReactElement(
         <EditPinMesh
           key={uuid()}

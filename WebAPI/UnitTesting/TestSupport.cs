@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -26,16 +27,28 @@ namespace WebAPI.Tests
             return new HistoryProjectDbContext(options);
         }
 
-        // With a default HttpContext, as in a real request, so actions that set response headers
-        // (e.g. GetImage's Cache-Control) work in tests.
+        public static readonly Guid AuthorId = Guid.Parse("aaaaaaaa-0000-0000-0000-00000000000a");
+        public const string AuthorName = "signed-in author";
+
+        // Signed in as AuthorName, with a default HttpContext, as in a real request, so actions
+        // that set response headers (e.g. GetImage's Cache-Control) work in tests. Calling an
+        // action directly skips [Authorize]; EditAuthorizationTests covers that over HTTP.
         public static HistoricalEventController NewController(HistoryProjectDbContext db)
-            => new HistoricalEventController(db, new StubWebHostEnvironment())
+        {
+            if (!db.Users.Any(x => x.Id == AuthorId))
+            {
+                db.Users.Add(new AppUser { Id = AuthorId, UserName = "author", DisplayName = AuthorName });
+                db.SaveChanges();
+            }
+            var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, AuthorId.ToString())], "test");
+            return new HistoricalEventController(db, new StubWebHostEnvironment())
             {
                 ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
                 {
-                    HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext(),
+                    HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = new ClaimsPrincipal(identity) },
                 },
             };
+        }
 
         // Magic-byte prefixes the controller validates against.
         public static byte[] PngBytes() => new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };

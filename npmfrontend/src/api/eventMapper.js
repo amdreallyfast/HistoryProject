@@ -20,6 +20,8 @@ export function backendToFrontend(e) {
     tags: e.Tags?.map(t => t.Value) ?? [],
     summary: e.Summary ?? "",
     eventIsCreationOfSource: e.EventIsCreationOfSource ?? false,
+    // Null for list reads (GetFirst100, GetAllRevisions send no bytes); the image is fetched
+    // by imageId when shown (useEventImageDataUrl), so allEvents holds no image data.
     imageDataUrl: imageBinaryToDataUrl(e.EventImage?.ImageBinary),
     // Backend image row id. Lets an edit that keeps the image send a reference
     // (ExistingImageId) instead of re-uploading the bytes; see frontendToBackend.
@@ -75,8 +77,10 @@ export function backendToFrontend(e) {
 //
 // Radius is arbitrary: regionSignedArea normalizes to unit vectors, and only the SIGN is used.
 function normalizeRegionWinding(boundaries) {
+  // Fewer than 3 points is no region: send none. The backend rejects 1-2 point regions
+  // (claudePlans/11), and the editor never builds one (Add region makes a full ring).
   if (!boundaries || boundaries.length < 3) {
-    return boundaries ?? []
+    return []
   }
 
   const asXYZ = boundaries.map(b => ConvertLatLongToXYZ(b.lat, b.long, 1))
@@ -95,7 +99,8 @@ export function frontendToBackend(ev) {
     EventId: ev.eventId,
     Revision: ev.revision,
     RevisionDateTime: new Date().toISOString(),
-    RevisionAuthor: ev.revisionAuthor ?? "amdreallyfast",
+    // Required by the model, but Create replaces it with the signed-in name.
+    RevisionAuthor: ev.revisionAuthor || "unknown",
     Title: ev.title,
     Summary: ev.summary ?? "",
     EventIsCreationOfSource: ev.eventIsCreationOfSource ?? false,
@@ -111,11 +116,13 @@ export function frontendToBackend(ev) {
     UBMin: null,
     Tags: ev.tags?.map(v => ({ Id: crypto.randomUUID(), Value: v })) ?? [],
     // Unchanged image: send a reference to the earlier revision's image row instead of the
-    // bytes (can be several MB). The backend shares that row (claudePlans/8). The empty
-    // wrapper is still required by the backend model.
+    // bytes (can be several MB). The backend shares that row (claudePlans/8).
+    // No image: send no EventImage at all; the backend stores no image row (claudePlans/9).
     ...(ev.existingImageId
-      ? { ExistingImageId: ev.existingImageId, EventImage: { Id: crypto.randomUUID(), ImageBinary: "" } }
-      : { EventImage: { Id: crypto.randomUUID(), ImageBinary: dataUrlToImageBinary(ev.imageDataUrl) } }),
+      ? { ExistingImageId: ev.existingImageId }
+      : ev.imageDataUrl
+        ? { EventImage: { Id: crypto.randomUUID(), ImageBinary: dataUrlToImageBinary(ev.imageDataUrl) } }
+        : {}),
     SpecificLocation: ev.primaryLoc
       ? { Id: crypto.randomUUID(), Latitude: ev.primaryLoc.lat, Longitude: ev.primaryLoc.long }
       : null,

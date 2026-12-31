@@ -22,9 +22,9 @@ export function DisplayEventTime() {
   }
 
   return (
-    <div className="m-1">
-      <span className="text-gray-400">When: </span>
-      <span className="text-white">{timeString}</span>
+    <div className="text-sm">
+      <span className="text-ink-muted">When: </span>
+      <span className="text-ink">{timeString}</span>
     </div>
   )
 }

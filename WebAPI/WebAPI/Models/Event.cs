@@ -24,13 +24,20 @@ namespace WebAPI.Models
         [Required]
         public DateTime RevisionDateTime { get; set; } = DateTime.UtcNow;
 
+        // The author's public name at the time. Create sets it from the login.
         [Required, MaxLength(64)]
         public string RevisionAuthor { get; set; } = default!;
+
+        // The account behind RevisionAuthor, or null for revisions from before accounts existed.
+        // Never read from or sent to a client.
+        [JsonIgnore]
+        public Guid? RevisionAuthorId { get; set; }
 
         [Required, MaxLength(128)]
         public string Title { get; set; } = default!;
 
-        [Required]
+        // Optional: null means the event has no image (EventImageId NULL, no Images row).
+        // See HistoryProjectDbContext.OnModelCreating and claudePlans/9.
         public EventImage? EventImage { get; set; }
 
         // Request-only: lets the client say "keep the image of an earlier revision" without
@@ -62,9 +69,11 @@ namespace WebAPI.Models
         public int? UBHour { get; set; }
         public int? UBMin { get; set; }
 
-        // Depending on the accuracy of the source, we can get either a specific location or a region, or possibly both, but we need at least one.
-        // TODO:
-        //  Enforce use of at least one location.
+        // Every event has a specific location; EventValidation rejects a submission without one.
+        // The column stays nullable on purpose: marking the navigation [Required] would make every
+        // .Include(x => x.SpecificLocation) an INNER JOIN, so any row that ever slipped through
+        // without one would vanish from all read endpoints (the old EventImage trap, claudePlans/9).
+        // Region is optional: empty means a precise point event (claudePlans/11).
         [AllowNull]
         public EventLocation? SpecificLocation { get; set; }
 

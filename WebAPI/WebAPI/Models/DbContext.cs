@@ -1,8 +1,13 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 
 namespace WebAPI.Models
 {
-    public class HistoryProjectDbContext : DbContext
+    // Identity adds the account tables (AspNetUsers, ...).
+    public class HistoryProjectDbContext
+        : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>, IDataProtectionKeyContext
     {
         public HistoryProjectDbContext(DbContextOptions<HistoryProjectDbContext> options) : base(options)
         {
@@ -25,6 +30,28 @@ namespace WebAPI.Models
             modelBuilder.Entity<Event>()
                 .HasIndex(e => new { e.EventId, e.Revision })
                 .IsUnique();
+
+            // An event's image is optional: no image is EventImageId = NULL (no Images row).
+            // It used to be required, which made every .Include(x => x.EventImage) an INNER JOIN,
+            // so "no image" had to be stored as an empty-bytes row or the event vanished from
+            // every read (claudePlans/9).
+            //
+            // Deleting an image row must never delete events. With image sharing (claudePlans/8)
+            // one row is referenced by several revisions, and the old Cascade would have taken
+            // them all down. The only place images are deleted (Delete) removes the events first.
+            modelBuilder.Entity<Event>()
+                .HasOne(e => e.EventImage)
+                .WithMany()
+                .HasForeignKey("EventImageId")
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.ClientSetNull);
+
+            // Deleting an account keeps its revisions; they still have the author's name.
+            modelBuilder.Entity<Event>()
+                .HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(e => e.RevisionAuthorId)
+                .OnDelete(DeleteBehavior.SetNull);
         }
 
         // Note: The "!" will tell the compiler, "this isn't null, trust me", but it is not a
@@ -42,6 +69,9 @@ namespace WebAPI.Models
         public DbSet<EventSource> Sources { get; set; } = default!;
 
         public DbSet<EventSourceAuthor> SourceAuthors { get; set; } = default!;
+
+        // The keys that encrypt login tokens. See AccountSetup.
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = default!;
 
         //public DbSet<EventTime> Times { get; set; } = default!;
 

@@ -1,10 +1,20 @@
 import { imageBinaryToDataUrl } from "./imageDataUrl"
+import { fetchWithLogin, LoginEndedError } from "./loginTokens"
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL
 
+// Search results come without image bytes, like revisions below (claudePlans/12).
 export async function getFirst100() {
   const resp = await fetch(`${baseUrl}/api/HistoricalEvent/GetFirst100`)
   if (!resp.ok) throw new Error(`GetFirst100 failed: ${resp.status}`)
+  return resp.json()
+}
+
+// `count` random events (latest revision each), same contract as getFirst100. The search
+// panel's Search and Shuffle buttons use this until real search exists (claudePlans/13).
+export async function getRandom(count) {
+  const resp = await fetch(`${baseUrl}/api/HistoricalEvent/GetRandom/${count}`)
+  if (!resp.ok) throw new Error(`GetRandom failed: ${resp.status}`)
   return resp.json()
 }
 
@@ -36,11 +46,13 @@ function bytesToBase64(bytes) {
 }
 
 export async function createEvent(backendEvent) {
-  const resp = await fetch(`${baseUrl}/api/HistoricalEvent/Create`, {
+  const resp = await fetchWithLogin(`${baseUrl}/api/HistoricalEvent/Create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(backendEvent),
   })
+  // Not signed in after all, e.g. signed out in another tab.
+  if (resp.status === 401) throw new LoginEndedError()
   if (!resp.ok) {
     // Include the response body so callers can show the backend's reason — e.g. a 422
     // from image validation ("Image exceeds 5MB limit.") — instead of a bare status code.

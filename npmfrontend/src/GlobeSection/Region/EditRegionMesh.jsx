@@ -231,6 +231,15 @@ export const EditRegionMesh = ({ sphereRadius }) => {
     else if (editState.regionBoundaries.length < 3) {
       // Not enough points for a triangle. No region = not an error, so Submit isn't blocked.
       setRegionValid(true)
+      // "Remove region" takes the ring from >= 3 points to none, so empty whatever the last
+      // ring left in the buffers. A zero draw range also keeps the raycaster from hitting it.
+      if (positionAttrRef.current != null) {
+        activeVertexCountRef.current = 0
+        activeIndexCountRef.current = 0
+        regionMeshRef.current.geometry.setDrawRange(0, 0)
+        regionMeshRef.current.material.color.set(editRegionMeshInfo.validColor)
+      }
+      setLinePoints([])
       return
     }
 
