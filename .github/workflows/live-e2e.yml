@@ -7,14 +7,19 @@ on:
     - cron: '0 9 * * *' # nightly ~09:00 UTC
   workflow_dispatch: {}
 
+# One at a time: each run changes the test account's password.
+concurrency: live-e2e
+
 jobs:
   live-e2e:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write # signs in to Azure without a stored password
+      contents: read
     env:
       # Set repo variable E2E_API_BASE_URL (e.g. https://historyprojectapi-testing.azurewebsites.net).
       # If unset, the tests skip (Assert.Inconclusive) rather than fail.
       E2E_API_BASE_URL: ${{ vars.E2E_API_BASE_URL }}
-      E2E_ACCOUNT_PASSWORD: ${{ secrets.E2E_ACCOUNT_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,15 +28,48 @@ jobs:
         with:
           global-json-file: ./global.json
 
-      - name: Warm up the test App Service (no Always-On → cold starts)
+      - name: Login to Azure
+        if: ${{ env.E2E_API_BASE_URL != '' }}
+        uses: azure/login@v2
+        with:
+          # The identity histproj-test-github (scripts/setup-github-identity.sh). Not a secret.
+          client-id: ada45a71-5244-4c3f-aedd-24dbe96da132
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The app gives the test account this password when it starts (AccountCreator). Nobody keeps it.
+      - name: Give the test account a new password
         if: ${{ env.E2E_API_BASE_URL != '' }}
         run: |
-          for i in 1 2 3 4 5 6; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" "$E2E_API_BASE_URL/api/HistoricalEvent/GetFirst100" || true)
-            echo "warmup attempt $i -> HTTP $code"
-            if [ "$code" = "200" ]; then break; fi
-            sleep 15
+          password="$(openssl rand -hex 32)"
+          echo "::add-mask::$password"
+          app="$(az webapp list --query "[?name=='historyprojectapi-testing'].id | [0]" --output tsv)"
+          # No output: it would show every setting.
+          az webapp config appsettings set --ids "$app" --settings "Account__E2EPassword=$password" --output none
+          echo "E2E_ACCOUNT_PASSWORD=$password" >> "$GITHUB_ENV"
+          # The tests don't need Azure.
+          az logout
+
+      # Changing the setting restarts the app. Until the new one runs, the old one answers and
+      # rejects the password. Five rejections would lock the account, so there are few, slow tries;
+      # the new app clears them when it starts.
+      - name: Wait until the test App Service runs with the new password
+        if: ${{ env.E2E_API_BASE_URL != '' }}
+        run: |
+          sleep 45
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            code=$(curl -s -m 60 -o /dev/null -w "%{http_code}" "$E2E_API_BASE_URL/api/HistoricalEvent/GetFirst100" || true)
+            login=-
+            if [ "$code" = "200" ]; then
+              login=$(printf '{"Email":"e2e@historyproject.test","Password":"%s"}' "$E2E_ACCOUNT_PASSWORD" |
+                curl -s -m 60 -o /dev/null -w "%{http_code}" -H "Content-Type: application/json" -d @- "$E2E_API_BASE_URL/api/Account/Login" || true)
+            fi
+            echo "attempt $i -> events HTTP $code, login HTTP $login"
+            if [ "$login" = "200" ]; then exit 0; fi
+            sleep 30
           done
+          echo "::error::The test site did not accept the new password in time."
+          exit 1
 
       - name: Run live E2E tests
         run: dotnet test WebAPI/LiveE2ETests/LiveE2ETests.csproj --configuration Release --logger "trx;LogFileName=live-e2e-results.trx"

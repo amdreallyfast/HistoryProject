@@ -24,7 +24,7 @@ namespace WebAPI.LiveE2ETests
         public static bool IsConfigured => !string.IsNullOrWhiteSpace(BaseUrl);
 
         // The live tests' own account on the test site (claudePlans/15). The password is the
-        // Account:E2EPassword setting there and the E2E_ACCOUNT_PASSWORD secret here.
+        // Account:E2EPassword setting there; the workflow makes a new one for each run.
         private const string AccountEmail = "e2e@historyproject.test";
 
         // Signs in for the calls that change events. Without a password this fails rather than
