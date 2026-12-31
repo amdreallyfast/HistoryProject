@@ -87,6 +87,9 @@ internal class AccountCreator(
             else if (!await users.CheckPasswordAsync(user, password))
             {
                 Check(await users.ResetPasswordAsync(user, await users.GeneratePasswordResetTokenAsync(user), password));
+                // Tries with the new password while the previous app still ran must not lock it.
+                Check(await users.SetLockoutEndDateAsync(user, null));
+                Check(await users.ResetAccessFailedCountAsync(user));
             }
         }
         catch (Exception ex)

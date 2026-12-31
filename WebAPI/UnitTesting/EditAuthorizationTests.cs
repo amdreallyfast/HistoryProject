@@ -86,6 +86,8 @@ namespace WebAPI.Tests
         {
             await UseLiveTestAccountAsync("Testing");
             const string newPassword = "another-long-live-test-password";
+            // Tries before the app knows the new password lock the account; knowing it unlocks it.
+            for (int i = 0; i < 5; i++) await LoginAsync(AccountCreator.LiveTestEmail, newPassword);
             await EnsureLiveTestAccountAsync(newPassword);
 
             await AssertError(await LoginAsync(AccountCreator.LiveTestEmail, LiveTestPassword), HttpStatusCode.Unauthorized, "WrongLogin");
