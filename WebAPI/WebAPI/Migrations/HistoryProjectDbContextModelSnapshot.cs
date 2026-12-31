@@ -351,6 +351,39 @@ namespace WebAPI.Migrations
                     b.ToTable("Events");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.EventDraft", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BaseRevision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("ImageBinary")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("Drafts");
+                });
+
             modelBuilder.Entity("WebAPI.Models.EventImage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -588,6 +621,15 @@ namespace WebAPI.Migrations
                     b.Navigation("EventImage");
 
                     b.Navigation("SpecificLocation");
+                });
+
+            modelBuilder.Entity("WebAPI.Models.EventDraft", b =>
+                {
+                    b.HasOne("WebAPI.Models.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("WebAPI.Models.EventDraft", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("WebAPI.Models.EventLocation", b =>

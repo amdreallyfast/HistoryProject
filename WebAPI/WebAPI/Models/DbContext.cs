@@ -53,6 +53,13 @@ namespace WebAPI.Models
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // A draft is private to its account and goes with it.
+            modelBuilder.Entity<EventDraft>()
+                .HasOne<AppUser>()
+                .WithOne()
+                .HasForeignKey<EventDraft>(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             // Deleting an account keeps its revisions; they still have the author's name.
             modelBuilder.Entity<Event>()
                 .HasOne<AppUser>()
@@ -78,6 +85,8 @@ namespace WebAPI.Models
         public DbSet<EventSourceAuthor> SourceAuthors { get; set; } = default!;
 
         public DbSet<EventSourceCreator> SourceCreators { get; set; } = default!;
+
+        public DbSet<EventDraft> Drafts { get; set; } = default!;
 
         // The keys that encrypt login tokens. See AccountSetup.
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = default!;

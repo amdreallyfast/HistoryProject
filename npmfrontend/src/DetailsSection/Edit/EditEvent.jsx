@@ -19,7 +19,11 @@ import { eventImageQueryKey } from "../../api/useEventImageDataUrl";
 import { frontendToBackend, backendToFrontend } from "../../api/eventMapper";
 import { PanelHeader } from "../PanelHeader";
 import { DiscardPrompt } from "./DiscardPrompt";
-import { imageUnchanged, selectEditHasChanges } from "./editHasChanges";
+import { ReplaceDraftPrompt } from "./ReplaceDraftPrompt";
+import { imageUnchanged, selectEditHasChanges, selectHasUnsavedEdits } from "./editHasChanges";
+import { useSaveDraft } from "./useDraft";
+import { discardDraft } from "../../api/draftApi";
+import { formatSavedTime } from "../formatSavedTime";
 import { selectEditProblems } from "./editValidation";
 
 export function EditEvent() {
@@ -39,9 +43,13 @@ export function EditEvent() {
   const [submitError, setSubmitError] = useState(null)
 
   const hasChanges = useSelector(selectEditHasChanges)
+  // Changes that aren't in a saved draft either.
+  const hasUnsavedEdits = useSelector(selectHasUnsavedEdits)
+  const drafts = useSaveDraft()
+  const { draft } = editState
   // Everything wrong with the edit. The same list turns fields and sections red.
   const problems = useSelector(selectEditProblems)
-  const promptOpen = useSelector((state) => state.editEventReducer.pendingExit !== null)
+  const promptOpen = useSelector((state) => state.editEventReducer.pendingExit !== null) || drafts.conflict !== null
 
   const onSubmitClick = async () => {
 
@@ -115,6 +123,14 @@ export function EditEvent() {
       return
     }
 
+    // The draft has become an event. If this fails, the draft is still offered, and resuming it
+    // says that the event has a newer revision.
+    if (draft) {
+      discardDraft(draft.version)
+        .catch((err) => console.error({ "EditEvent.onSubmitClick[discardDraft]": err.message }))
+        .finally(() => queryClient.invalidateQueries({ queryKey: ["draft"] }))
+    }
+
     // Create succeeded — confirm with an authoritative re-fetch of THIS event's revisions
     // and update it in place (rather than trusting the locally-built optimistic event).
     // The scrim stays up across this second round-trip; on resolve the details, search
@@ -142,10 +158,10 @@ export function EditEvent() {
 
   // Cancel and the X: leave the editor, asking first only if something would be lost.
   const onLeaveClick = () => {
-    reduxDispatch(hasChanges ? editEventStateActions.requestExit() : editEventStateActions.endEditMode())
+    reduxDispatch(hasUnsavedEdits ? editEventStateActions.requestExit() : editEventStateActions.endEditMode())
   }
 
-  const canSubmit = hasChanges && problems.length === 0 && !submitting
+  const canSubmit = hasChanges && problems.length === 0 && !submitting && !drafts.saving
 
   return (
     // Fixed header and footer, scrolling body (claudePlans/13). The root is exactly the panel's
@@ -157,8 +173,14 @@ export function EditEvent() {
         label={editState.originalEvent?.title ? "Editing · new revision" : "New event"}
         closeLabel="Close editor"
         onClose={onLeaveClick}
-        disabled={submitting}
+        disabled={submitting || drafts.saving}
       />
+
+      {draft?.newerRevision && (
+        <p data-testid="draft-newer-revision" role="status" className="m-0 border-b border-white/[0.08] bg-white/[0.04] px-[18px] py-2 text-xs text-ink-soft">
+          {`${draft.newerRevision.RevisionAuthor} submitted revision ${draft.newerRevision.Revision} of this event after you saved this draft. Submitting replaces what it shows with yours.`}
+        </p>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1.5 py-2">
         <EditEventHeader />
@@ -182,19 +204,32 @@ export function EditEvent() {
         </div>
       )}
 
-      <div className={`flex items-center gap-2 px-[18px] py-3 ${hasChanges && problems.length > 0 ? "" : "border-t border-white/[0.08]"}`}>
-        {/* Revision author: read-only, shows what will be stored on submit. */}
-        <span className="text-xs text-ink-faint">by <span data-testid="edit-revision-author">{revisionAuthor}</span></span>
-        <button className="btn-secondary ml-auto" onClick={onLeaveClick} disabled={submitting}>
-          Cancel
-        </button>
-        <button data-testid="submit-event-button" className="btn-primary" onClick={onSubmitClick} disabled={!canSubmit}>
-          Submit
-        </button>
+      {drafts.error && !promptOpen && (
+        <div data-testid="draft-error" role="alert" className="field-error border-t border-white/[0.08] px-[18px] pt-2">{drafts.error}</div>
+      )}
+
+      <div className={`flex flex-col gap-2 px-[18px] py-3 ${hasChanges && problems.length > 0 ? "" : "border-t border-white/[0.08]"}`}>
+        <div className="flex justify-between gap-2 text-xs text-ink-faint">
+          {/* Revision author: read-only, shows what will be stored on submit. */}
+          <span>by <span data-testid="edit-revision-author">{revisionAuthor}</span></span>
+          {draft && <span data-testid="draft-status" role="status">Draft saved {formatSavedTime(draft.savedAt)}</span>}
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <button className="btn-quiet mr-auto" onClick={() => drafts.save()} disabled={!hasUnsavedEdits || submitting || drafts.saving}>
+            {drafts.saving ? "Saving…" : "Save draft"}
+          </button>
+          <button className="btn-secondary" onClick={onLeaveClick} disabled={submitting || drafts.saving}>
+            Cancel
+          </button>
+          <button data-testid="submit-event-button" className="btn-primary" onClick={onSubmitClick} disabled={!canSubmit}>
+            Submit
+          </button>
+        </div>
       </div>
 
       </div>
-      <DiscardPrompt />
+      {/* One question at a time: the replace prompt may come from the discard prompt. */}
+      {drafts.conflict ? <ReplaceDraftPrompt drafts={drafts} /> : <DiscardPrompt drafts={drafts} />}
 
       {/* Pending overlay: scrim + orbiting comet while the backend Create is in flight. */}
       {submitting && (

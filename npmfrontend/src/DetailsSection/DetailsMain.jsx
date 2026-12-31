@@ -90,6 +90,7 @@ import { useSelector, useDispatch } from "react-redux"
 import { EditEvent } from "./Edit/EditEvent";
 import { DisplayEvent } from "./Display/DisplayEvent";
 import { editEventStateActions } from "../AppState/stateSliceEditEvent";
+import { DraftCard } from "./DraftCard"
 import { useEditGuard } from "../Account/useEditGuard";
 
 export function DetailsMain() {
@@ -118,6 +119,7 @@ export function DetailsMain() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <span className="text-sm text-ink-muted">No event selected</span>
+        <DraftCard />
         <button className="btn-secondary" onClick={guardEdit(() => reduxDispatch(editEventStateActions.prepareNewEvent()))}>
           Create New Event
         </button>

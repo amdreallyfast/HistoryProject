@@ -1,4 +1,5 @@
 import { normalizeIsbn } from "../../isbn/isbn"
+import { draftContent } from "./draftContent"
 import { sourcesDiffer } from "./comparableSource"
 
 const sameText = (a, b) => (a ?? "") === (b ?? "")
@@ -42,3 +43,14 @@ export function imageUnchanged(editState) {
 }
 
 export const selectEditHasChanges = (state) => editHasChanges(state.editEventReducer, state.editSources)
+
+// Would leaving the editor lose anything? Not if it is all in the saved draft.
+export function hasUnsavedEdits(editState, editSources) {
+  if (!editHasChanges(editState, editSources)) return false
+  const { draft } = editState
+  return !draft
+    || draft.imageDataUrl !== (editState.imageDataUrl ?? null)
+    || draft.content !== draftContent(editState, editSources)
+}
+
+export const selectHasUnsavedEdits = (state) => hasUnsavedEdits(state.editEventReducer, state.editSources)

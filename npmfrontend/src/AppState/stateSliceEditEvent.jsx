@@ -100,6 +100,11 @@ const initialState = {
   // Snapshot of the event as it was when Edit was clicked, for change detection
   originalEvent: null,
 
+  // The saved draft this edit was last saved to or resumed from (claudePlans/17), or null:
+  //  { version, savedAt, content, imageDataUrl,   // as saved, to tell what changed since
+  //    newerRevision }                            // { Revision, RevisionAuthor } or null
+  draft: null,
+
   // Set while the "Discard your changes?" prompt is open (claudePlans/14): where the user was
   // going. { eventId } = to that event; {} = just out of the editor. null = no prompt.
   pendingExit: null,
@@ -172,6 +177,21 @@ export const stateSliceEditEvent = createSlice({
         originalEvent: snapshot,
       }
     },
+
+    // `event` and `original` come from parseDraftContent; `imageDataUrl` is a newly chosen image.
+    resumeDraft: (state, action) => {
+      const { event, original, imageDataUrl, draft } = action.payload
+      return {
+        ...initialState,
+        ...event,
+        imageDataUrl,
+        editModeOn: true,
+        originalEvent: original,
+        draft,
+      }
+    },
+
+    setDraft: (state, action) => ({ ...state, draft: action.payload }),
 
     prepareNewEvent: () => {
       return {
