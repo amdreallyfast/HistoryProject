@@ -8,7 +8,7 @@ import { useLoadedEvents, formatYearRange } from "../AppState/useLoadedEvents"
 import { editEventStateActions } from "../AppState/stateSliceEditEvent"
 import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
 import { getRandom } from "../api/historyEventApi"
-import { selectEditHasChanges } from "../DetailsSection/Edit/editHasChanges"
+import { selectHasUnsavedEdits } from "../DetailsSection/Edit/editHasChanges"
 import { backendToFrontend } from "../api/eventMapper"
 
 // Search and Shuffle load this many random events (claudePlans/13).
@@ -29,7 +29,7 @@ export function SearchSectionMain() {
   const selectedEvent = useSelector((state) => state.eventReducer.selectedEvent)
   const allEvents = useSelector((state) => state.eventReducer.allEvents)
   const editModeOn = useSelector((state) => state.editEventReducer.editModeOn)
-  const editHasUnsavedChanges = useSelector(selectEditHasChanges)
+  const editHasUnsavedChanges = useSelector(selectHasUnsavedEdits)
   const newEventAwaitingPlacement = useSelector((state) => state.editEventReducer.newEventAwaitingPlacement)
   const pendingGlobeEventSelection = useSelector((state) => state.mouseInfoReducer.pendingGlobeEventSelection)
   const reduxDispatch = useDispatch()
@@ -38,7 +38,7 @@ export function SearchSectionMain() {
     // Ignore search-result clicks while awaiting globe placement for a new event.
     if (newEventAwaitingPlacement) return
 
-    // In edit mode with unsaved changes, ask first (DiscardPrompt comes back here on Discard).
+    // In edit mode with changes that aren't in a saved draft, ask first (DiscardPrompt comes back here on Discard).
     if (editModeOn) {
       if (editHasUnsavedChanges) {
         reduxDispatch(editEventStateActions.requestExit({ eventId }))

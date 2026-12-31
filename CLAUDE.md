@@ -121,6 +121,7 @@ App starts in display mode. Editing copies selected event into edit slices. Subm
 ### Data Model (`WebAPI/Models/`)
 - `Event`: Core entity with Id, EventId (shared across revisions), Revision, Title, Summary, time bounds (LB/UB Year/Month/Day/Hour/Min), SpecificLocation, Region, Sources, Tags, EventImage
 - `EventSourceCreator`: an author of the source, on a "creation of source" event (with `Event.ISBN` and `Event.NoIsbnAvailable`)
+- `EventDraft`: an account's one unfinished event, as the editor's JSON (`DraftController` at `api/Draft`; DESIGN.md "Drafts")
 - `EventSource`: ISBN, Title, Where (location in source), Authors, publication time bounds
 - `EventSourceAuthor`: Author name
 - `EventLocation`: Latitude/Longitude coordinates

@@ -108,9 +108,20 @@ An **"Exact date" checkbox** (in both the event time and source publication edit
 - **Creation of a source** (`eventIsCreationOfSource`): needs no source of its own, but may cite others. Has an ISBN, or "No ISBN available", and authors.
 - **Everything else**: requires at least one source.
 
-Sources are becoming events that other events cite by searching for them (`claudePlans/17.SourcesAsEvents.md`). Source events are done; saved drafts and citations are next. Until then, other events still carry typed-in sources (`EventSource` above).
+Sources are becoming events that other events cite by searching for them (`claudePlans/17.SourcesAsEvents.md`). Source events and saved drafts are done; citations are next. Until then, other events still carry typed-in sources (`EventSource` above).
 
 **ISBN check:** 13 digits starting 978 or 979, or 10 characters, with a correct check digit. One implementation per tier, `npmfrontend/src/isbn/isbn.js` and `WebAPI/Validation/Isbn.cs`, both checked against `npmfrontend/tests/fixtures/isbnContract.json`. `Create` drops all three source fields from an event that isn't a source, and an ISBN that is given wins over the checkbox.
+
+### Drafts
+
+An unfinished event can be saved, valid or not, and resumed later (`claudePlans/17.SourcesAsEvents.md`). One per account, enforced by using the account's id as the primary key of `EventDraft`. Drafts are separate from `Events`, so they never show up in searches and no event rules apply.
+
+- **Private:** `DraftController` (`api/Draft`: get, `Content`, save, discard) only ever works on the signed-in account's draft.
+- **Never overwritten silently:** each save gets a new `Version`. A save names the version it may replace; otherwise the backend answers 409 with the existing draft, and the editor asks.
+- **Content** is the editor's state as JSON, written and read only by `Edit/draftContent.js`. New fields need a default for older drafts. A newly chosen image is stored next to it; an unchanged one is only referred to.
+- **Ends** on submit or discard, not on resume. Leaving the editor asks only about edits that aren't in the draft (`hasUnsavedEdits`).
+- **Edits of an existing event:** resuming says if the event got a newer revision after the draft was saved.
+- **UI:** "Save draft" in the editor and in the discard prompt; a "Resume draft" card (`DraftCard.jsx`) in the empty details panel. The card is a first experiment.
 
 ### Revision Tracking
 
@@ -176,6 +187,7 @@ DetailsSection/
     EditEvent.jsx           — Container + Submit/Cancel
     EditEventHeader.jsx     — Title + tags editing
     EditEventType.jsx       — Source creation checkbox
+    draftContent.js, useDraft.js — Saving and resuming a draft
     EditSourceFields.jsx    — ISBN and authors of a source event
     EditEventImage.jsx      — Image upload, Delete button on the preview
     EditEventTime.jsx       — Event's date range (uses EditDateRange)
