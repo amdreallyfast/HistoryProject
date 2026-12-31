@@ -1,3 +1,6 @@
+using Azure.Core.Cryptography;
+using Azure.Identity;
+using Azure.Security.KeyVault.Keys.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
@@ -26,20 +29,30 @@ internal static class AccountSetup
     public static readonly TimeSpan InactivityLimit = TimeSpan.FromDays(10);
     public static readonly TimeSpan AccessTokenLifetime = TimeSpan.FromHours(1);
 
-    public static IServiceCollection AddAccounts(this IServiceCollection services, IHostEnvironment environment)
+    public static IServiceCollection AddAccounts(this IServiceCollection services, IHostEnvironment environment, IConfiguration config)
     {
         // Tokens are encrypted with these keys. In the database they survive redeployments;
-        // losing them would sign everyone out.
-        services.AddDataProtection()
+        // losing them would sign everyone out and lose the 2FA keys.
+        var dataProtection = services.AddDataProtection()
             .SetApplicationName("HistoryProject")
             .PersistKeysToDbContext<HistoryProjectDbContext>();
 
-        // Encrypted with a key that is not in the database. See SecretCipher.
+        // Locked with a key that is not in the database. See LoginSecrets.
         services.AddSingleton<SecretCipher>();
-        services.AddOptions<KeyManagementOptions>().Configure<SecretCipher>((options, cipher) =>
+        services.AddSingleton<LoginSecrets>();
+        if (config[LoginSecrets.VaultKeySetting] is { Length: > 0 } vaultKey)
         {
-            if (cipher.IsOn) options.XmlEncryptor = new KeyRingEncryptor(cipher);
-        });
+            // No password: Azure gives the App Service its identity.
+            dataProtection.ProtectKeysWithAzureKeyVault(vaultKey, _ => new VaultKeyResolver(
+                new KeyResolver(new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned))));
+        }
+        else
+        {
+            services.AddOptions<KeyManagementOptions>().Configure<SecretCipher>((options, cipher) =>
+            {
+                if (cipher.IsOn) options.XmlEncryptor = new KeyRingEncryptor(cipher);
+            });
+        }
 
         services.AddAuthentication(IdentityConstants.BearerScheme)
             .AddBearerToken(IdentityConstants.BearerScheme, options =>

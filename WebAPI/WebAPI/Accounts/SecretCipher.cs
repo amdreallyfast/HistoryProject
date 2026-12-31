@@ -3,6 +3,8 @@ using System.Text;
 
 namespace WebAPI.Accounts;
 
+// The old way, replaced by a Key Vault key (LoginSecrets). To be removed once no server uses it.
+//
 // Encrypts what must not be readable in the database: 2FA keys, recovery codes, and the keys that
 // encrypt login tokens (claudePlans/15, D8). The key is the Account:EncryptionKey setting, so a
 // copy of the database is not enough to sign in.
@@ -23,7 +25,7 @@ internal class SecretCipher
         var setting = config["Account:EncryptionKey"];
         if (string.IsNullOrEmpty(setting))
         {
-            Problem = "Login secrets are not encrypted: this server has no Account__EncryptionKey setting.";
+            Problem = "Login secrets are not encrypted: this server has no Account__KeyVaultKey setting.";
             return;
         }
         if (setting.Length < MinKeyLength)

@@ -100,7 +100,7 @@ namespace WebAPI.Tests
         [TestMethod]
         public async Task AMissingOrShortKey_WarnsTheAdmin_AndBlocksProductionSetup()
         {
-            foreach (var (key, problem) in new[] { (null, "has no Account__EncryptionKey"), ("short", "shorter than 32") })
+            foreach (var (key, problem) in new[] { (null, "has no Account__KeyVaultKey"), ("short", "shorter than 32") })
             {
                 Restart(key, database: new());
                 await SetupAsync(client);
