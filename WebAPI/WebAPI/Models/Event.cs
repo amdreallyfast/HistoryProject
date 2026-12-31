@@ -92,8 +92,12 @@ namespace WebAPI.Models
         [AllowNull]
         public List<EventLocation>? Region { get; set; }
 
-        [Required]
-        public List<EventSource> Sources { get; set; } = default!;
+        // The sources this event relies on, each an event itself (claudePlans/17).
+        public List<EventCitation>? Citations { get; set; }
+
+        // Sources as they were typed in before Citations. Kept for old revisions and shown as "not
+        // linked"; Create accepts none.
+        public List<EventSource>? Sources { get; set; }
 
         //public Event()
         //{

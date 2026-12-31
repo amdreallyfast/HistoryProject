@@ -8,7 +8,6 @@ import { EVENT_LIST } from './fixtures/apiRoutes'
 
 const submit = (page: Page) => page.getByTestId('submit-event-button')
 const blocked = (page: Page) => page.getByTestId('submit-blocked')
-const card = (page: Page) => page.getByTestId('source-card')
 const sourcesSection = (page: Page) => page.getByTestId('edit-sources-section')
 const eventDate = (page: Page, bound: 'earliest' | 'latest', part: number) =>
   page.getByTestId(`event-${bound}-subsection`).getByRole('textbox').nth(part)
@@ -80,30 +79,8 @@ test('a missing tag blocks Submit', async ({ page }) => {
 
 test('an event needs at least one source', async ({ page }) => {
   await page.getByLabel('This event is the creation of a record').uncheck()
-  await page.getByRole('button', { name: 'Delete source' }).click()
+  await page.getByRole('button', { name: 'Remove source' }).click()
   await expect(page.getByText('Must have at least one source')).toBeVisible()
   await expect(sourcesSection(page)).toHaveClass(/edit-section-invalid/)
   await expect(submit(page)).toBeDisabled()
-})
-
-test('a source written before the event is red: its latest date, its card and the section', async ({ page }) => {
-  await page.getByTestId('add-source-button').click()
-  const added = card(page).nth(1)
-  await added.getByLabel('Source title').fill('Too early')
-  const years = added.getByPlaceholder('YYYY', { exact: true })
-  await years.nth(0).fill('40')
-  await years.nth(1).fill('50')
-
-  await expect(added.getByTestId('source-before-event-error')).toBeVisible()
-  await isRed(years.nth(1))
-  await notRed(years.nth(0))
-  await expect(added).toHaveClass(/card-invalid/)
-  await expect(card(page).nth(0)).not.toHaveClass(/card-invalid/) // the good source stays plain
-  await expect(sourcesSection(page)).toHaveClass(/edit-section-invalid/)
-  await expect(submit(page)).toBeDisabled()
-
-  // Editing the EVENT's date fixes it too.
-  await eventDate(page, 'earliest', 0).fill('45')
-  await expect(added).not.toHaveClass(/card-invalid/)
-  await expect(submit(page)).toBeEnabled()
 })

@@ -351,6 +351,37 @@ namespace WebAPI.Migrations
                     b.ToTable("Events");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.EventCitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EventRevisionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SourceRevision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Where")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventRevisionId");
+
+                    b.HasIndex("SourceEventId");
+
+                    b.ToTable("Citations");
+                });
+
             modelBuilder.Entity("WebAPI.Models.EventDraft", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -623,6 +654,15 @@ namespace WebAPI.Migrations
                     b.Navigation("SpecificLocation");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.EventCitation", b =>
+                {
+                    b.HasOne("WebAPI.Models.Event", null)
+                        .WithMany("Citations")
+                        .HasForeignKey("EventRevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WebAPI.Models.EventDraft", b =>
                 {
                     b.HasOne("WebAPI.Models.AppUser", null)
@@ -664,6 +704,8 @@ namespace WebAPI.Migrations
 
             modelBuilder.Entity("WebAPI.Models.Event", b =>
                 {
+                    b.Navigation("Citations");
+
                     b.Navigation("Region");
 
                     b.Navigation("SourceAuthors");

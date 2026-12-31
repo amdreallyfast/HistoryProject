@@ -53,6 +53,15 @@ namespace WebAPI.Models
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Cascade);
 
+            modelBuilder.Entity<Event>()
+                .HasMany(e => e.Citations)
+                .WithOne()
+                .HasForeignKey("EventRevisionId")
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+            // "Which events cite this source?"
+            modelBuilder.Entity<EventCitation>().HasIndex(c => c.SourceEventId);
+
             // A draft is private to its account and goes with it.
             modelBuilder.Entity<EventDraft>()
                 .HasOne<AppUser>()
@@ -85,6 +94,8 @@ namespace WebAPI.Models
         public DbSet<EventSourceAuthor> SourceAuthors { get; set; } = default!;
 
         public DbSet<EventSourceCreator> SourceCreators { get; set; } = default!;
+
+        public DbSet<EventCitation> Citations { get; set; } = default!;
 
         public DbSet<EventDraft> Drafts { get; set; } = default!;
 

@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest"
-import { dateRangeProblems, hasField, messagesIn, sourceProblems, validateEdit } from "./editValidation"
+import { dateRangeProblems, hasField, messagesIn, validateEdit } from "./editValidation"
 
 const range = (eY, eM, eD, lY, lM, lD) => ({
   earliestYear: eY, earliestMonth: eM, earliestDay: eD, latestYear: lY, latestMonth: lM, latestDay: lD,
 })
-const goodSource = { title: "Chronicle", publicationTime: range("1070", null, null, "1080", null, null), authors: [] }
+const cite = (sourceEventId, year) => ({ sourceEventId, whereInSource: "", source: { title: "Chronicle", authors: [], eventTime: range(year, null, null, year, null, null) } })
 const goodEvent = {
   title: "Hastings", tags: ["battle"], summary: "A battle.",
   eventTime: range("1066", "10", "14", "1066", "10", "15"),
   primaryLoc: { lat: 50.9, long: 0.5 }, regionValid: true,
 }
-const check = (event = {}, sources = { a: goodSource }) => validateEdit({ ...goodEvent, ...event }, sources)
+const check = (event = {}, citations = [cite("a", "1070")]) => validateEdit({ ...goodEvent, ...event, citations })
 
 describe("validateEdit", () => {
   it("finds nothing wrong with a complete event", () => {
@@ -34,10 +34,10 @@ describe("validateEdit", () => {
     expect(check({ primaryLoc: { lat: 0, long: 0 } })).toEqual([])
   })
   it("requires at least one source", () => {
-    expect(check({}, {})).toMatchObject([{ section: "sources", message: "Must have at least one source" }])
+    expect(check({}, [])).toMatchObject([{ section: "sources", message: "Must have at least one source" }])
   })
   it("lets the creation of a source stand without a source", () => {
-    expect(check({ eventIsCreationOfSource: true, isbn: "9780306406157" }, {})).toEqual([])
+    expect(check({ eventIsCreationOfSource: true, isbn: "9780306406157" }, [])).toEqual([])
   })
   it.each([
     [{ isbn: null }, 1],
@@ -55,8 +55,11 @@ describe("validateEdit", () => {
     expect(check({ eventIsCreationOfSource: false, isbn: "nonsense" })).toEqual([])
   })
   it("ties a source's problem to that source", () => {
-    expect(check({}, { a: goodSource, b: { ...goodSource, title: null } }))
-      .toMatchObject([{ section: "sources", sourceId: "b", fields: ["title"] }])
+    expect(check({}, [cite("a", "1070"), cite("b", "1050"), { sourceEventId: "c", source: null }]))
+      .toMatchObject([{ section: "sources", sourceId: "b", slot: "beforeEvent" }, { sourceId: "c", slot: "missing" }])
+  })
+  it("lets a source cite an older one, as an edition does its original", () => {
+    expect(check({ eventIsCreationOfSource: true, noIsbnAvailable: true }, [cite("a", "1050")])).toEqual([])
   })
 })
 
@@ -86,12 +89,5 @@ describe("dateRangeProblems", () => {
     const problems = dateRangeProblems(range("1066", "13", null, "1066", "13", null))
     expect(problems).toHaveLength(1)
     expect(problems[0].fields).toEqual(["earliestMonth", "latestMonth"])
-  })
-})
-
-describe("sourceProblems", () => {
-  it("marks the latest date of a source written before the event", () => {
-    const problems = sourceProblems({ ...goodSource, publicationTime: range("1040", null, null, "1050", null, null) }, goodEvent.eventTime)
-    expect(problems).toMatchObject([{ slot: "beforeEvent", fields: ["latestYear", "latestMonth", "latestDay"] }])
   })
 })

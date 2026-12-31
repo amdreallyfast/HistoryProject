@@ -66,9 +66,7 @@ The globe canvas fills the window; the other sections are glass panels floating 
 
 Redux Toolkit slices in `src/AppState/`:
 - `stateSliceEvent`: All events collection and selected event tracking (`eventReducer`)
-- `stateSliceEditEvent`: Edit mode state for event modifications (`editEventReducer`)
-- `stateSliceEditSources`: Source document editing state (`editSourcesReducer`)
-- `stateSliceEditSourceAuthors`: Author editing state (`editSourceAuthorsReducer`)
+- `stateSliceEditEvent`: Edit mode state for event modifications, including its citations (`editEventReducer`)
 - `stateSliceMouseInfo`: Mouse position, raycasting intersections, hover states (`mouseInfoReducer`)
 - `stateSliceSelectedEvent`: Selected event state for Display components (`selectedEventReducer`)
 - `stateSliceAccount`: Who is signed in and which account window is open (`accountReducer`)
@@ -107,13 +105,13 @@ Playwright tests assert behavior but can't show the mouse cursor or what a perso
 - `DisplayEvent`: Read-only view of selected event (components in `Display/`)
 - `EditEvent`: Full edit interface with sub-components for time, region, sources, etc. (components in `Edit/`)
 
-App starts in display mode. Editing copies selected event into edit slices. Submit creates a new revision.
+App starts in display mode. Editing copies selected event into the edit slice. Submit creates a new revision.
 
 ## Backend Architecture (`WebAPI/`)
 
 ### API Controllers
 - `HistoricalEventController` at route `api/HistoricalEvent/`
-- Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
+- Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `SearchSources`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
 - Returns `Event` objects with eager-loaded related entities (Tags, EventImage, SpecificLocation, Region, Sources with Authors)
 - Reading is public. `Create` and `Update` need a login with 2FA (Development: 2FA not needed), `Delete` also an admin
 - `AccountController` at `api/Account/`: login, renewal, 2FA, one-time account creation, password change. Login secrets are encrypted in the database with keys locked by an Azure Key Vault key, the `Account:KeyVaultKey` setting (not needed locally; `claudePlans/16.RotatingCredentials.md`). Locally, sign in as `dev@localhost` / `local-development` (created at startup, Development only). See DESIGN.md "Accounts" and `claudePlans/15.AccountSystem.md`
@@ -122,7 +120,8 @@ App starts in display mode. Editing copies selected event into edit slices. Subm
 - `Event`: Core entity with Id, EventId (shared across revisions), Revision, Title, Summary, time bounds (LB/UB Year/Month/Day/Hour/Min), SpecificLocation, Region, Sources, Tags, EventImage
 - `EventSourceCreator`: an author of the source, on a "creation of source" event (with `Event.ISBN` and `Event.NoIsbnAvailable`)
 - `EventDraft`: an account's one unfinished event, as the editor's JSON (`DraftController` at `api/Draft`; DESIGN.md "Drafts")
-- `EventSource`: ISBN, Title, Where (location in source), Authors, publication time bounds
+- `EventCitation`: one event citing another that is the creation of a source (`SourceEventId`, `Where`). The only way to source an event; rules in `Validation/Citations.cs`, DESIGN.md "Citations"
+- `EventSource`: a source typed in before citations existed. Kept with old revisions; `Create` accepts none
 - `EventSourceAuthor`: Author name
 - `EventLocation`: Latitude/Longitude coordinates
 - `EventImage`: Image binary data

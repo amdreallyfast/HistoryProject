@@ -1,4 +1,5 @@
-﻿using System.Security.Claims;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -18,12 +19,14 @@ namespace WebAPI.Controllers
     {
         private readonly HistoryProjectDbContext dbContext;
         private readonly IWebHostEnvironment webHostEnvironment;
+        private readonly Citations citations;
         private string uploadedFilePath = string.Empty;
 
         public HistoricalEventController(HistoryProjectDbContext dbContext, IWebHostEnvironment webHostEnvironment)
         {
             this.dbContext = dbContext;
             this.webHostEnvironment = webHostEnvironment;
+            citations = new Citations(dbContext);
         }
 
         [Route("GetLatestRevision/{eventId}")]
@@ -37,8 +40,9 @@ namespace WebAPI.Controllers
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.SourceAuthors)
+                .Include(x => x.Citations)
                 .Include(x => x.Region)
-                .Include(x => x.Sources)
+                .Include(x => x.Sources!)
                     .ThenInclude(source => source.Authors)
                 .FirstOrDefaultAsync();
             if (latestEvent == null)
@@ -46,7 +50,7 @@ namespace WebAPI.Controllers
                 return NotFound($"Unknown HistoricalEvent Id: '{eventId}'");
             }
 
-            //var dto = latestEvent.ToDto();
+            await citations.AttachSourcesAsync([latestEvent]);
             return Ok(latestEvent);
         }
 
@@ -65,8 +69,9 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.SourceAuthors)
+                .Include(x => x.Citations)
                 .Include(x => x.Region)
-                .Include(x => x.Sources)
+                .Include(x => x.Sources!)
                     .ThenInclude(source => source.Authors)
                 .AsNoTracking()
                 .ToListAsync();
@@ -76,6 +81,7 @@ namespace WebAPI.Controllers
             }
 
             await AttachImageIdStubs(eventRevisions);
+            await citations.AttachSourcesAsync(eventRevisions);
 
             //List<EventDto> dtos = eventRevisions.Select(x => x.ToDto()).ToList();
             return Ok(eventRevisions);
@@ -145,8 +151,9 @@ namespace WebAPI.Controllers
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.SourceAuthors)
+                .Include(x => x.Citations)
                 .Include(x => x.Region)
-                .Include(x => x.Sources)
+                .Include(x => x.Sources!)
                     .ThenInclude(source => source.Authors)
                 .FirstOrDefaultAsync();
             if (specificRevision == null)
@@ -154,7 +161,7 @@ namespace WebAPI.Controllers
                 return NotFound($"Unknown HistoricalEvent Id and revision: eventID: '{eventId}', revision: '{revision}'");
             }
 
-            //var dto = specificRevision.ToDto();
+            await citations.AttachSourcesAsync([specificRevision]);
             return Ok(specificRevision);
         }
 
@@ -181,12 +188,14 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.SourceAuthors)
+                .Include(x => x.Citations)
                 .Include(x => x.Region)
-                .Include(x => x.Sources)
+                .Include(x => x.Sources!)
                     .ThenInclude(source => source.Authors)
                 .AsNoTracking()
                 .ToListAsync();
             await AttachImageIdStubs(latestRevisions);
+            await citations.AttachSourcesAsync(latestRevisions);
             return Ok(latestRevisions);
         }
 
@@ -223,14 +232,22 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.SourceAuthors)
+                .Include(x => x.Citations)
                 .Include(x => x.Region)
-                .Include(x => x.Sources)
+                .Include(x => x.Sources!)
                     .ThenInclude(source => source.Authors)
                 .AsNoTracking()
                 .ToListAsync();
             await AttachImageIdStubs(picked);
+            await citations.AttachSourcesAsync(picked);
             return Ok(picked);
         }
+
+        // Source events to cite, by title, author or ISBN (claudePlans/17).
+        [Route("SearchSources")]
+        [HttpGet]
+        public async Task<ActionResult<List<CitedSource>>> SearchSources([MaxLength(256)] string? text)
+            => Ok(await citations.SearchAsync(text));
 
         [Route("GetEventOfTheDay")]
         [HttpGet]
@@ -250,8 +267,9 @@ namespace WebAPI.Controllers
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.SourceAuthors)
+                .Include(x => x.Citations)
                 .Include(x => x.Region)
-                .Include(x => x.Sources)
+                .Include(x => x.Sources!)
                     .ThenInclude(source => source.Authors)
                 .FirstOrDefaultAsync();
 
@@ -288,7 +306,8 @@ namespace WebAPI.Controllers
 
             // The client is untrusted: every rule the UI enforces is re-enforced here before
             // anything is persisted. See EventValidation for what is checked and why.
-            var validationError = EventValidation.Validate(e);
+            var validationError = EventValidation.Validate(e)
+                ?? await citations.PrepareAsync(e);
             if (validationError is not null)
             {
                 return UnprocessableEntity(validationError);
@@ -483,6 +502,11 @@ namespace WebAPI.Controllers
                     "Delete is only available in the development/test environment.");
             }
 
+            if (await citations.WasEverCitedAsync(eventId))
+            {
+                return Conflict("Other events cite this event as their source, so it can't be deleted.");
+            }
+
             // Hard-delete the ENTIRE event: every revision of this EventId plus its owned
             // children. Load the full graph so the owned rows are tracked and removed explicitly —
             // the Region locations and Sources hold NO ACTION FKs to the Event, so removing the
@@ -493,8 +517,9 @@ namespace WebAPI.Controllers
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
                 .Include(x => x.SourceAuthors)
+                .Include(x => x.Citations)
                 .Include(x => x.Region)
-                .Include(x => x.Sources)
+                .Include(x => x.Sources!)
                     .ThenInclude(source => source.Authors)
                 .ToListAsync();
             if (revisions.Count == 0)

@@ -21,7 +21,8 @@ const initialState = {
     latestMonth: null,
     latestDay: null,
   },
-  sources: [],
+  citations: [],
+  sources: [],  // typed in before citations existed
   revisionAuthor: "",
   primaryLoc: null,
   regionBoundaries: [],
@@ -48,6 +49,7 @@ export const stateSliceSelectedEvent = createSlice({
         imageId: action.payload.imageId ?? null,
         summary: action.payload.summary || null,
         eventTime: action.payload.eventTime || initialState.eventTime,
+        citations: action.payload.citations || [],
         sources: action.payload.sources || [],
         primaryLoc: action.payload.primaryLoc || null,
         regionBoundaries: action.payload.regionBoundaries || [],

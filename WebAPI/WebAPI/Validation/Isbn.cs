@@ -25,5 +25,18 @@ namespace WebAPI.Validation
             }
             return false;
         }
+
+        // The same book's 10 and 13 character ISBNs (979 ones have no short form), or nothing if
+        // the text isn't an ISBN.
+        public static List<string> EquivalentForms(string? isbn)
+        {
+            var s = Normalize(isbn);
+            if (!IsValid(s)) return [];
+            if (s.StartsWith("979") && s.Length == 13) return [s];
+
+            var core = s.Length == 13 ? s[3..12] : s[..9];
+            return [.. "0123456789X".Select(c => core + c).Where(IsValid),
+                    .. "0123456789".Select(c => "978" + core + c).Where(IsValid)];
+        }
     }
 }

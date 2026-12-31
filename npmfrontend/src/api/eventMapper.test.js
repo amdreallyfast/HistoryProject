@@ -146,3 +146,21 @@ describe("frontendToBackend normalizes region winding", () => {
     expect(frontendToBackend(eventWith([{ lat: 1, long: 2 }, { lat: 3, long: 4 }])).Region).toEqual([])
   })
 })
+
+describe("citations", () => {
+  it("are read in order with their source, and sent as links only", () => {
+    const Source = { EventId: "s1", Revision: 3, Title: "Lives", ISBN: null, Authors: ["Suetonius"], LBYear: 121, UBYear: 122 }
+    const { citations } = backendToFrontend({ Citations: [
+      { SourceEventId: "s2", Where: null, OrderIndex: 1, Source: null },
+      { SourceEventId: "s1", Where: "ch. 3", OrderIndex: 0, Source },
+    ] })
+    expect(citations).toMatchObject([
+      { sourceEventId: "s1", whereInSource: "ch. 3", source: { eventId: "s1", title: "Lives", authors: ["Suetonius"], eventTime: { earliestYear: "121", latestYear: "122" } } },
+      { sourceEventId: "s2", whereInSource: "", source: null },
+    ])
+    expect(frontendToBackend({ citations }).Citations).toEqual([
+      { SourceEventId: "s1", Where: "ch. 3", OrderIndex: 0 },
+      { SourceEventId: "s2", Where: null, OrderIndex: 1 },
+    ])
+  })
+})

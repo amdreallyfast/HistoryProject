@@ -49,8 +49,8 @@ export function useSaveDraft() {
   const [conflict, setConflict] = useState(null)
 
   const save = (then, replaces) => run(async () => {
-    const { editEventReducer: editState, editSources } = store.getState()
-    const content = draftContent(editState, editSources)
+    const { editEventReducer: editState } = store.getState()
+    const content = draftContent(editState)
     const imageDataUrl = editState.imageDataUrl ?? null
     try {
       const saved = await saveDraft({
@@ -93,11 +93,13 @@ export function useStoredDraft() {
   const draftKey = useDraftKey()
   const { busy, error, run } = useDraftRequest()
 
-  const resume = () => run(async () => {
+  // `citation` is a source entered for the draft, to add to it.
+  const resume = (citation) => run(async () => {
     const stored = await getDraft()
     const imageDataUrl = imageBinaryToDataUrl(stored.ImageBinary)
     reduxDispatch(editEventStateActions.resumeDraft({
       ...parseDraftContent(stored.Content),
+      citation,
       imageDataUrl,
       draft: {
         version: stored.Version,

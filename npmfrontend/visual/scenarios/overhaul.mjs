@@ -5,7 +5,7 @@
 //   1-auto.png     blur chosen automatically (off under Xvfb's software renderer)
 //   2-blur-on.png  ?blur=on, cursor resting on the details panel (its focused, more opaque look)
 //   3-edit.png     the same event in edit mode (blur on)
-//   4-errors.png, 5-source-errors.png   a bad month and a source with no year
+//   4-errors.png, 5-source-errors.png   a bad month and a source dated before the event
 //   6-discard-prompt.png   the X with unsaved changes
 // Checks: the canvas fills the screen, the three panels are present, the timeline stacks the
 // overlapping events into 3 rows, and the selected event is ringed on the timeline.
@@ -21,7 +21,7 @@ const NAMES = [
   ['The new one', 1901, 1945],
 ]
 const events = NAMES.map(([Title, LBYear, UBYear], i) => ({
-  ...base, Title, LBYear, UBYear,
+  ...base, Title, LBYear, UBYear, EventIsCreationOfSource: false,
   Id: `00000000-0000-0000-0000-0000000000${10 + i}`,
   EventId: `10000000-0000-0000-0000-0000000000${10 + i}`,
 }))
@@ -81,7 +81,9 @@ try {
 
   // A bad month and a source dated before the event: red field, card and sections.
   await page.getByTestId('event-earliest-subsection').getByRole('textbox').nth(1).fill('13')
-  await page.getByTestId('source-earliest-subsection').getByRole('textbox').nth(0).fill('')
+  for (const bound of ['earliest', 'latest']) {
+    await page.getByTestId(`event-${bound}-subsection`).getByRole('textbox').nth(0).fill('2010') // its source is from 2000
+  }
   await page.waitForTimeout(300)
   shots.push(capture.screen('4-errors'))
   await page.getByTestId('edit-sources-section').scrollIntoViewIfNeeded()

@@ -19,20 +19,6 @@ function exactEvent() {
   return e
 }
 
-// Exact event that also carries a source with an exact publication date (700 == 700).
-function exactEventWithSource() {
-  const e = exactEvent()
-  e.Sources = [{
-    Title: 'Exact Source',
-    ISBN: null,
-    Where: null,
-    PublicationLBYear: 700, PublicationLBMonth: null, PublicationLBDay: null,
-    PublicationUBYear: 700, PublicationUBMonth: null, PublicationUBDay: null,
-    Authors: [],
-  }]
-  return e
-}
-
 function mockGetFirst100(page, events) {
   return page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(events) })
@@ -109,13 +95,4 @@ test('checking "Exact date" persists begin==end on submit (year-only partial dat
   expect(createBody.UBMonth).toBeNull()
   expect(createBody.LBDay).toBeNull()
   expect(createBody.UBDay).toBeNull()
-})
-
-test('source publication opens in exact mode when begin == end', async ({ page }) => {
-  await mockGetFirst100(page, [exactEventWithSource()])
-  await page.goto('/')
-  await openEditMode(page)
-
-  await expect(page.getByTestId('source-exact-date-checkbox')).toBeChecked()
-  await expect(page.getByTestId('source-latest-subsection')).toHaveCount(0)
 })

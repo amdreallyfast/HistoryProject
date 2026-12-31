@@ -10,13 +10,14 @@ import { EditEventSummary } from "./EditEventSummary";
 import { EditEventSources } from "./EditEventSources";
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent";
 import { eventStateActions } from "../../AppState/stateSliceEvent";
+import { selectedEventStateActions } from "../../AppState/stateSliceSelectedEvent";
 import { selectEvent } from "../../AppState/selectEvent";
 import { getLatestRevisions } from "../../AppState/getLatestRevisions";
 import { createEvent, getAllRevisions } from "../../api/historyEventApi";
 import { LoginEndedError } from "../../api/loginTokens";
 import { accountStateActions } from "../../AppState/stateSliceAccount";
 import { eventImageQueryKey } from "../../api/useEventImageDataUrl";
-import { frontendToBackend, backendToFrontend } from "../../api/eventMapper";
+import { frontendToBackend, backendToFrontend, eventToCitedSource } from "../../api/eventMapper";
 import { PanelHeader } from "../PanelHeader";
 import { DiscardPrompt } from "./DiscardPrompt";
 import { ReplaceDraftPrompt } from "./ReplaceDraftPrompt";
@@ -31,7 +32,6 @@ export function EditEvent() {
   const queryClient = useQueryClient()
   const editState = useSelector((state) => state.editEventReducer)
   const allEvents = useSelector((state) => state.eventReducer.allEvents)
-  const editSources = useSelector((state) => state.editSources)
   // Shown read-only. The server stores the signed-in name whatever is sent. Empty only while
   // the login has ended and the sign-in window is open over the editor.
   const revisionAuthor = useSelector((state) => state.accountReducer.account?.displayName ?? "")
@@ -63,18 +63,6 @@ export function EditEvent() {
       }
     })
 
-    // Reassemble sources from editSources slice (keyed object -> array)
-    let sourcesArray = Object.keys(editSources).map(editId => {
-      let src = editSources[editId]
-      return {
-        title: src.title,
-        isbn: src.isbn,
-        whereInSource: src.whereInSource,
-        publicationTime: { ...src.publicationTime },
-        authors: src.authors || [],
-      }
-    })
-
     // Build the new revision (stored in allEvents with just lat/long)
     let newEvent = {
       eventId: editState.eventId,
@@ -99,7 +87,7 @@ export function EditEvent() {
         lat: rb.lat,
         long: rb.long,
       })),
-      sources: sourcesArray,
+      citations: editState.citations,
     }
 
     // Confirm with the backend BEFORE committing to local state. Keep the edit panel open
@@ -153,8 +141,23 @@ export function EditEvent() {
       selectEvent(reduxDispatch, newEvent)
       queryClient.invalidateQueries({ queryKey: ["revisions", newEvent.eventId] })
     }
+    // Sources can now be found by the search, and show what this revision says.
+    queryClient.invalidateQueries({ queryKey: ["sources"] })
     reduxDispatch(editEventStateActions.endEditMode())
+    if (editState.sourceForDraft && newEvent.eventIsCreationOfSource) {
+      reduxDispatch(editEventStateActions.offerReturnToDraft({
+        title: editState.sourceForDraft.title,
+        citation: { sourceEventId: newEvent.eventId, whereInSource: "", source: eventToCitedSource(newEvent) },
+      }))
+    }
   }
+
+  // A source that isn't in the search: keep this event as the draft, and enter the source first.
+  const onEnterNewSource = () => drafts.save(() => {
+    reduxDispatch(eventStateActions.setSelectedEvent(null))
+    reduxDispatch(selectedEventStateActions.clear())
+    reduxDispatch(editEventStateActions.prepareNewEvent({ sourceForDraft: { title: editState.title } }))
+  })
 
   // Cancel and the X: leave the editor, asking first only if something would be lost.
   const onLeaveClick = () => {
@@ -176,6 +179,12 @@ export function EditEvent() {
         disabled={submitting || drafts.saving}
       />
 
+      {editState.sourceForDraft && (
+        <p data-testid="source-for-draft" role="status" className="m-0 border-b border-white/[0.08] bg-white/[0.04] px-[18px] py-2 text-xs text-ink-soft">
+          {`A source for your draft "${editState.sourceForDraft.title || "Untitled"}". You can return to the draft after submitting this.`}
+        </p>
+      )}
+
       {draft?.newerRevision && (
         <p data-testid="draft-newer-revision" role="status" className="m-0 border-b border-white/[0.08] bg-white/[0.04] px-[18px] py-2 text-xs text-ink-soft">
           {`${draft.newerRevision.RevisionAuthor} submitted revision ${draft.newerRevision.Revision} of this event after you saved this draft. Submitting replaces what it shows with yours.`}
@@ -189,7 +198,7 @@ export function EditEvent() {
         <EditEventTime />
         <EditEventRegion />
         <EditEventSummary />
-        <EditEventSources />
+        <EditEventSources onEnterNewSource={onEnterNewSource} saving={drafts.saving} />
       </div>
 
       {/* Inline error when the backend rejects the submit (panel stays open to retry). */}

@@ -109,50 +109,6 @@ namespace WebAPI.Tests
             await AssertOk(e);
         }
 
-        [TestMethod]
-        public async Task Create_SourcePublicationMonthOutOfRange_Returns422()
-        {
-            var e = TestSupport.ValidEvent(null);
-            e.Sources = new List<EventSource>
-            {
-                new() { Id = Guid.NewGuid(), Title = "Annals", PublicationLBMonth = 13 },
-            };
-
-            await Assert422(e, "Earliest publication month");
-        }
-
-        // The message must name which source, since an event can carry many.
-        [TestMethod]
-        public async Task Create_SourceDateError_NamesTheSource()
-        {
-            var e = TestSupport.ValidEvent(null);
-            e.Sources = new List<EventSource>
-            {
-                new() { Id = Guid.NewGuid(), Title = "Fine Source" },
-                new() { Id = Guid.NewGuid(), Title = "Broken Source", PublicationUBDay = 99 },
-            };
-
-            await Assert422(e, "Broken Source");
-        }
-
-        [TestMethod]
-        public async Task Create_SourceInvertedPublicationYears_Returns422()
-        {
-            var e = TestSupport.ValidEvent(null);
-            e.Sources = new List<EventSource>
-            {
-                new()
-                {
-                    Id = Guid.NewGuid(),
-                    Title = "Backwards",
-                    PublicationLBYear = 1200,
-                    PublicationUBYear = 1100,
-                },
-            };
-
-            await Assert422(e, "cannot be after");
-        }
-
         // Per-month validity is explicitly out of scope — pinned so that if the JulianCalendar
         // work later closes it, this test fails and is updated deliberately rather than by
         // accident.

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSelector } from "react-redux"
 import { useDraftSummary, useStoredDraft } from "./Edit/useDraft"
 import { formatSavedTime } from "./formatSavedTime"
 
@@ -7,6 +8,8 @@ import { formatSavedTime } from "./formatSavedTime"
 export function DraftCard() {
   const { data: draft, isError, refetch } = useDraftSummary()
   const { busy, error, resume, discard } = useStoredDraft()
+  // Entered for this draft just now, if any (see ReturnToDraft).
+  const waitingSource = useSelector((state) => state.editEventReducer.returnToDraft?.citation)
   const [confirming, setConfirming] = useState(false)
 
   if (isError) {
@@ -39,7 +42,7 @@ export function DraftCard() {
       ) : (
         <div className="flex justify-end gap-2">
           <button className="btn-quiet" onClick={() => setConfirming(true)} disabled={busy}>Discard</button>
-          <button className="btn-primary" onClick={resume} disabled={busy}>{busy ? "Loading…" : "Resume draft"}</button>
+          <button className="btn-primary" onClick={() => resume(waitingSource)} disabled={busy}>{busy ? "Loading…" : "Resume draft"}</button>
         </div>
       )}
     </div>
