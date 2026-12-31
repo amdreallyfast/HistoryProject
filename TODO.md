@@ -244,7 +244,7 @@ Small buttons, labels and visual fixes in the details panel. Mostly `[simple]`; 
   - **Collapsible/auto-hiding panels and a slim timeline** until the timeline is real, giving the globe the space.
   - Open questions: accent color; how strong the blur is on the dev VM (software rendering, see the region-drag item) vs. a real GPU; whether to do it in one pass or panel by panel; whether a component library (e.g. Headless UI / Radix + Tailwind) is worth adopting for controls. Cross-ref the revision card-stack and "ghost revision card" discussions, and "Invalid entries should be highlighted red", which should land in the new style.
 
-- [ ] `[simple]` **Account menu: don't close when the mouse slips off it.** Requested 2026-12-31. **Built 2026-12-31, waiting for the user's test.** "Sign out" is at the bottom of the menu, and overshooting it closes the whole menu (`Account/AccountToolbar.jsx`). Design approved by the user, all three together:
+- [x] `[simple]` **Account menu: don't close when the mouse slips off it.** **Done 2026-12-31 (PR #68), user-tested OK 2026-12-31.** Requested 2026-12-31. "Sign out" is at the bottom of the menu, and overshooting it closes the whole menu (`Account/AccountToolbar.jsx`). Design approved by the user, all three together:
   - **A click keeps it open:** after a click on the account bar, the menu stays until a click elsewhere, Esc, or another click on the bar.
   - **Hovering is forgiving:** if it was only hovered, the menu waits about half a second before closing.
   - **A margin around the menu:** an invisible border of about 20 pixels, also below "Sign out", still counts as being on it.
