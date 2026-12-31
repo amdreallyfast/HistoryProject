@@ -193,7 +193,12 @@ Guidance:
 - [ ] `[discussion]` **Add a text preview** (details TBD).
 
 - [ ] `[plan first]` **"Where" section: edit a pin's lat/long as text, and update the values while a pin is dragged.** Requested 2026-12-31; extends the older "direct coordinate editing for boundary points" item to every pin, including the event's primary one. Came up while entering the first production event: placing a pin at a known coordinate could only be done by dragging.
-  - **Edit:** in edit mode, clicking a coordinate in the "Where" list (`EditEventRegion.jsx`) turns it into lat and long inputs. Validate: both must be numbers, latitude -90 to 90, longitude -180 to 180; show the error inline and don't move the pin until both are valid. The pin, and the region if it is a boundary point, moves to the entered place. A click on a row already selects its pin, so decide how the two combine.
+  - **Edit** (interaction decided 2026-12-31). In edit mode, in the "Where" list (`EditEventRegion.jsx`):
+    - **Open:** clicking a pin's coordinates replaces them with two text boxes holding the current values, lat on the left and long on the right. Lat is focused with all its text highlighted, ready to type over.
+    - **Enter** applies both values to the pin and returns to the plain display. It does not submit the event. The pin moves, and the region with it if it is a boundary point.
+    - **Escape, or clicking anywhere else,** cancels and returns to the plain display with the old values. If anything had been changed, both boxes first glow red briefly to show that the edit was discarded. No "are you sure" prompt.
+    - **Validation on Enter:** both must be numbers, latitude -90 to 90, longitude -180 to 180. Suggested: if either is invalid, keep the boxes open, show the error inline and don't move the pin.
+    - Suggested details: moving between the two boxes (Tab or a click) is not "clicking elsewhere"; the click that opens the boxes also selects the pin, as a row click does today, but clicking inside the boxes must not deselect it.
   - **Live values:** the listed lat/long stays at its old value during a drag and only changes on release, because `EditPinMesh` commits to Redux on mouse up. That is deliberate: committing every frame re-ran ear-clipping and exhausted WebGL on weak hardware. So update the displayed text from the shared drag rotor (`sharedDragRotor`) without a Redux dispatch per frame. Dragging the whole region should update every row.
   - **Formats** (from the older item). Must support all three common standards:
     1. **Decimal Degrees (DD):** Current default. Decimal value, positive/negative sign, no symbols. Positive = North/East, negative = South/West.
