@@ -214,7 +214,7 @@ export const MouseHandler = () => {
       if (!editState.editModeOn && !editState.newEventAwaitingPlacement && clickedDisplayMesh) {
         let eid = leftMouseDown.intersection.mesh.userData.eventId
         if (eid) {
-          reduxDispatch(mouseStateActions.setPendingGlobeEventSelection(eid))
+          reduxDispatch(mouseStateActions.setPendingGlobeEventSelection({ eventId: eid }))
           reduxDispatch(mouseStateActions.resetLeftMouse())
           leftMouseDownRef.current = false
           return

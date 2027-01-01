@@ -135,11 +135,13 @@ export function chooseTicks(blocks, width) {
 }
 
 // An arc from one block to another that rises above the rows. Longer lines rise higher, and each
-// kind to its own height, so that two lines between the same events can be told apart.
+// kind to its own height, so that two lines between the same events can be told apart
+// and clicked, also when the events are close together.
 // `space` is the px above the rows.
-const KIND_HEIGHT = { tag: 0.6, support: 0.85, draws: 1 }
+const KIND_HEIGHT = { tag: { low: 0.2, high: 0.6 }, support: { low: 0.45, high: 0.85 }, draws: { low: 0.7, high: 1 } }
 export function linkPath(a, b, kind, space) {
-  const height = space * Math.min(KIND_HEIGHT[kind], 0.25 + Math.abs(b.x - a.x) / 500)
+  const { low, high } = KIND_HEIGHT[kind]
+  const height = space * Math.min(high, low + Math.abs(b.x - a.x) / 500)
   const top = space - height * 4 / 3
   return `M${a.x} ${a.y}C${a.x} ${top} ${b.x} ${top} ${b.x} ${b.y}`
 }

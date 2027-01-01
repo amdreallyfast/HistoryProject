@@ -2,8 +2,8 @@ import { test, expect, Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { EVENT_LIST } from './fixtures/apiRoutes'
 
-// The globe turns to an event's pin when the event is picked in the search results, or when the
-// "Where" heading is clicked.
+// The globe turns to an event's pin when the event is picked in the search results or on the
+// timeline, or opened as a source, or when the "Where" heading is clicked. Clicking it on the globe doesn't.
 
 const event = (id: string, title: string, Latitude: number, Longitude: number) => ({
   ...structuredClone(fixtureEvents[0]),
@@ -91,4 +91,20 @@ test('the Where heading brings the view back to the pin, in display and edit mod
   await lookAway(page)
   await page.getByTestId('where-heading').click()
   await expectView(page, ROME)
+})
+
+test('picking an event on the timeline centers its pin, also after discarding an edit', async ({ page }) => {
+  const block = (title: string) => page.getByTestId('timeline-block').and(page.getByRole('button', { name: title }))
+  await block('In New Haven').click()
+  await expectView(page, NEW_HAVEN)
+  await block('In Rome').click()
+  await expectView(page, ROME)
+
+  await page.getByTestId('edit-event-button').click()
+  await page.getByTestId('edit-event-title-input').fill('Changed')
+  await block('In New Haven').click()
+  await expect(page.getByTestId('discard-prompt')).toBeVisible()
+  await expectView(page, ROME)
+  await page.getByRole('button', { name: 'Discard' }).click()
+  await expectView(page, NEW_HAVEN)
 })

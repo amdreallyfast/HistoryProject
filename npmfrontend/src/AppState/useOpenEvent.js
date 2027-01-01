@@ -19,7 +19,7 @@ export function useOpenEvent() {
         reduxDispatch(eventStateActions.upsertEventRevisions({ eventId, revisions }))
       }
       // SearchSectionMain owns selecting an event: it asks first if an edit would be lost.
-      reduxDispatch(mouseStateActions.setPendingGlobeEventSelection(eventId))
+      reduxDispatch(mouseStateActions.setPendingGlobeEventSelection({ eventId, centerView: true }))
     } catch (err) {
       setError(err.message)
     }

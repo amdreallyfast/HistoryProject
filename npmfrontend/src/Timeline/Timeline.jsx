@@ -5,7 +5,7 @@ import { eventStateActions } from "../AppState/stateSliceEvent"
 import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
 import { selectedEventStateActions } from "../AppState/stateSliceSelectedEvent"
 import { highlightLine, linkStateActions, selectLinkView } from "../AppState/stateSliceLinks"
-import { LINK_STYLES, highlightForLink, tagLink, supportLink } from "../AppState/eventLinks"
+import { LINK_STYLES, highlightForLink, supportLink, tagLink } from "../AppState/eventLinks"
 import {
   WHOLE_VIEW, buildTimeScale, chooseTicks, clampView, eventSpan, formatTickYear, layoutBlocks, linkPath,
   unitToX, xToUnit, zoomView,
@@ -32,6 +32,22 @@ const lineName = (link, titleOf) => {
   const from = titleOf.get(link.from), to = titleOf.get(link.to)
   if (link.kind === tagLink) return `${link.tag}: ${from}, then ${to}`
   return `${to} ${link.kind === supportLink ? "is supported by" : "draws on"} ${from}`
+}
+
+// What the colors of the lines mean.
+function LineLegend() {
+  return (
+    <ul aria-label="Line colors" data-testid="timeline-legend" className="m-0 mr-2 flex list-none gap-3.5 whitespace-nowrap p-0 text-ink-muted">
+      {Object.entries(LINK_STYLES).map(([kind, { label, color, dash }]) => (
+        <li key={kind} className="flex items-center gap-1.5">
+          <svg aria-hidden="true" width="23" height="4">
+            <path d="M0 2H23" stroke={color} strokeWidth="2.5" strokeDasharray={dash?.join(" ")} />
+          </svg>
+          {label}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 // The width of an element, and the height of the window, kept up to date.
@@ -164,7 +180,7 @@ export function Timeline() {
   // deselect on second click, sphere-point conversion).
   const onEventClicked = (e, eventId) => {
     e.stopPropagation()
-    reduxDispatch(mouseStateActions.setPendingGlobeEventSelection(eventId))
+    reduxDispatch(mouseStateActions.setPendingGlobeEventSelection({ eventId, centerView: true }))
   }
   const onLineClicked = (e, link) => {
     e.stopPropagation()
@@ -195,15 +211,16 @@ export function Timeline() {
 
   return (
     <div ref={panelRef} className="flex h-full min-h-0 flex-col gap-1.5 text-left">
-      <div className="flex items-center gap-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="section-label">Timeline</span>
         {layout && (
           <>
-            <span className="ml-1.5 flex-1 text-ink-faint" data-testid="timeline-summary">
+            <span className="ml-1.5 flex-auto whitespace-nowrap text-ink-faint" data-testid="timeline-summary">
               {zoomed ? `${layout.blocks.length} of ${dated.length} events in view` : `${dated.length} events`}
               {untitled > 0 ? ` · ${untitled} without room for a title` : ""}
               {undated > 0 ? ` · ${undated} without a date` : ""}
             </span>
+            {hasLinks && <LineLegend />}
             <button type="button" className={toolClass} disabled={litUnits.length === 0} onClick={onFit}>Fit to highlighted</button>
             <button type="button" className={toolClass} disabled={!zoomed} onClick={() => setView(WHOLE_VIEW)}>Show all</button>
             <button type="button" className={toolClass} aria-label="Zoom timeline in" onClick={zoomButton(0.6)}>+</button>

@@ -16,7 +16,7 @@ export function DiscardPrompt({ drafts }) {
   const leave = () => {
     reduxDispatch(editEventStateActions.endEditMode())
     // SearchSectionMain owns selecting an event, and takes requests through this.
-    if (pendingExit.eventId) reduxDispatch(mouseStateActions.setPendingGlobeEventSelection(pendingExit.eventId))
+    if (pendingExit.eventId) reduxDispatch(mouseStateActions.setPendingGlobeEventSelection({ eventId: pendingExit.eventId }))
     if (pendingExit.centerOn) reduxDispatch(cameraStateActions.centerOn(pendingExit.centerOn))
   }
 

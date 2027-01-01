@@ -204,6 +204,8 @@ export const stateSliceMouseInfo = createSlice({
       }
     },
 
+    // Payload: { eventId, centerView }, or null. SearchSectionMain selects the event, and turns the
+    // globe to it if `centerView`.
     setPendingGlobeEventSelection: (state, action) => {
       return {
         ...state,
