@@ -146,6 +146,19 @@ input[type="checkbox"] {
   .edit-section-invalid {
     @apply border-danger/55 bg-danger/[0.06];
   }
+  /* Latitude and longitude boxes in the Where list. Same height as the plain text, so opening
+     and closing them doesn't shift the rows under the cursor. */
+  .lat-long-input {
+    @apply h-5 w-24 rounded border border-white/15 bg-black/30 px-1 text-[13px] font-normal text-ink outline-none focus:border-accent;
+  }
+  .lat-long-input-invalid {
+    @apply border-danger bg-danger/10 focus:border-danger;
+  }
+  /* Glows red, then closes: the typed values were discarded. */
+  .lat-long-input-discarded {
+    @apply border-danger;
+    animation: discard-glow 600ms ease-out both;
+  }
   .field-error {
     @apply m-0 text-xs text-danger-soft;
   }
@@ -165,6 +178,11 @@ input[type="checkbox"] {
   .row-item-selected {
     @apply bg-accent/15 font-semibold text-white hover:bg-accent/20;
   }
+}
+
+@keyframes discard-glow {
+  0%, 50% { box-shadow: 0 0 8px 2px rgb(239 68 68 / 0.9); background-color: rgb(239 68 68 / 0.3); }
+  100% { box-shadow: 0 0 0 0 rgb(239 68 68 / 0); background-color: rgb(239 68 68 / 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
