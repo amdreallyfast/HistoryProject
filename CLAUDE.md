@@ -57,7 +57,7 @@ npm run test:e2e # Playwright E2E tests (boots Vite, API mocked; no backend need
 ### Main Layout (App.jsx)
 The globe canvas fills the window; the other sections are glass panels floating over it (claudePlans/13, DESIGN.md "Frontend Layout").
 - **GlobeSection** (behind): 3D globe with react-three/fiber, handles raycasting and mouse interactions. Renders on demand (`frameloop="demand"`, see `RedrawTriggers`)
-- **SearchSection** (left panel): Search loads 10 random events (`GetRandom/10`), displays clickable, color-coded results
+- **SearchSection** (left panel): Search loads up to 100 random events (`GetRandom/100`), also on startup, displays clickable, color-coded results
 - **AccountToolbar** (upper right corner): "Sign in", or the signed-in name with the account menu; the account windows (`AccountDialog`) open there too
 - **DetailsSection** (right panel): Shows/edits event details, toggles between Display and Edit modes
 - **Timeline** (bottom panel): Loaded events as colored blocks, overlapping events stacked in rows

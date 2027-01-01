@@ -132,7 +132,7 @@ namespace WebAPI.Tests
         [TestMethod]
         public async Task GetRandom_ClampsCount()
         {
-            var dbName = SeedEvents(60);
+            var dbName = SeedEvents(HistoricalEventController.MaxRandomCount + 10);
             Assert.AreEqual(HistoricalEventController.MaxRandomCount, (await GetRandom(dbName, 1000)).Count);
             Assert.AreEqual(1, (await GetRandom(dbName, 0)).Count);
             Assert.AreEqual(1, (await GetRandom(dbName, -5)).Count);

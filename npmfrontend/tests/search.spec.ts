@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { EVENT_LIST } from './fixtures/apiRoutes'
 
-// The search flow's only backend call is GET .../api/HistoricalEvent/GetRandom/10
+// The search flow's only backend call is GET .../api/HistoricalEvent/GetRandom/100
 // (src/api/historyEventApi.js -> getRandom). Intercept it at the network layer
 // so neither the WebAPI nor a database needs to run.
 test.beforeEach(async ({ page }) => {
@@ -27,7 +27,7 @@ test('clicking Search returns results', async ({ page }) => {
 })
 
 test('empty search still loads results without crashing', async ({ page }) => {
-  // The current implementation ignores the text box and always loads 10 random events,
+  // The current implementation ignores the text box and always loads 100 random events,
   // so an empty search should surface results rather than error out.
   await page.getByTestId('search-button').click()
   await expect(page.getByTestId('search-result-item')).toHaveCount(fixtureEvents.length)
@@ -44,7 +44,7 @@ test('clicking a result shows the event in the details panel', async ({ page }) 
   await expect(page.getByTestId('details-event-title')).toHaveText('Test Event One')
 })
 
-test('Search asks for 10 random events; Shuffle asks again', async ({ page }) => {
+test('Search asks for 100 random events; Shuffle asks again', async ({ page }) => {
   // Let the startup load finish first, then count only what Search and Shuffle ask for.
   await expect(page.getByTestId('search-button')).toHaveText('Search')
   const calls: string[] = []
@@ -53,7 +53,7 @@ test('Search asks for 10 random events; Shuffle asks again', async ({ page }) =>
   await expect(page.getByTestId('search-result-item').first()).toBeVisible()
   await expect(page.getByTestId('search-result-count')).toHaveText(`${fixtureEvents.length} random events`)
   await page.getByTestId('shuffle-button').click()
-  await expect.poll(() => calls.filter((c) => c.endsWith('/GetRandom/10')).length).toBe(2)
+  await expect.poll(() => calls.filter((c) => c.endsWith('/GetRandom/100')).length).toBe(2)
   expect(calls.some((c) => c.endsWith('/GetFirst100'))).toBe(false)
 })
 
