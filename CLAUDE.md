@@ -111,7 +111,7 @@ App starts in display mode. Editing copies selected event into the edit slice. S
 
 ### API Controllers
 - `HistoricalEventController` at route `api/HistoricalEvent/`
-- Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `SearchSources`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
+- Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `SearchSources`, `GetSupport/{sourceEventId}`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
 - Returns `Event` objects with eager-loaded related entities (Tags, EventImage, SpecificLocation, Region, Sources with Authors)
 - Reading is public. `Create` and `Update` need a login with 2FA (Development: 2FA not needed), `Delete` also an admin
 - `AccountController` at `api/Account/`: login, renewal, 2FA, one-time account creation, password change. Login secrets are encrypted in the database with keys locked by an Azure Key Vault key, the `Account:KeyVaultKey` setting (not needed locally; `claudePlans/16.RotatingCredentials.md`). Locally, sign in as `dev@localhost` / `local-development` (created at startup, Development only). See DESIGN.md "Accounts" and `claudePlans/15.AccountSystem.md`
@@ -120,7 +120,7 @@ App starts in display mode. Editing copies selected event into the edit slice. S
 - `Event`: Core entity with Id, EventId (shared across revisions), Revision, Title, Summary, time bounds (LB/UB Year/Month/Day/Hour/Min), SpecificLocation, Region, Sources, Tags, EventImage
 - `SourceRecord`: the source that a "creation of source" event is about: its own title, kind, ISBN, where to check it, and authors (`EventSourceCreator`). One per event revision (claudePlans/18)
 - `EventDraft`: an account's one unfinished event, as the editor's JSON (`DraftController` at `api/Draft`; DESIGN.md "Drafts")
-- `EventCitation`: one event citing another that is the creation of a source (`SourceEventId`, `Where`). The only way to source an event; rules in `Validation/Citations.cs`, DESIGN.md "Citations"
+- `EventCitation`: one event citing another that is the creation of a source (`SourceEventId`, `Link`: `SupportedBy` or `DrawsOn`, `Where`). The only way to source an event; rules in `Validation/Citations.cs`, DESIGN.md "Citations"
 - `EventSource`: a source typed in before citations existed. Kept with old revisions; `Create` accepts none
 - `EventSourceAuthor`: Author name
 - `EventLocation`: Latitude/Longitude coordinates

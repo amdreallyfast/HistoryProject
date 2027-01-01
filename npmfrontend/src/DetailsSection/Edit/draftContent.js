@@ -1,4 +1,5 @@
 import { buildSelectedEventPayload } from "../../AppState/selectEvent"
+import { drawsOn, supportedBy } from "../citationLinks"
 import { sourceTitleFromEventTitle } from "../sourceKinds"
 
 // What a saved draft holds, and back (claudePlans/17). Everything in the editor, valid or not,
@@ -24,7 +25,7 @@ const eventFields = (ev) => ({
   eventTime: Object.fromEntries(Object.entries(ev.eventTime).map(([part, v]) => [part, orNull(v)])),
   primaryLoc: position(ev.primaryLoc),
   regionBoundaries: ev.regionBoundaries.map(position),
-  citations: ev.citations.map((c) => ({ ...c, whereInSource: orNull(c.whereInSource) })),
+  citations: ev.citations.map(({ sourceEventId, link, whereInSource, source }) => ({ sourceEventId, link, whereInSource: orNull(whereInSource), source })),
   sources: ev.sources,
 })
 
@@ -39,13 +40,15 @@ export function draftContent(editState) {
 }
 
 // Drafts from before citations existed have none, and from before source records only the event's
-// title.
+// title. What a source cited before links had a kind was what it drew on.
 const read = (event) => buildSelectedEventPayload({
-  citations: [],
   sourceTitle: event.eventIsCreationOfSource ? sourceTitleFromEventTitle(event.title) : null,
   sourceKind: event.isbn ? "Modern" : null,
   checkAt: null,
   ...event,
+  citations: (event.citations ?? []).map((c) => ({
+    ...c, link: c.link ?? (event.eventIsCreationOfSource ? drawsOn : supportedBy),
+  })),
 })
 
 // The payload for editEventStateActions.resumeDraft.

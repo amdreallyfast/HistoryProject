@@ -12,7 +12,7 @@ const goodEvent = {
 }
 const check = (event = {}, citations = [cite("a", "1070")]) => validateEdit({ ...goodEvent, ...event, citations })
 
-const modern = { eventIsCreationOfSource: true, sourceTitle: "Lives", sourceKind: "Modern" }
+const modern = { eventIsCreationOfSource: true, checkAt: "Library", sourceTitle: "Lives", sourceKind: "Modern" }
 
 describe("validateEdit", () => {
   it("finds nothing wrong with a complete event", () => {
@@ -64,8 +64,25 @@ describe("validateEdit", () => {
     expect(check({}, [cite("a", "1070"), cite("b", "1050"), { sourceEventId: "c", source: null }]))
       .toMatchObject([{ section: "sources", sourceId: "b", slot: "beforeEvent" }, { sourceId: "c", slot: "missing" }])
   })
-  it("lets a source cite an older one, as an edition does its original", () => {
-    expect(check({ ...modern, noIsbnAvailable: true }, [cite("a", "1050")])).toEqual([])
+  it("checks a source's dates by link: older for what it draws on, newer for what supports it", () => {
+    const linked = (link, source, more = {}) => check({ ...modern, noIsbnAvailable: true }, [{ ...source, link, ...more }]).map((p) => p.slot)
+    expect(linked("DrawsOn", cite("a", "1050"))).toEqual([])
+    expect(linked("SupportedBy", cite("a", "1050"))).toEqual(["beforeEvent"])
+    expect(linked("DrawsOn", cite("a", "1990"))).toEqual(["afterWork"])
+    expect(linked("SupportedBy", cite("a", "1990"))).toEqual([])
+    expect(linked("SupportedBy", cite("a", "1990"), { circle: "round" })).toEqual(["circle"])
+    expect(linked("DrawsOn", cite("a", "1050"), { circle: "round" })).toEqual([])
+  })
+  it.each([
+    [{ sourceKind: "Modern", noIsbnAvailable: true }, [], 1],
+    [{ sourceKind: "Modern", isbn: "9780306406157" }, [], 0],
+    [{ sourceKind: "Object" }, ["SupportedBy"], 1],
+    [{ sourceKind: "Ancient" }, [], 1],
+    [{ sourceKind: "Ancient" }, ["DrawsOn"], 1],
+    [{ sourceKind: "Ancient" }, ["SupportedBy"], 0],
+  ])("needs a source to end somewhere: %o %o", (event, links, count) => {
+    const problems = check({ ...modern, checkAt: " ", ...event }, links.map((link) => ({ ...cite("a", "1066"), link })))
+    expect(problems.filter((p) => p.slot === "checkAt")).toHaveLength(count)
   })
 })
 

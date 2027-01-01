@@ -159,8 +159,8 @@ describe("citations", () => {
       { sourceEventId: "s2", whereInSource: "", source: null },
     ])
     expect(frontendToBackend({ citations }).Citations).toEqual([
-      { SourceEventId: "s1", Where: "ch. 3", OrderIndex: 0 },
-      { SourceEventId: "s2", Where: null, OrderIndex: 1 },
+      { SourceEventId: "s1", Link: "SupportedBy", Where: "ch. 3", OrderIndex: 0 },
+      { SourceEventId: "s2", Link: "SupportedBy", Where: null, OrderIndex: 1 },
     ])
   })
 })

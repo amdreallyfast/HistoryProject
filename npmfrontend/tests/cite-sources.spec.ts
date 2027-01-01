@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import fixtureEvents from './fixtures/events.json' with { type: 'json' }
 import { EVENT_LIST } from './fixtures/apiRoutes'
-import { citeSource, mockSourceSearch, source } from './fixtures/sources'
+import { citeSource, mockSourceSearch, mockSupport, source } from './fixtures/sources'
 
 // Sources are cited by searching the source events, and only so (claudePlans/17). Entering a
 // missing one on the way is in drafts.spec.ts.
@@ -28,6 +28,7 @@ async function open(page: Page, event: object) {
     posted = r.request().postDataJSON()
     return r.fulfill({ json: { Id: 'x', EventImageId: null } })
   })
+  await mockSupport(page, [lives], {})
   await mockSourceSearch(page, [lives, plutarch, source('test-event-1', 'Lives in this very event', 100)])
   await page.goto('/')
   await page.getByTestId('search-result-item').first().click()
@@ -57,12 +58,13 @@ test('a source is found by title or author, cited, and opened from the event', a
 
   await submit(page).click()
   await expect.poll(posted).not.toBeNull()
-  expect(posted().Citations).toEqual([{ SourceEventId: 'lives', Where: 'Caesar 82', OrderIndex: 0 }])
+  expect(posted().Citations).toEqual([{ SourceEventId: 'lives', Link: 'SupportedBy', Where: 'Caesar 82', OrderIndex: 0 }])
   expect(posted()).not.toHaveProperty('Sources')
 
   const cited = page.getByTestId('cited-source')
-  await expect(cited).toHaveText('Suetonius, Lives of the Caesars, Caesar 82Modern work · 121')
+  await expect(cited).toContainText('Suetonius, Lives of the Caesars, Caesar 82Modern work · 121')
   await cited.click()
+  await page.getByRole('button', { name: 'Open its page' }).click()
   await expect(page.getByTestId('details-event-title')).toHaveText('Lives of the Caesars')
 })
 

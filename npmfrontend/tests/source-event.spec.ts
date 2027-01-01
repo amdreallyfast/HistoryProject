@@ -53,6 +53,7 @@ test('a source is entered with an ISBN and authors, and without a source of its 
   await isbn(page).fill('978-0-306-40615-7')
   await expect(isbn(page)).toHaveAttribute('aria-invalid', 'false')
 
+  await page.getByTestId('edit-check-at-input').fill('Library')
   await addAuthor(page).pressSequentially('Miriam Griffin')
   await addAuthor(page).press('Enter')
   await addAuthor(page).pressSequentially('Added By Leaving')
@@ -62,12 +63,12 @@ test('a source is entered with an ISBN and authors, and without a source of its 
   expect(posted()).toMatchObject({
     EventIsCreationOfSource: true, Citations: [], Title: 'Publication of "Test Event One"',
     SourceRecord: {
-      Title: 'Test Event One', Kind: 'Modern', ISBN: '9780306406157', NoIsbnAvailable: false, CheckAt: null,
+      Title: 'Test Event One', Kind: 'Modern', ISBN: '9780306406157', NoIsbnAvailable: false, CheckAt: 'Library',
       Authors: [{ Name: 'Miriam Griffin', OrderIndex: 0 }, { Name: 'Added By Leaving', OrderIndex: 1 }],
     },
   })
   await expect(page.getByTestId('source-record')).toHaveText(
-    'SourceTest Event OneModern work · Miriam Griffin, Added By LeavingCheck it yourself: ISBN 978-0-306-40615-7') // stored without its dashes
+    'SourceTest Event OneModern work · Miriam Griffin, Added By LeavingCheck it yourself: ISBN 978-0-306-40615-7 · Library') // stored without its dashes
   await page.getByTestId('edit-event-button').click()
   await expect(isbn(page)).toHaveValue('978-0-306-40615-7')
   await expect(submit(page)).toBeDisabled() // nothing changed

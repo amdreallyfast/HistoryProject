@@ -10,7 +10,7 @@ const loaded = buildSelectedEventPayload({
   eventIsCreationOfSource: true, sourceTitle: "Ides", sourceKind: "Modern", checkAt: null, isbn: "9780306406157", noIsbnAvailable: false, sourceAuthors: ["B", "A"],
   primaryLoc: { lat: 41.895, long: 12.477 },
   regionBoundaries: [{ lat: 42, long: 12 }, { lat: 41, long: 12 }, { lat: 41, long: 13 }],
-  citations: [{ sourceEventId: "s1", whereInSource: "", source: { eventId: "s1", title: "Old Lives", isbn: null, authors: [], eventTime: time("100") } }],
+  citations: [{ sourceEventId: "s1", link: "DrawsOn", whereInSource: "", source: { eventId: "s1", title: "Old Lives", isbn: null, authors: [], eventTime: time("100") } }],
   sources: [{ title: "Lives", isbn: null, whereInSource: "", publicationTime: time("100"), authors: [{ name: "Suetonius" }] }],
 })
 
@@ -63,10 +63,18 @@ describe("draft content", () => {
     expect(editHasChanges(resumed)).toBe(false)
   })
 
+  it("reads what a source cited before links had a kind as what it drew on", () => {
+    const old = JSON.parse(draftContent(edit(undefined, editEventStateActions.loadEvent(loaded))))
+    for (const ev of [old, old.original]) delete ev.citations[0].link
+    const resumed = resume(JSON.stringify(old))
+    expect(resumed.citations[0].link).toBe("DrawsOn")
+    expect(editHasChanges(resumed)).toBe(false)
+  })
+
   it("adds a source entered for the draft, once", () => {
     const content = draftContent(edit(undefined, editEventStateActions.loadEvent(loaded)))
     const resumeWith = (sourceEventId) => edit(undefined, editEventStateActions.resumeDraft({
-      ...parseDraftContent(content), imageDataUrl: null, draft: null, citation: { sourceEventId, whereInSource: "", source: null },
+      ...parseDraftContent(content), imageDataUrl: null, draft: null, citation: { sourceEventId, link: "SupportedBy", whereInSource: "", source: null },
     })).citations.map((c) => c.sourceEventId)
     expect(resumeWith("s2")).toEqual(["s1", "s2"])
     expect(resumeWith("s1")).toEqual(["s1"])

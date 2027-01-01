@@ -4,6 +4,14 @@
 @import "@fontsource/space-grotesk/500.css";
 @import "@fontsource/space-grotesk/600.css";
 
+/* Space Grotesk draws the plain " like a closing quotation mark, so titles such as
+   Writing of "Saturnalia" take it, and the apostrophe, from Inter. */
+@font-face {
+  font-family: "Plain Quotes";
+  src: url("@fontsource/inter/files/inter-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+22, U+27;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

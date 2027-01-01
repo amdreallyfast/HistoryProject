@@ -67,7 +67,7 @@ namespace WebAPI.Tests
                 Title = "Test Title",
                 Summary = "Test Summary",
                 EventIsCreationOfSource = true,
-                SourceRecord = new SourceRecord { Title = "Test Source", Kind = SourceKind.Modern, NoIsbnAvailable = true },
+                SourceRecord = new SourceRecord { Title = "Test Source", Kind = SourceKind.Modern, NoIsbnAvailable = true, CheckAt = "Library" },
                 SpecificLocation = new EventLocation { Id = Guid.NewGuid(), Latitude = 41.9, Longitude = 12.5 },
             };
             if (image is not null)

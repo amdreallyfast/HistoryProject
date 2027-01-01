@@ -1,5 +1,6 @@
 import { isValidIsbn, normalizeIsbn } from "../../isbn/isbn"
 import { createSelector } from "@reduxjs/toolkit"
+import { drawsOn, linkOf, supportedBy } from "../citationLinks"
 import { isRangeInverted, isSourceBeforeEvent } from "../../dates/partialDate"
 
 // The one list of what is wrong with the edit in progress (claudePlans/14). The editor's red
@@ -56,18 +57,24 @@ export function dateRangeProblems(range) {
 }
 
 // Problems with one cited source.
-export function citationProblems({ source }, event) {
+export function citationProblems(citation, event) {
+  const { source } = citation
   if (!source) return [{ slot: "missing", fields: [], message: "This source no longer exists. Remove it and add another." }]
-  // A source can't be written before the event happened (claudePlans/10). Not for an event that is
-  // itself a source: an edition cites its older original.
-  if (!event.eventIsCreationOfSource && isSourceBeforeEvent(event.eventTime, source.eventTime)) {
+  if (linkOf(citation, event.eventIsCreationOfSource) === drawsOn) {
+    return isSourceBeforeEvent(source.eventTime, event.eventTime)
+      ? [{ slot: "afterWork", fields: [], message: "This was written after the source you are entering, which can't have drawn on it." }]
+      : []
+  }
+  if (event.eventIsCreationOfSource && citation.circle) return [{ slot: "circle", fields: [], message: citation.circle }]
+  // A source can't be written before the event happened (claudePlans/10).
+  if (isSourceBeforeEvent(event.eventTime, source.eventTime)) {
     return [{ slot: "beforeEvent", fields: [], message: "This source's latest date is before the event's earliest date" }]
   }
   return []
 }
 
 export function validateEdit(event) {
-  const { title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, isbn, noIsbnAvailable, citations } = event
+  const { title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, checkAt, isbn, noIsbnAvailable, citations } = event
   const problems = []
   const add = (section, slot, message) => problems.push({ section, slot, fields: [slot], message })
 
@@ -81,6 +88,15 @@ export function validateEdit(event) {
   if (eventIsCreationOfSource && sourceKind === "Modern" && !noIsbnAvailable) {
     if (normalizeIsbn(isbn) === "") add("type", "isbn", "Missing required value: 'ISBN'")
     else if (!isValidIsbn(isbn)) add("type", "isbn", "Not a valid ISBN. Check for a typo: it has 13 digits, or 10 on older books")
+  }
+
+  // Every source ends somewhere that can be checked without this app (claudePlans/18).
+  if (eventIsCreationOfSource && text(checkAt) === "") {
+    if (sourceKind === "Modern" && noIsbnAvailable) add("type", "checkAt", "Needed, because there is no ISBN")
+    if (sourceKind === "Object") add("type", "checkAt", "Needed for an object")
+    if (sourceKind === "Ancient" && !citations.some((c) => linkOf(c, true) === supportedBy)) {
+      add("type", "checkAt", 'Needed, or at least one source under "Supported by"')
+    }
   }
 
   problems.push(...dateRangeProblems(eventTime).map((p) => ({ ...p, section: "time" })))
@@ -115,12 +131,13 @@ export const selectEditProblems = createSelector(
     (state) => state.editEventReducer.eventIsCreationOfSource,
     (state) => state.editEventReducer.sourceTitle,
     (state) => state.editEventReducer.sourceKind,
+    (state) => state.editEventReducer.checkAt,
     (state) => state.editEventReducer.isbn,
     (state) => state.editEventReducer.noIsbnAvailable,
     (state) => state.editEventReducer.citations,
   ],
-  (title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, isbn, noIsbnAvailable, citations) =>
-    validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, isbn, noIsbnAvailable, citations })
+  (title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, checkAt, isbn, noIsbnAvailable, citations) =>
+    validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, checkAt, isbn, noIsbnAvailable, citations })
 )
 
 export const hasField = (problems, field) => problems.some((p) => p.fields.includes(field))

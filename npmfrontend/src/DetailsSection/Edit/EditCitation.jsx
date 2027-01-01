@@ -1,11 +1,16 @@
+import { useEffect } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { convertTimeToGregorianYearMonthDayString } from "../convertTimeRangeToString"
+import { useSupport } from "../../api/useSupport"
+import { drawsOn, linkOf, supportedBy } from "../citationLinks"
 import { sourceByline } from "../sourceByline"
+import { supportCircle } from "../supportCircle"
 import { detailRestrictions } from "./detailRestrictions"
 
 // One cited source. Only "where in source" belongs to this event; the rest is the source's own.
 export function EditCitation({ citation, problems }) {
+  useCircleCheck(citation)
   const eventTime = useSelector((state) => state.editEventReducer.eventTime)
   const reduxDispatch = useDispatch()
   const { sourceEventId, source, whereInSource } = citation
@@ -45,7 +50,32 @@ export function EditCitation({ citation, problems }) {
           {` earliest date (${convertTimeToGregorianYearMonthDayString(
             eventTime.earliestYear, eventTime.earliestMonth, eventTime.earliestDay)}, in "When" above). A source can't be written before the event happened.`}
         </p>
-      ) : <p key={p.slot} className="field-error">{p.message}</p>)}
+      ) : (
+        <div key={p.slot} role="alert" className="flex flex-col items-start gap-2">
+          <p className="field-error">{p.message}</p>
+          {p.slot === "circle" && (
+            <button type="button" className="btn-quiet min-h-8 px-2.5 text-xs"
+              onClick={() => reduxDispatch(editEventStateActions.setCitationLink({ sourceEventId, link: drawsOn }))}>
+              {"Move it to \"Draws on\""}
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   )
+}
+
+// Publishes whether this source is itself supported by the one being edited. Only a source that
+// others may already cite can be part of a circle.
+function useCircleCheck(citation) {
+  const { eventId, eventIsCreationOfSource, originalEvent } = useSelector((state) => state.editEventReducer)
+  const reduxDispatch = useDispatch()
+  const { sourceEventId } = citation
+  const needed = Boolean(originalEvent?.title) && linkOf(citation, eventIsCreationOfSource) === supportedBy && eventIsCreationOfSource
+  const { data: support } = useSupport(needed ? sourceEventId : null)
+  const circle = needed && support ? supportCircle(support, sourceEventId, eventId) : null
+  const changed = (citation.circle ?? null) !== circle
+  useEffect(() => {
+    if (changed) reduxDispatch(editEventStateActions.setCitationCircle({ sourceEventId, circle }))
+  }, [changed, circle, sourceEventId, reduxDispatch])
 }

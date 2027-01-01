@@ -20,6 +20,15 @@ namespace WebAPI.Validation
             e.LBYear, e.LBMonth, e.LBDay,
             e.UBYear, e.UBMonth, e.UBDay);
 
+        private static readonly Expression<Func<Event, SupportedSource>> ToSupportedSource = e => new SupportedSource(
+            new CitedSource(
+                e.EventId, e.Revision, e.SourceRecord!.Title, e.SourceRecord.Kind, e.SourceRecord.ISBN, e.SourceRecord.CheckAt,
+                e.SourceRecord.Authors!.OrderBy(a => a.OrderIndex).Select(a => a.Name).ToList(),
+                e.LBYear, e.LBMonth, e.LBDay,
+                e.UBYear, e.UBMonth, e.UBDay),
+            e.Citations!.Where(c => c.Link == CitationLink.SupportedBy).OrderBy(c => c.OrderIndex)
+                .Select(c => new Support(c.SourceEventId, c.Where)).ToList());
+
         // Gives each citation its source as it is now.
         public async Task AttachSourcesAsync(IEnumerable<Event> events)
         {
@@ -85,7 +94,7 @@ namespace WebAPI.Validation
             var ids = citations.Select(c => c.SourceEventId).ToList();
             var sources = await LatestRevisions
                 .Where(x => ids.Contains(x.EventId) && x.EventIsCreationOfSource && x.SourceRecord != null)
-                .Select(x => new { x.EventId, x.Revision, x.SourceRecord!.Title, x.UBYear, x.UBMonth, x.UBDay })
+                .Select(x => new { x.EventId, x.Revision, x.SourceRecord!.Title, x.LBYear, x.LBMonth, x.LBDay, x.UBYear, x.UBMonth, x.UBDay })
                 .ToDictionaryAsync(x => x.EventId);
             var citedBefore = await LatestRevisions
                 .Where(x => x.EventId == e.EventId)
@@ -98,14 +107,27 @@ namespace WebAPI.Validation
                 {
                     return "A cited source doesn't exist, or isn't marked as the creation of a record.";
                 }
-                // A source can't record an event that hadn't happened yet when it was written.
-                // Overlap is allowed (it will raise the future "uncertain" flag). See claudePlans/10.
-                // A source is dated by when it was made, so an edition may well cite its older original.
-                if (!e.EventIsCreationOfSource && PartialDate.IsSourceBeforeEvent(e.LBYear, e.LBMonth, e.LBDay, source.UBYear, source.UBMonth, source.UBDay))
+                // A source can't record an event that hadn't happened yet when it was written, and a
+                // work can't draw on one that didn't exist yet. Overlap is allowed (it will raise
+                // the future "uncertain" flag). See claudePlans/10 and 18.
+                if (citation.Link == CitationLink.SupportedBy
+                    && PartialDate.IsSourceBeforeEvent(e.LBYear, e.LBMonth, e.LBDay, source.UBYear, source.UBMonth, source.UBDay))
                 {
                     return $"The latest date of source {source.Title} ({PartialDate.Format(source.UBYear, source.UBMonth, source.UBDay)}) "
                         + $"is before the event's earliest date ({PartialDate.Format(e.LBYear, e.LBMonth, e.LBDay)}). "
                         + "A source can't be written before the event happened.";
+                }
+                if (citation.Link == CitationLink.DrawsOn
+                    && PartialDate.IsSourceBeforeEvent(source.LBYear, source.LBMonth, source.LBDay, e.UBYear, e.UBMonth, e.UBDay))
+                {
+                    return $"The earliest date of source {source.Title} ({PartialDate.Format(source.LBYear, source.LBMonth, source.LBDay)}) "
+                        + $"is after this source's latest date ({PartialDate.Format(e.UBYear, e.UBMonth, e.UBDay)}). "
+                        + "A work can't draw on one written after it.";
+                }
+                if (e.EventIsCreationOfSource && citation.Link == CitationLink.SupportedBy
+                    && await FindCircleAsync(e.EventId, citation.SourceEventId) is string circle)
+                {
+                    return circle;
                 }
 
                 citation.Id = Guid.NewGuid();
@@ -115,6 +137,52 @@ namespace WebAPI.Validation
                     : source.Revision;
             }
             return null;
+        }
+
+        // The source, and every source reached from it through "supported by", each once.
+        public async Task<List<SupportedSource>> GetSupportAsync(Guid sourceEventId)
+        {
+            var found = new List<SupportedSource>();
+            var seen = new HashSet<Guid> { sourceEventId };
+            var next = new List<Guid> { sourceEventId };
+            while (next.Count > 0)
+            {
+                var level = await LatestRevisions
+                    .Where(x => next.Contains(x.EventId) && x.SourceRecord != null)
+                    .Select(ToSupportedSource)
+                    .ToListAsync();
+                found.AddRange(level);
+                next = level.SelectMany(x => x.SupportedBy).Select(x => x.SourceEventId).Where(seen.Add).ToList();
+            }
+            return found;
+        }
+
+        // Would `eventId` being supported by `sourceId` close a circle? Returns the message, or null.
+        // Same wording as supportCircle.js.
+        private async Task<string?> FindCircleAsync(Guid eventId, Guid sourceId)
+        {
+            var sources = (await GetSupportAsync(sourceId)).ToDictionary(x => x.Source.EventId);
+            if (!sources.ContainsKey(eventId)) return null;
+
+            // Breadth first, so this is the shortest way round.
+            var cameFrom = new Dictionary<Guid, Guid> { [sourceId] = sourceId };
+            var queue = new Queue<Guid>([sourceId]);
+            while (!cameFrom.ContainsKey(eventId))
+            {
+                var at = queue.Dequeue();
+                foreach (var support in sources[at].SupportedBy.Where(x => sources.ContainsKey(x.SourceEventId)))
+                {
+                    if (cameFrom.TryAdd(support.SourceEventId, at)) queue.Enqueue(support.SourceEventId);
+                }
+            }
+            var path = new List<string>();
+            for (var at = eventId; ; at = cameFrom[at])
+            {
+                path.Insert(0, sources[at].Source.Title);
+                if (at == sourceId) break;
+            }
+            return $"This goes in a circle. {path[0]} is supported by {string.Join(", which is supported by ", path.Skip(1))}, "
+                + "so it can't support it in return. You can list it under \"Draws on\" instead.";
         }
 
         // By the current revision of another event.

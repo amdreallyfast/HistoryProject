@@ -27,6 +27,17 @@ export async function searchSources(text) {
   return (await resp.json()).map(backendToCitedSource)
 }
 
+// A source with every source that supports it, directly or not (claudePlans/18):
+// { [eventId]: { source, supportedBy: [{ sourceEventId, whereInSource }] } }
+export async function getSupport(sourceEventId) {
+  const resp = await fetch(`${baseUrl}/api/HistoricalEvent/GetSupport/${sourceEventId}`)
+  if (!resp.ok) throw new Error(`GetSupport failed: ${resp.status}`)
+  return Object.fromEntries((await resp.json()).map(({ Source, SupportedBy }) => [Source.EventId, {
+    source: backendToCitedSource(Source),
+    supportedBy: SupportedBy.map((s) => ({ sourceEventId: s.SourceEventId, whereInSource: s.Where ?? "" })),
+  }]))
+}
+
 // Revisions come without image bytes: each has EventImage { Id, ImageBinary: "" }. Show an
 // image by fetching it with getImageDataUrl(EventImage.Id) (see useEventImageDataUrl).
 export async function getAllRevisions(eventId) {

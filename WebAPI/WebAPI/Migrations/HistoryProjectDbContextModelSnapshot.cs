@@ -360,6 +360,13 @@ namespace WebAPI.Migrations
                     b.Property<Guid>("EventRevisionId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("SupportedBy");
+
                     b.Property<int>("OrderIndex")
                         .HasColumnType("int");
 

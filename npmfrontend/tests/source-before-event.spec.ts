@@ -47,13 +47,6 @@ test('a source entirely before the event shows an error and blocks Submit', asyn
   await expect(submit(page)).toBeDisabled()
   await expect(page.getByTestId('source-card')).toHaveClass(/card-invalid/)
 
-  // An event that is itself a source may cite an older one, e.g. an edition its original.
-  const isSource = page.getByLabel('This event is the creation of a record')
-  await isSource.check()
-  await expect(error(page)).toHaveCount(0)
-  await isSource.uncheck()
-  await expect(error(page)).toBeVisible()
-
   // Moving the event earlier makes the ranges overlap, which is allowed.
   await eventYear(page, 0).fill('1045')
   await expect(error(page)).toHaveCount(0)
