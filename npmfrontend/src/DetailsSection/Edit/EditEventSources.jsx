@@ -19,7 +19,7 @@ export function EditEventSources({ onEnterNewSource, saving }) {
   return (
     <>
       <SourceList {...shared} link={supportedBy} typedSources={typedSources}
-        heading={isSource ? "Supported by" : "Sources"}
+        heading="Supported by"
         emptyHint={isSource && (isbn && sourceKind === "Modern"
           ? "Optional. The ISBN publishing record is what shows when it appeared."
           : "Why to believe when and where it was made, such as a modern study.")} />

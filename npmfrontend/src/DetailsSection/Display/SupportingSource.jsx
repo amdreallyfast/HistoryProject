@@ -11,7 +11,7 @@ import { sourceKinds } from "../sourceKinds"
 import { CheckIt } from "./CheckIt"
 import { litStyle } from "./litStyle"
 
-// One step of "Why trust this?" (claudePlans/18): a source that opens to show what supports it in
+// One step of "Supported by" (claudePlans/18): a source that opens to show what supports it in
 // turn, down to something anyone can check. `eventId` is the event at the
 // top, `support` what the outermost one loaded, and `above` the sources it is inside of.
 export function SupportingSource({ eventId, citation, openEvent, support, above = [] }) {
