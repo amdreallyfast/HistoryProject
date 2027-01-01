@@ -28,7 +28,14 @@ export function backendToCitedSource(s) {
   }
 }
 
-// The same, from an event that is a source.
+export function backendToCitingEvent(e) {
+  return {
+    eventId: e.EventId, title: e.Title, link: e.Link, whereInSource: e.Where ?? "", eventTime: eventTimeOf(e),
+    source: e.SourceTitle ? { title: e.SourceTitle, kind: e.Kind ?? null, authors: e.Authors ?? [] } : null,
+  }
+}
+
+// The same as backendToCitedSource, from an event that is a source.
 export function eventToCitedSource(ev) {
   return {
     eventId: ev.eventId, title: ev.sourceTitle, kind: ev.sourceKind, isbn: ev.isbn, checkAt: ev.checkAt,

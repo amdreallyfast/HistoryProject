@@ -111,7 +111,7 @@ App starts in display mode. Editing copies selected event into the edit slice. S
 
 ### API Controllers
 - `HistoricalEventController` at route `api/HistoricalEvent/`
-- Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `SearchSources`, `GetSupport/{sourceEventId}`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
+- Endpoints: `GetLatestRevision/{eventId}`, `GetAllRevisions/{eventId}`, `GetSpecificRevision/{eventId}/{revision}`, `GetFirst100`, `SearchSources`, `GetSupport/{sourceEventId}`, `GetCiting/{sourceEventId}`, `GetEventOfTheDay`, `Create`, `Update`, `Delete/{eventId}`
 - Returns `Event` objects with eager-loaded related entities (Tags, EventImage, SpecificLocation, Region, Sources with Authors)
 - Reading is public. `Create` and `Update` need a login with 2FA (Development: 2FA not needed), `Delete` also an admin
 - `AccountController` at `api/Account/`: login, renewal, 2FA, one-time account creation, password change. Login secrets are encrypted in the database with keys locked by an Azure Key Vault key, the `Account:KeyVaultKey` setting (not needed locally; `claudePlans/16.RotatingCredentials.md`). Locally, sign in as `dev@localhost` / `local-development` (created at startup, Development only). See DESIGN.md "Accounts" and `claudePlans/15.AccountSystem.md`

@@ -1,4 +1,4 @@
-import { backendToCitedSource } from "./eventMapper"
+import { backendToCitedSource, backendToCitingEvent } from "./eventMapper"
 import { imageBinaryToDataUrl } from "./imageDataUrl"
 import { fetchWithLogin, LoginEndedError } from "./loginTokens"
 
@@ -36,6 +36,14 @@ export async function getSupport(sourceEventId) {
     source: backendToCitedSource(Source),
     supportedBy: SupportedBy.map((s) => ({ sourceEventId: s.SourceEventId, whereInSource: s.Where ?? "" })),
   }]))
+}
+
+// The events that cite a source: { eventId, title, source, link, whereInSource, eventTime }.
+// `source` is set if the citing event is itself a source; `whereInSource` is a place in the cited one.
+export async function getCiting(sourceEventId) {
+  const resp = await fetch(`${baseUrl}/api/HistoricalEvent/GetCiting/${sourceEventId}`)
+  if (!resp.ok) throw new Error(`GetCiting failed: ${resp.status}`)
+  return (await resp.json()).map(backendToCitingEvent)
 }
 
 // Revisions come without image bytes: each has EventImage { Id, ImageBinary: "" }. Show an

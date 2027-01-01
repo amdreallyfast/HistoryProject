@@ -110,3 +110,17 @@ test('a source is added at the top of the list, and sources are shown by title',
   await expect.poll(posted).not.toBeNull()
   await expect(page.getByTestId('cited-source')).toHaveText([/Flamant, Macrobius/, /Macrobius, Saturnalia/, /Web Edition/])
 })
+
+test('a source lists what it supports and what used it', async ({ page }) => {
+  await page.route('**/api/HistoricalEvent/GetCiting/**', (r) => r.fulfill({ json: [
+    { EventId: 'battle', Title: 'Battle', SourceTitle: null, Kind: null, Authors: [], Link: 'SupportedBy', Where: 'p. 3', LBYear: 100, UBYear: 100 },
+    { EventId: 'study', Title: 'Publication of "Macrobius"', SourceTitle: 'Macrobius', Kind: 'Modern', Authors: ['Flamant'], Link: 'DrawsOn', Where: null, LBYear: 2006, UBYear: 2006 },
+    { EventId: 'armistice', Title: 'Armistice', SourceTitle: null, Kind: null, Authors: [], Link: 'SupportedBy', Where: null, LBYear: 101, UBYear: 101 },
+  ] }))
+  await open(page, { ...fixtureEvents[0], Citations: [] }, {})
+  await expect(page.getByTestId('supports-event')).toHaveText(['Armistice101', 'BattleCites p. 3100'])
+  await expect(page.getByTestId('used-by-event')).toHaveText(['Flamant, Macrobius2006'])
+  const opened = page.waitForRequest('**/GetAllRevisions/study')
+  await page.getByTestId('used-by-event').click()
+  await opened
+})

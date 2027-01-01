@@ -52,6 +52,8 @@ Guidance:
 
 ## Bug Fixes
 
+- [ ] `[simple]` **Globe: a quick drag closes the selected event.** Found 2027-01-01 through a test that failed now and then. In display mode, rotating the globe with a flick of under 0.2 seconds also counts as a click on open space, so the event is deselected. `MouseHandler.jsx` allows a click to move up to `maxClickCursorMovementPx = 1`, but compares it with positions from -1 to 1, where 1 is half the screen. Fix: compare in pixels, with a few pixels of tolerance. Then drop the wait in `center-view.spec.ts`.
+
 - [x] `[plan first]` **Globe region does not follow the selected revision.** When browsing revisions in `RevisionStack`, the details panel updates but the globe's region boundary mesh and pins stay on the *latest* revision's shape. `GlobeSection/Scene.jsx` builds display regions from `getLatestRevisions(allEvents)` (latest per event) and only toggles `isSelected`, so selecting an older revision re-colors but never re-shapes the selected event's region. Fix: for the selected event, source geometry from `eventState.selectedEvent` (the browsed revision) instead of its latest; others keep latest. (Planned 2026-06.)
 
 - [x] `[plan first]` **Globe: dragging a pin or region also moved the camera (was: Ctrl+drag bug).** Reported 2026-11-22: Ctrl was the manual way to freeze the camera while dragging a pin, but it only worked if the 3D canvas already had keyboard focus. **Resolved differently (2026-11-25), user-tested OK 2026-11-25:** the camera now freezes automatically for any edit-mode press on a pin or the region (`CameraDragLock`), presses raycast at the exact pixel pressed (`cursorRaycast.js`, removes a 1-2 frame lag), and the Ctrl toggle and planned "Hold CTRL" banner were removed. Plan and measurements: `claudePlans/7.CtrlDragRotationFix.md`. Tests: `tests/globe-drag-camera-lock.spec.ts`.
@@ -406,6 +408,7 @@ These are bigger architectural questions. Present options with pros/cons before 
 ---
 
 - [ ] `[simple]` **Drop `Events.ISBN` and `Events.NoIsbnAvailable`.** Unused since source records (`claudePlans/18.SourcesYouCanTrace.md`). Only after the release that contains `SourceRecords` has run in production, so that release can still be undone.
+- [ ] `[simple]` **"Supports" and "Used by" on a source's page.** Requested 2027-01-01. **Built 2027-01-01, waiting for the user's test.** The other side of "Supported by" and "Draws on", worked out from the existing links. Adding one kind of link does not add the other.
 - [x] `[simple]` **Order of sources.** Requested 2027-01-01. **Done 2027-01-01 (PR #87), user-tested OK 2027-01-01.** A source added in the editor goes to the top of its list; when viewing an event, sources are sorted by title.
 - [x] `[plan first]` **The UI around creating a source, and whether sources are stored separately.** Requested 2027-01-01, after trying sources as events (`claudePlans/17.SourcesAsEvents.md`). **Plan approved 2027-01-01: `claudePlans/18.SourcesYouCanTrace.md`.** **Done 2027-01-01 (PRs #83, #86), user-tested OK 2027-01-01**, on `test` and not released: source records and "Create Source"; "Supported by" and "Draws on"; "Why trust this?". Two ideas from the user:
   - **A separate "Create Source" button** next to "Create New Event" when the details panel is empty. It would start with "This event is the creation of a record" already checked.

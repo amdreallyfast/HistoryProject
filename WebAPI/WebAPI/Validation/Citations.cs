@@ -157,6 +157,16 @@ namespace WebAPI.Validation
             return found;
         }
 
+        // The events whose newest revision cites this source, by title.
+        public Task<List<CitingEvent>> GetCitingAsync(Guid sourceEventId) => LatestRevisions
+            .SelectMany(x => x.Citations!.Where(c => c.SourceEventId == sourceEventId), (x, c) => new { x, c })
+            .OrderBy(r => r.x.Title).ThenBy(r => r.x.Id)
+            .Select(r => new CitingEvent(
+                r.x.EventId, r.x.Title, r.x.SourceRecord!.Title, r.x.SourceRecord.Kind,
+                r.x.SourceRecord.Authors!.OrderBy(a => a.OrderIndex).Select(a => a.Name).ToList(),
+                r.c.Link, r.c.Where, r.x.LBYear, r.x.UBYear))
+            .ToListAsync();
+
         // Would `eventId` being supported by `sourceId` close a circle? Returns the message, or null.
         // Same wording as supportCircle.js.
         private async Task<string?> FindCircleAsync(Guid eventId, Guid sourceId)
