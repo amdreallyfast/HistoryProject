@@ -35,8 +35,8 @@ export function SearchSectionMain() {
   const pendingGlobeEventSelection = useSelector((state) => state.mouseInfoReducer.pendingGlobeEventSelection)
   const reduxDispatch = useDispatch()
 
-  // `centerView`: also turn the globe to the event's pin. Only for clicks in the results list: a
-  // click on the globe is already looking at it.
+  // `centerView`: also turn the globe to the event's pin. For every way of picking an event except
+  // clicking it on the globe, where it is already in view.
   const onEventClicked = (eventId, { centerView = false } = {}) => {
     // Ignore search-result clicks while awaiting globe placement for a new event.
     if (newEventAwaitingPlacement) return
@@ -106,13 +106,13 @@ export function SearchSectionMain() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
   }, [])
 
-  // Bridge globe clicks to event selection. MouseHandler sets pendingGlobeEventSelection
-  // with just the eventId; this component owns the full selection logic (sphere point
+  // Bridge clicks elsewhere (globe, timeline, a cited source) to event selection. They set
+  // pendingGlobeEventSelection with just the eventId; this component owns the full selection logic (sphere point
   // conversion, selectedEventStateActions.load), so it handles it here.
   useEffect(() => {
     if (!pendingGlobeEventSelection) return
     reduxDispatch(mouseStateActions.setPendingGlobeEventSelection(null))
-    onEventClicked(pendingGlobeEventSelection)
+    onEventClicked(pendingGlobeEventSelection.eventId, pendingGlobeEventSelection)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deps deliberately narrow; the handler is recreated each render and would re-run this every render
   }, [pendingGlobeEventSelection])
 

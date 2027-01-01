@@ -62,6 +62,12 @@ export const selectLinkView = createSelector(
     }
   })
 
+const NO_LINKS = new Set()
+// The ids of the selected line's links; none while only an event is selected. The details panel marks
+// the sources these belong to: marking all of an event's sources just for opening it says nothing.
+export const selectHighlightedLinkIds = (state) =>
+  state.linkReducer.highlight ? selectLinkView(state).litLinkIds : NO_LINKS
+
 // Highlights a line, e.g. { kind: "tag", tag: "Julius Caesar" }.
 export const highlightLine = (line) => (dispatch, getState) => {
   const state = getState()

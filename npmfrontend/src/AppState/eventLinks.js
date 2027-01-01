@@ -10,10 +10,12 @@ export const drawsLink = "draws"
 
 // Dashes tell "draws on" apart without relying on color.
 export const LINK_STYLES = {
-  [tagLink]: { label: "Same tag, in time order", color: "#eef2fb", dash: null },
+  [tagLink]: { label: "Tag", color: "#eef2fb", dash: null },
   [supportLink]: { label: "Supported by", color: "#6cb8ff", dash: null },
   [drawsLink]: { label: "Draws on", color: "#f2a65a", dash: [5, 4] },
 }
+
+export const sourceLinkId = (kind, sourceEventId, eventId) => `${kind} ${sourceEventId} ${eventId}`
 
 // Every source carries this tag, so a line for it would join them all.
 const SOURCE_TAG = "source"
@@ -60,7 +62,7 @@ export function buildLinks(events, options) {
     for (const c of e.citations ?? []) {
       if (!loaded.has(c.sourceEventId) || c.sourceEventId === e.eventId) continue
       const kind = linkOf(c, e.eventIsCreationOfSource) === drawsOn ? drawsLink : supportLink
-      links.push({ id: `${kind} ${c.sourceEventId} ${e.eventId}`, kind, from: c.sourceEventId, to: e.eventId, quiet: false })
+      links.push({ id: sourceLinkId(kind, c.sourceEventId, e.eventId), kind, from: c.sourceEventId, to: e.eventId, quiet: false })
     }
   }
   return links

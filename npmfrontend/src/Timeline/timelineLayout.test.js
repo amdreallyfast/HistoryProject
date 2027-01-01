@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  WHOLE_VIEW, buildTimeScale, chooseTicks, clampView, eventSpan, formatTickYear, layoutBlocks, unitToX, xToUnit, zoomView,
+  WHOLE_VIEW, buildTimeScale, chooseTicks, clampView, eventSpan, formatTickYear, layoutBlocks, linkPath, unitToX, xToUnit, zoomView,
 } from "./timelineLayout"
 
 describe("eventSpan", () => {
@@ -95,5 +95,13 @@ describe("year labels", () => {
   it("writes BC for negative years", () => {
     expect(formatTickYear(-50)).toBe("50 BC")
     expect(formatTickYear(1700)).toBe("1700")
+  })
+})
+
+describe("linkPath", () => {
+  it("keeps the kinds of line apart between events that are close together", () => {
+    const top = (kind) => Number(linkPath({ x: 0, y: 60 }, { x: 10, y: 60 }, kind, 40).match(/C0 (\S+)/)[1])
+    expect(top("tag") - top("support")).toBeGreaterThan(9)
+    expect(top("support") - top("draws")).toBeGreaterThan(9)
   })
 })
