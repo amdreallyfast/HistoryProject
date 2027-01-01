@@ -51,6 +51,10 @@ const initialState = {
   //  }
   primaryLoc: null,
 
+  // Where the camera was last asked to go (CameraCentering), or null: { lat, long }. Each request
+  // is a new object, so asking for the same place again works.
+  cameraCenter: null,
+
   // Format:
   //  Same as primaryLoc.
   // Note: _Must_ be an array. Order is important for the "ear clipping" algorithm.
@@ -458,6 +462,11 @@ export const stateSliceEditEvent = createSlice({
         },
       }
     },
+
+    centerCameraOn: (state, action) => ({
+      ...state,
+      cameraCenter: { lat: action.payload.lat, long: action.payload.long },
+    }),
 
     setUpdatedPrimaryPinMeshInScene: (state) => {
       // console.log({ msg: "stateSliceEditEvent.setUpdatedPrimaryPinMeshInScene", payload: action.payload })

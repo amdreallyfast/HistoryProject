@@ -36,9 +36,14 @@ export function EditLocationRow({ location, isPrimary }) {
         latChanged ? lat : location.lat, longChanged ? long : location.long, globeInfo.radius),
       id: location.id,
     }
-    reduxDispatch(isPrimary
-      ? editEventStateActions.setPrimaryLoc(moved)
-      : editEventStateActions.updateRegionBoundary(moved))
+    if (isPrimary) {
+      reduxDispatch(editEventStateActions.setPrimaryLoc(moved))
+      // It may be on the far side of the globe now.
+      reduxDispatch(editEventStateActions.centerCameraOn(moved))
+    }
+    else {
+      reduxDispatch(editEventStateActions.updateRegionBoundary(moved))
+    }
   }
 
   return (

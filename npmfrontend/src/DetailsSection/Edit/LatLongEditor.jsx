@@ -3,8 +3,8 @@ import { parseLatLong } from "./latLongInput"
 
 const DISCARD_GLOW_MS = 600 // matches .lat-long-input-discarded in index.css
 
-// Two text boxes over a pin's coordinates. Enter applies both values. Escape, or going anywhere
-// else on the page, discards them; if anything was changed the boxes first glow red briefly.
+// Two text boxes over a pin's coordinates. Enter, or Tab out of the longitude, applies both
+// values. Escape, or going anywhere else on the page, discards them; if anything was changed the boxes first glow red briefly.
 export function LatLongEditor({ latText, longText, onApply, onClose }) {
   const [lat, setLat] = useState(latText)
   const [long, setLong] = useState(longText)
@@ -53,7 +53,7 @@ export function LatLongEditor({ latText, longText, onApply, onClose }) {
     return () => clearTimeout(timer)
   }, [isDiscarded])
 
-  // Tab out of the boxes. No relatedTarget = a click (handled above) or another window.
+  // Shift+Tab out of the boxes. No relatedTarget = a click (handled above) or another window.
   const onBlur = (e) => {
     if (e.relatedTarget && !containerRef.current.contains(e.relatedTarget)) discard()
   }
@@ -63,10 +63,11 @@ export function LatLongEditor({ latText, longText, onApply, onClose }) {
     if (e.key === "Escape") {
       discard()
     }
-    else if (e.key === "Enter") {
-      e.preventDefault()
+    else if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey && e.target === longRef.current)) {
       const latBad = latChanged && parsed.latError
       const longBad = longChanged && parsed.longError
+      // With good values, Tab keeps its usual effect: the focus leaves the boxes.
+      if (e.key === "Enter" || latBad || longBad) e.preventDefault()
       if (latBad || longBad) {
         setShowErrors(true)
         ;(latBad ? latRef : longRef).current.focus()
