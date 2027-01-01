@@ -18,12 +18,12 @@ const MIN_DISTANCE = globeInfo.radius + 1
 // Note: _Must_ be a child of react-three/fiber "Canvas", and the camera controls must be
 // registered with `makeDefault`.
 export function CameraCentering() {
-  const center = useSelector((state) => state.cameraReducer.center)
+  const requestedLocation = useSelector((state) => state.cameraReducer.requestedLocation)
   const { camera, controls, invalidate } = useThree()
   const moveRef = useRef(null)
 
   useEffect(() => {
-    if (!center || !controls) return
+    if (!requestedLocation || !controls) return
 
     // Drop what is left of the user's last spin, or it would carry the view past the location.
     // An update without damping uses it up.
@@ -32,17 +32,23 @@ export function CameraCentering() {
     controls.update()
     controls.enableDamping = damping
 
+    // Where the camera is now: the lat/long it is above.
     const offset = camera.position.clone().sub(globeInfo.pos)
     const distance = offset.length()
-    const [lat, long] = ConvertXYZToLatLong(offset.x, offset.y, offset.z, distance)
+    const [cameraLat, cameraLong] = ConvertXYZToLatLong(offset.x, offset.y, offset.z, distance)
+
+    // How far to turn, going the short way around: from 170 to -170 is 20 degrees east across the
+    // date line, not 340 west. The modulo gives 0 to 360, so shift by 180 to get -180 to 180.
+    const difference = requestedLocation.long - cameraLong
+    const turn = THREE.MathUtils.euclideanModulo(difference + 180, 360) - 180
+
     moveRef.current = {
       startMs: null, // set on the first frame, which may come late
       durationMs: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MOVE_MS,
-      from: { lat, long, distance, target: controls.target.clone() },
+      from: { lat: cameraLat, long: cameraLong, distance, target: controls.target.clone() },
       to: {
-        lat: THREE.MathUtils.clamp(center.lat, -MAX_LAT, MAX_LAT),
-        // The short way around.
-        long: long + THREE.MathUtils.euclideanModulo(center.long - long + 180, 360) - 180,
+        lat: THREE.MathUtils.clamp(requestedLocation.lat, -MAX_LAT, MAX_LAT),
+        long: cameraLong + turn, // may pass 180, which is fine for placing the camera
         distance: Math.max(distance, MIN_DISTANCE),
       },
     }
@@ -57,7 +63,7 @@ export function CameraCentering() {
       element?.removeEventListener("pointerdown", stop)
       element?.removeEventListener("wheel", stop)
     }
-  }, [center, camera, controls, invalidate])
+  }, [requestedLocation, camera, controls, invalidate])
 
   useFrame(() => {
     const move = moveRef.current
