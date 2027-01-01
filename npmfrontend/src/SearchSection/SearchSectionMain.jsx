@@ -12,7 +12,7 @@ import { selectHasUnsavedEdits } from "../DetailsSection/Edit/editHasChanges"
 import { backendToFrontend } from "../api/eventMapper"
 
 // Search and Shuffle load this many random events (claudePlans/13).
-const RANDOM_COUNT = 10
+const RANDOM_COUNT = 100
 
 export function SearchSectionMain() {
   // The search filter values are captured from the inputs but not yet applied to the query.
@@ -148,7 +148,7 @@ export function SearchSectionMain() {
           onKeyUp={onSearchTextKeyUp} />
       </label>
 
-      {/* Year filters: captured, not applied yet (search runs "random 10" for now). */}
+      {/* Year filters: captured, not applied yet (search runs "random 100" for now). */}
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1.5 text-xs text-ink-muted">
           From

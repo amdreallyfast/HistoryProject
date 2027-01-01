@@ -41,7 +41,7 @@ Glass panels floating over a full-window globe (2026-12, claudePlans/13; mock-up
 | Section | Component | Purpose |
 |---------|-----------|---------|
 | Behind everything | `GlobeSection/GlobeSectionMain` | 3D globe with pins, regions, raycasting; centered on the free middle cell by `ViewOffset` (camera `setViewOffset`), so it sits between the panels |
-| Left panel | `SearchSection/SearchSectionMain` | Search form (fixed) and results list (scrolls): 10 random events, each with its color swatch and years |
+| Left panel | `SearchSection/SearchSectionMain` | Search form (fixed) and results list (scrolls): up to 100 random events, each with its color swatch and years |
 | Upper right corner | `Account/AccountToolbar` | "Sign in", or the signed-in name. At 40% opacity with no background until hovered or focused, then solid with the account menu, which hangs over the details panel. Hovering opens the menu until half a second after the cursor leaves; a click on the bar keeps it open until a click elsewhere, Esc, or the bar again. While open, an invisible 20px margin counts as the menu and takes clicks. The account windows (`AccountDialog`) open in the same corner |
 | Right panel, below the account bar | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
 | Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis; overlapping events in separate rows; grows up to 25vh, then scrolls; clicking a block selects the event |
@@ -288,7 +288,7 @@ Antipodal or near-antipodal neighbours are skipped with a `console.error`: their
 ### Search Flow
 
 1. The page loads a random sample on startup; after that, the user clicks Search (or Shuffle). The text and year inputs are captured but not applied yet. While a load is in flight the Search button shows a spinner ("Loading…") and a status line notes the server may be waking up; only the newest request updates the list.
-2. `SearchSectionMain` fetches `GetRandom/10` (`getRandom` in `api/historyEventApi.js`): 10 random events, latest revision each, no image bytes. Revisit with "event of the day" / real search once there is more data.
+2. `SearchSectionMain` fetches `GetRandom/100` (`getRandom` in `api/historyEventApi.js`): up to 100 random events, latest revision each, no image bytes. Revisit with "event of the day" / real search once there is more data.
 3. `useLoadedEvents` (shared by search and timeline) takes the latest revision per `eventId`, sorts by title, and gives each event a color from `EVENT_COLORS` by position (10 hues, repeating).
 4. All events render as `DisplayRegion` components on the globe and as blocks on the timeline.
 5. Clicking a search result, a timeline block or a globe region selects the event, populating Display components; clicking the already-selected event deselects it. Timeline and globe clicks go through `mouseInfoReducer.pendingGlobeEventSelection`, which `SearchSectionMain` handles, so all three share one selection path (edit-mode guard included).
@@ -308,7 +308,7 @@ Controller: `HistoricalEventController` at `api/HistoricalEvent/`
 | `GetSpecificRevision/{eventId}/{revision}` | GET | Specific revision (filters on `EventId`; filtered on the `Id` PK until 2026-10 and could not work as documented) |
 | `GetFirst100` | GET | First 100 events (latest revision each; image Id stubs, no bytes). No longer called by the UI; kept for live-E2E |
 | `SearchSources?text=` | GET | Up to 20 source events (newest revisions) by title, author or ISBN, sorted by title |
-| `GetRandom/{count}` | GET | `count` random events (clamped 1..50), same contract as `GetFirst100`. Picks Ids first, then loads them: a random `ORDER BY` can't be used with split queries |
+| `GetRandom/{count}` | GET | `count` random events (clamped 1..100), same contract as `GetFirst100`. Picks Ids first, then loads them: a random `ORDER BY` can't be used with split queries |
 | `GetEventOfTheDay` | GET | Random/featured event |
 | `Create` | POST | New event or new revision; server assigns Revision/Id/timestamp |
 | `Update` | PUT | Update (new revision) |

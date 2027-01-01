@@ -200,9 +200,9 @@ namespace WebAPI.Controllers
         }
 
         // Most events GetRandom returns in one call.
-        public const int MaxRandomCount = 50;
+        public const int MaxRandomCount = 100;
 
-        // `count` random events (latest revision each), for the search panel's "random 10"
+        // `count` random events (latest revision each), for the search panel's "random 100"
         // until real search and "event of the day" exist (claudePlans/13). Same response contract
         // as GetFirst100: related entities included, image Id stubs, no image bytes. count is
         // clamped to [1, MaxRandomCount]; fewer events than count returns all of them.
