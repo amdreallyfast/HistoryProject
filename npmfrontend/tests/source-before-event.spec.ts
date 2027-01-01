@@ -6,7 +6,7 @@ import { citeSource, mockSourceSearch, source } from './fixtures/sources'
 // earliest date must be on or before the source's latest date. Overlap is allowed, and so is
 // an event that ends before the source begins.
 
-const eventYear = (page: Page, which: 0 | 1) => page.getByPlaceholder('YYYY (ex: -500)').nth(which)
+const eventYear = (page: Page, which: 0 | 1) => page.getByPlaceholder('YYYY', { exact: true }).nth(which)
 const error = (page: Page) => page.getByTestId('source-before-event-error')
 const submit = (page: Page) => page.getByTestId('submit-event-button')
 
@@ -61,7 +61,7 @@ test('a source written after the event is fine', async ({ page }) => {
 })
 
 test('partial dates: compared by month when months are given', async ({ page }) => {
-  const month = (i: number) => page.getByPlaceholder('MM (optional)').nth(i)
+  const month = (i: number) => page.getByPlaceholder('MM', { exact: true }).nth(i)
 
   // Event Oct 1066; source written in Mar 1066 → before the event.
   await month(0).fill('10')

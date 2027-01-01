@@ -79,9 +79,9 @@ test('checking "Exact date" persists begin==end on submit (year-only partial dat
   await expect(page.getByTestId('event-latest-subsection')).toHaveCount(0)
 
   // Enter a year only and clear month/day — required fields unchanged, this must submit.
-  await page.getByPlaceholder('YYYY (ex: -500)').fill('603')
-  await page.getByPlaceholder('MM (optional)').first().fill('')
-  await page.getByPlaceholder('DD (optional)').first().fill('')
+  await page.getByPlaceholder('YYYY', { exact: true }).fill('603')
+  await page.getByPlaceholder('MM', { exact: true }).first().fill('')
+  await page.getByPlaceholder('DD', { exact: true }).first().fill('')
 
   const submit = page.getByTestId('submit-event-button')
   await expect(submit).toBeEnabled()
