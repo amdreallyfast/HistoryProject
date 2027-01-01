@@ -24,7 +24,6 @@ export function EditEventTime() {
         range={eventTime}
         problems={problems}
         onChange={(field, value) => reduxDispatch(SETTERS[field](value || null))}
-        yearPlaceholder="YYYY (ex: -500)"
         testIdPrefix="event"
       />
     </div>
