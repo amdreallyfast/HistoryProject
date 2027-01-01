@@ -52,7 +52,7 @@ Guidance:
 
 ## Bug Fixes
 
-- [ ] `[simple]` **Globe: a quick drag closes the selected event.** Found 2027-01-01 through a test that failed now and then. In display mode, rotating the globe with a flick of under 0.2 seconds also counts as a click on open space, so the event is deselected. `MouseHandler.jsx` allows a click to move up to `maxClickCursorMovementPx = 1`, but compares it with positions from -1 to 1, where 1 is half the screen. Fix: compare in pixels, with a few pixels of tolerance. Then drop the wait in `center-view.spec.ts`.
+- [ ] `[simple]` **Globe: a quick drag closes the selected event.** Found 2027-01-01 through a test that failed now and then. In display mode, rotating the globe with a flick of under 0.2 seconds also counts as a click on open space, so the event is deselected. `MouseHandler.jsx` allows a click to move up to `maxClickCursorMovementPx = 1`, but compares it with positions from -1 to 1, where 1 is half the screen. **Built 2027-01-01, waiting for the user's test:** compared in pixels now, with a tolerance of 5.
 
 - [x] `[plan first]` **Globe region does not follow the selected revision.** When browsing revisions in `RevisionStack`, the details panel updates but the globe's region boundary mesh and pins stay on the *latest* revision's shape. `GlobeSection/Scene.jsx` builds display regions from `getLatestRevisions(allEvents)` (latest per event) and only toggles `isSelected`, so selecting an older revision re-colors but never re-shapes the selected event's region. Fix: for the selected event, source geometry from `eventState.selectedEvent` (the browsed revision) instead of its latest; others keep latest. (Planned 2026-06.)
 

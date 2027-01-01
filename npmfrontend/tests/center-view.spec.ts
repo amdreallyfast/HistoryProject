@@ -40,10 +40,24 @@ const lookAway = async (page: Page) => {
   await page.mouse.move(x + 20, y + 60)
   await page.mouse.down()
   await page.mouse.move(x + 120, y + 60, { steps: 5 })
-  await page.waitForTimeout(250) // a shorter drag counts as a click and deselects (TODO.md, Bug Fixes)
   await page.mouse.up()
   await expect.poll(() => view(page)).not.toEqual(before)
 }
+
+test('a quick drag on the globe keeps the event open, a click with a slight slip closes it', async ({ page }) => {
+  await pick(page, 'In Rome')
+  await expectView(page, ROME)
+  await lookAway(page)
+  await expect(page.getByTestId('details-event-title')).toHaveText('In Rome')
+
+  const c = (await page.locator('canvas').boundingBox())!
+  const [x, y] = [c.x + c.width / 2, c.y + c.height / 2 + 100]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 3, y + 2)
+  await page.mouse.up()
+  await expect(page.getByTestId('details-event-title')).toHaveCount(0)
+})
 
 test('picking an event in search centers its pin', async ({ page }) => {
   await pick(page, 'In New Haven')
