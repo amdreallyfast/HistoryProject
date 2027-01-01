@@ -175,6 +175,13 @@ Guidance:
   - **Enforce it in the backend too.** `Create` and `Update` currently accept an event with no sources. They should require at least one, and check that each points at a real "creation of source" event.
   - Related: "Uncertainty flags" (Design Discussions) and "Full RecordsCreated/EverythingElse event type workflow" (last section), whose nested "Create source" window is an alternative to leaving the event as a draft.
 
+- [ ] `[simple]` **"Creation of a record": suggest the standard title and add the `source` tag.** Requested 2027-01-01. Checking "This event is the creation of a record" in the editor changes the title to `Publication of "<the title as typed>"`, to suggest the standard format, and adds the tag `source`. Unchecking it removes that tag and leaves the title unchanged. Suggested for the cases not covered by the request:
+  - Don't wrap a title that already has the format, so unchecking and checking again doesn't nest it.
+  - With an empty title, wait until one is typed, or show the format as the placeholder, rather than filling in `Publication of ""`.
+  - Don't add the tag twice if it is already there. Also add it when the editor opens with the box already checked, from "Not listed? Enter a new source".
+  - Keep the result within the 128 character title limit.
+  - The source search shows event titles, so sources will be listed as `Publication of "..."`. Searching by the book's title still finds them.
+
 - [x] `[plan first]` **Save an unfinished event as a draft, one per account.** **Done 2026-12-31 (PR #72), user-tested OK 2026-12-31** (`claudePlans/17.SourcesAsEvents.md`). Requested 2026-12-31. Built with idea 1 below, the card in the empty details panel. Idea 4 came with the source search. A user who is halfway through an event and finds its source isn't recorded yet must be able to go and create the source without losing their work. **Decided:** only one draft at a time, to keep it easy to track. **Proposed by the user as likely:** the draft is linked to their account, so it is stored by the backend. To settle in the plan:
   - **What it holds.** Everything in the editor (text, dates, pins, region, image, picked sources), valid or not. Suggested: store the editor's state as one block of JSON per account in its own table, separate from `Event`, so drafts never appear in search and none of the event rules apply. Cap its size, and store the image separately.
   - **Creating the source must not use up the draft slot.** While the event is parked as the draft, the source being entered can't be saved as a draft too. Suggested: allow it, and say so in the editor.
