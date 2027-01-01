@@ -98,15 +98,17 @@ export function convertTimeRangeToGregorianYearMonthDayString(earliestYear, earl
 
 export function convertTimeToGregorianYearMonthDayString(y, m, d) {
   let suffix = y < 0 ? "BC" : "AD"
+  // "BC" already says the year is negative: -100 → "100 BC". Only the editor's boxes show the minus.
+  const year = String(y ?? "").trim().replace(/^-/, "")
 
   if (y && m && d) {
-    return `${y.toString()}/${twoDigits(m)}/${twoDigits(d)} ${suffix}`
+    return `${year}/${twoDigits(m)}/${twoDigits(d)} ${suffix}`
   }
   else if (y && m) {
-    return `${y.toString()}/${twoDigits(m)} ${suffix}`
+    return `${year}/${twoDigits(m)} ${suffix}`
   }
   else if (y) {
-    return `${y.toString()} ${suffix}`
+    return `${year} ${suffix}`
   }
   else {
     throw new Error("couldn't convert to Gregorian time")
