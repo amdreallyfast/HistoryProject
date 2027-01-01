@@ -1,3 +1,5 @@
+import { twoDigits } from "../dates/twoDigits"
+
 
 
 export function convertToTimeSinceFoundingOfRome(y, m, d) {
@@ -98,10 +100,10 @@ export function convertTimeToGregorianYearMonthDayString(y, m, d) {
   let suffix = y < 0 ? "BC" : "AD"
 
   if (y && m && d) {
-    return `${y.toString()}/${m.toString().padStart(2, "0")}/${d.toString().padStart(2, "0")} ${suffix}`
+    return `${y.toString()}/${twoDigits(m)}/${twoDigits(d)} ${suffix}`
   }
   else if (y && m) {
-    return `${y.toString()}/${m.toString().padStart(2, "0")} ${suffix}`
+    return `${y.toString()}/${twoDigits(m)} ${suffix}`
   }
   else if (y) {
     return `${y.toString()} ${suffix}`
