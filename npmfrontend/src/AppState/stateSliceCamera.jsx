@@ -1,9 +1,10 @@
 import { createSlice } from "@reduxjs/toolkit"
 
 const initialState = {
-  // Where the camera was last asked to go (CameraCentering), or null: { lat, long }. Each request
-  // is a new object, so asking for the same place again works.
-  center: null,
+  // The place on the globe the camera was last asked to look at, or null: { lat, long }. Not where
+  // the camera is: only three.js knows that. CameraCentering moves it there. Each request is a new
+  // object, so asking for the same place again works.
+  requestedLocation: null,
 }
 
 export const stateSliceCamera = createSlice({
@@ -11,7 +12,10 @@ export const stateSliceCamera = createSlice({
   initialState,
   reducers: {
     // Payload: anything with { lat, long }.
-    centerOn: (state, action) => ({ ...state, center: { lat: action.payload.lat, long: action.payload.long } }),
+    centerOn: (state, action) => ({
+      ...state,
+      requestedLocation: { lat: action.payload.lat, long: action.payload.long },
+    }),
   }
 })
 
