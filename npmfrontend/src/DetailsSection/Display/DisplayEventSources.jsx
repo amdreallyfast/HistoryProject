@@ -2,6 +2,7 @@ import { useSelector } from "react-redux"
 import { useOpenEvent } from "../../AppState/useOpenEvent"
 import { formatYearRange } from "../../AppState/useLoadedEvents"
 import { drawsOn, linkOf, supportedBy } from "../citationLinks"
+import { sortByTitle } from "../sortByTitle"
 import { SourceName } from "../SourceName"
 import { DisplayEventSource } from "./DisplayEventSource"
 import { SupportingSource } from "./SupportingSource"
@@ -10,7 +11,7 @@ import { SupportingSource } from "./SupportingSource"
 export function DisplayEventSources() {
   const { eventId, eventIsCreationOfSource: isSource, isbn, citations, sources } = useSelector((state) => state.selectedEventReducer)
   const { openEvent, error } = useOpenEvent()
-  const linked = (link) => citations.filter((c) => linkOf(c, isSource) === link)
+  const linked = (link) => sortByTitle(citations.filter((c) => linkOf(c, isSource) === link))
   const support = linked(supportedBy)
   const background = linked(drawsOn)
 
@@ -22,7 +23,7 @@ export function DisplayEventSources() {
         {support.length + sources.length === 0 && (
           <span className="text-xs text-ink-faint">{isSource && isbn ? "ISBN publishing record" : "None yet"}</span>
         )}
-        {sources.map((source, index) => <DisplayEventSource key={index} source={source} />)}
+        {sortByTitle(sources, (s) => s).map((source, index) => <DisplayEventSource key={index} source={source} />)}
       </div>
 
       {isSource && (

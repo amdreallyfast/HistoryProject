@@ -122,8 +122,9 @@ const withSource = (state, change) => {
   return follows ? { ...next, title: suggestedEventTitle(next.sourceKind, next.sourceTitle) || null } : next
 }
 
+// A new one goes on top, next to the button that adds it.
 const withCitation = (citations, citation) =>
-  citations.some((c) => c.sourceEventId === citation.sourceEventId) ? citations : [...citations, citation]
+  citations.some((c) => c.sourceEventId === citation.sourceEventId) ? citations : [citation, ...citations]
 
 export const stateSliceEditEvent = createSlice({
   name: "stateSliceEditEvent",

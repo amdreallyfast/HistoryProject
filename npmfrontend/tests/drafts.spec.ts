@@ -152,7 +152,7 @@ test('a source missing from the search is entered while the event waits as a dra
   expect(draft!.Title).toBe('Ides of March')
   await button(page, 'Return to draft').click()
   await expect(title(page)).toHaveValue('Ides of March')
-  await expect(page.getByTestId('source-card-title')).toHaveText(['Lives', 'Moralia'])
+  await expect(page.getByTestId('source-card-title')).toHaveText(['Moralia', 'Lives'])
   await expect(button(page, 'Save draft')).toBeEnabled()
   await expect(page.getByTestId('return-to-draft')).toHaveCount(0)
 })
