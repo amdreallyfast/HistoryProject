@@ -60,7 +60,7 @@ The globe canvas fills the window; the other sections are glass panels floating 
 - **SearchSection** (left panel): Search loads up to 100 random events (`GetRandom/100`), also on startup, displays clickable, color-coded results
 - **AccountToolbar** (upper right corner): "Sign in", or the signed-in name with the account menu; the account windows (`AccountDialog`) open there too
 - **DetailsSection** (right panel): Shows/edits event details, toggles between Display and Edit modes
-- **Timeline** (bottom panel): Loaded events as colored blocks, overlapping events stacked in rows
+- **Timeline** (bottom panel): Loaded events as colored blocks with titles, joined by link lines; wheel zooms, drag moves, long empty stretches are folded
 
 ### State Management
 
@@ -69,6 +69,7 @@ Redux Toolkit slices in `src/AppState/`:
 - `stateSliceEditEvent`: Edit mode state for event modifications, including its citations (`editEventReducer`)
 - `stateSliceMouseInfo`: Mouse position, raycasting intersections, hover states (`mouseInfoReducer`)
 - `stateSliceSelectedEvent`: Selected event state for Display components (`selectedEventReducer`)
+- `stateSliceLinks`: Which link line is highlighted; `selectLinkView` gives the lines to draw (`linkReducer`, DESIGN.md "Link Lines")
 - `stateSliceAccount`: Who is signed in and which account window is open (`accountReducer`)
 
 React Query (`@tanstack/react-query`) handles data fetching in SearchSectionMain.

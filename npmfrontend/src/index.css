@@ -180,6 +180,10 @@ input[type="checkbox"] {
   .section-label {
     @apply text-xs uppercase tracking-[0.08em] text-ink-muted;
   }
+  /* Link lines pass behind timeline titles; a dark edge keeps the letters readable. */
+  .timeline-title {
+    text-shadow: 0 0 3px #0b101d, 0 0 3px #0b101d, 0 0 5px #0b101d;
+  }
   .row-item {
     @apply rounded-lg text-left transition-colors hover:bg-white/5;
   }

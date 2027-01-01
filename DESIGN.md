@@ -44,7 +44,7 @@ Glass panels floating over a full-window globe (2026-12, claudePlans/13; mock-up
 | Left panel | `SearchSection/SearchSectionMain` | Search form (fixed) and results list (scrolls): up to 100 random events, each with its color swatch and years |
 | Upper right corner | `Account/AccountToolbar` | "Sign in", or the signed-in name. At 40% opacity with no background until hovered or focused, then solid with the account menu, which hangs over the details panel. Hovering opens the menu until half a second after the cursor leaves; a click on the bar keeps it open until a click elsewhere, Esc, or the bar again. While open, an invisible 20px margin counts as the menu and takes clicks. The account windows (`AccountDialog`) open in the same corner |
 | Right panel, below the account bar | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
-| Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis; overlapping events in separate rows; grows up to 25vh, then scrolls; clicking a block selects the event |
+| Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis, with titles where they fit and link lines between them; grows up to 25vh, then scrolls; wheel zooms, drag moves; clicking a block selects the event, clicking a line highlights it |
 
 **Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.35) opacity, `--glass-focus` (0.6) while hovered or focused (`:focus-within`), `--glass-editing` (0.88) on the details panel for as long as an event is being edited (user request 2026-12-31), `backdrop-filter: blur(var(--glass-blur))` (3px), faint 1px border. Started at 0.55 / 0.82 / 14px; the user found that blur smeared stars into big faint blobs and asked for more transparency and less blur (2026-12-19). See Styling Conventions.
 
@@ -538,6 +538,11 @@ The domain term "event" replaced the UI term "POI" (Point of Interest) throughou
 Rather than toggling visibility/editability within single components, the project uses dedicated `Edit*` and `Display*` component trees. This keeps each component simple and avoids conditional complexity. The naming convention:
 - `Display*` — read-only, fed by `selectedEventReducer`
 - `Edit*` — editable, fed by `editEventReducer`
+
+### Link Lines Between Loaded Events (2027-01)
+Lines join loaded events that share a tag (in time order), support each other, or draw on each other (`claudePlans/19.LinkLines.md`). The frontend works them out from data the events already carry, in `AppState/eventLinks.js`; `selectLinkView` in `stateSliceLinks` is the one place that says which lines exist and which are lit, so the timeline and the globe can't disagree. A selected line wins over the selected event, and stays lit while the user steps between events on it. A tag on more than half of the loaded events, and `source`, get a line only when selected: they join nearly everything.
+
+The timeline folds long stretches (`buildTimeScale`): evenly spaced years squeeze a whole life into a few pixels once a modern book is loaded. Its year labels are therefore not evenly spaced, and folded gaps are marked `//`.
 
 ### Full Snapshot Revisions (2026-03)
 Each edit creates a complete new event object rather than storing diffs. This is simple to implement, easy to reason about, and sufficient for the current scale. The backend can use SQL Server temporal tables later for more efficient storage.
