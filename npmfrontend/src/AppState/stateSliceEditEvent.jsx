@@ -33,7 +33,8 @@ const initialState = {
   },
 
   // The source events this one relies on (claudePlans/17), in order. Format:
-  //  { sourceEventId, whereInSource, source }   // source: see backendToCitedSource
+  //  { sourceEventId, link, whereInSource, source,   // link: see citationLinks; source: see backendToCitedSource
+  //    circle }   // why it can't support this source (supportCircle), once EditCitation has checked
   citations: [],
 
   // Sources typed in before citations existed. Shown so they can be linked, never submitted.
@@ -107,8 +108,8 @@ const initialState = {
   // going. { eventId } = to that event; {} = just out of the editor. null = no prompt.
   pendingExit: null,
 
-  // Set while entering a source that a saved draft needs but the search didn't find: { title }
-  // of that draft. Once the source is submitted, returnToDraft offers the way back:
+  // Set while entering a source that a saved draft needs but the search didn't find: { title, link }
+  // of that draft and of the citation it gets. Once the source is submitted, returnToDraft offers the way back:
   // { title, citation }.
   sourceForDraft: null,
   returnToDraft: null,
@@ -421,6 +422,16 @@ export const stateSliceEditEvent = createSlice({
     removeCitation: (state, action) => ({
       ...state,
       citations: state.citations.filter((c) => c.sourceEventId !== action.payload),
+    }),
+    setCitationLink: (state, action) => ({
+      ...state,
+      citations: state.citations.map((c) =>
+        c.sourceEventId === action.payload.sourceEventId ? { ...c, link: action.payload.link } : c),
+    }),
+    setCitationCircle: (state, action) => ({
+      ...state,
+      citations: state.citations.map((c) =>
+        c.sourceEventId === action.payload.sourceEventId ? { ...c, circle: action.payload.circle } : c),
     }),
     setWhereInSource: (state, action) => ({
       ...state,

@@ -3,6 +3,7 @@
 
 import { dataUrlToImageBinary, imageBinaryToDataUrl } from "./imageDataUrl"
 import { classifyRegionWinding, regionWinding } from "../GlobeSection/Region/regionMeshGeometry"
+import { linkOf, supportedBy } from "../DetailsSection/citationLinks"
 import { formatIsbn, submittedIsbn } from "../isbn/isbn"
 import { ConvertLatLongToXYZ } from "../GlobeSection/convertLatLongXYZ"
 
@@ -70,6 +71,7 @@ export function backendToFrontend(e) {
     // The source events it relies on (claudePlans/17). `source` is as it is now, or null.
     citations: [...(e.Citations ?? [])].sort((a, b) => a.OrderIndex - b.OrderIndex).map(c => ({
       sourceEventId: c.SourceEventId,
+      link: c.Link ?? supportedBy,
       whereInSource: c.Where ?? "",
       source: c.Source ? backendToCitedSource(c.Source) : null,
     })),
@@ -185,6 +187,7 @@ export function frontendToBackend(ev) {
     })),
     Citations: ev.citations?.map((c, index) => ({
       SourceEventId: c.sourceEventId,
+      Link: linkOf(c, ev.eventIsCreationOfSource),
       Where: c.whereInSource?.trim() || null,
       OrderIndex: index,
     })) ?? [],

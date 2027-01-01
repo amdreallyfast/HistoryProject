@@ -17,6 +17,7 @@ export function EditSourceFields({ problems }) {
   const reduxDispatch = useDispatch()
   const authorInputRef = useRef()
   const titleInvalid = hasField(problems, "sourceTitle")
+  const checkAtInvalid = hasField(problems, "checkAt")
   const isbnInvalid = hasField(problems, "isbn")
 
   // Order is kept as entered: it means something for authors, unlike for tags.
@@ -98,13 +99,15 @@ export function EditSourceFields({ problems }) {
         <input
           data-testid="edit-check-at-input"
           type="text"
-          className="field"
+          className={`field ${checkAtInvalid ? "field-invalid" : ""}`}
+          aria-invalid={checkAtInvalid}
           maxLength={detailRestrictions.maxCheckAtLength}
           placeholder={sourceKinds[sourceKind]?.checkAt}
           value={checkAt ?? ""}
           onChange={(e) => reduxDispatch(editEventStateActions.setCheckAt(e.target.value))}
         />
-        <span className="field-hint">Optional. Where anyone can see that this source is real.</span>
+        {messagesIn(problems, "checkAt").map((m) => <span key={m} className="field-error">{m}</span>)}
+        {!checkAtInvalid && <span className="field-hint">Where anyone can see that this source is real.</span>}
       </label>
 
       <div className="flex flex-col gap-1">

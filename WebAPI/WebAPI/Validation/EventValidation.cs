@@ -130,6 +130,23 @@ namespace WebAPI.Validation
                 }
             }
 
+            // Every source ends somewhere that can be checked without this app.
+            if (string.IsNullOrWhiteSpace(source.CheckAt))
+            {
+                if (source.Kind == SourceKind.Modern && source.NoIsbnAvailable)
+                {
+                    return "A modern work without an ISBN needs a place to check it, such as a library record or DOI.";
+                }
+                if (source.Kind == SourceKind.Object)
+                {
+                    return "An object needs a place to check it, such as its museum and catalog number.";
+                }
+                if (source.Kind == SourceKind.Ancient && e.Citations?.Any(c => c.Link == CitationLink.SupportedBy) != true)
+                {
+                    return "An ancient text needs a place to check it, or at least one source that supports it.";
+                }
+            }
+
             if (source.Authors is not null)
             {
                 if (source.Authors.Count > MaxAuthorsPerSource)
@@ -162,6 +179,10 @@ namespace WebAPI.Validation
             if (citations.Count > MaxSources)
             {
                 return $"Cannot exceed {MaxSources} sources (received {citations.Count}).";
+            }
+            if (citations.Any(c => !Enum.IsDefined(c.Link) || (c.Link == CitationLink.DrawsOn && !e.EventIsCreationOfSource)))
+            {
+                return "Only a source can draw on other sources. Every other event is supported by them.";
             }
             if (citations.Any(c => c.SourceEventId == e.EventId))
             {

@@ -95,7 +95,7 @@ test('an unfinished event is saved, survives a reload, and is resumed and submit
   await submit(page).click()
   await expect(page.getByTestId('details-event-title')).toHaveText('Half an event')
   expect(created.SpecificLocation).toMatchObject({ Latitude: pin.lat, Longitude: pin.long })
-  expect(created.Citations).toEqual([{ SourceEventId: 'lives', Where: 'Caesar 82', OrderIndex: 0 }])
+  expect(created.Citations).toEqual([{ SourceEventId: 'lives', Link: 'SupportedBy', Where: 'Caesar 82', OrderIndex: 0 }])
   await expect.poll(() => draft).toBeNull()
   await closeX(page).click()
   await expect(button(page, 'Create New Event')).toBeVisible()
@@ -145,6 +145,7 @@ test('a source missing from the search is entered while the event waits as a dra
   await page.getByTestId('event-exact-date-checkbox').check()
   await page.getByTestId('event-earliest-subsection').getByRole('textbox').first().fill('100')
   await page.getByLabel('No ISBN available').check()
+  await page.getByTestId('edit-check-at-input').fill('Library')
   await submit(page).click()
 
   await expect(page.getByTestId('details-event-title')).toHaveText('Publication of "Moralia"')

@@ -1,9 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 using WebAPI.ModelDTOs;
 
 namespace WebAPI.Models
 {
+    // SupportedBy: why to believe the event. DrawsOn: what a source studied, which is background
+    // and never a reason (claudePlans/18).
+    public enum CitationLink { SupportedBy, DrawsOn }
+
     // One event citing another, which is the creation of a source (claudePlans/17). Belongs to one
     // revision of the citing event.
     public class EventCitation
@@ -18,6 +24,10 @@ namespace WebAPI.Models
         // The source's newest revision when it was first cited. Assigned by the server. Readers are
         // shown the source as it is now; this keeps what the author relied on.
         public int SourceRevision { get; set; }
+
+        // Only a source can draw on others.
+        [JsonConverter(typeof(StringEnumConverter))]
+        public CitationLink Link { get; set; }
 
         // Page, chapter, etc.
         [MaxLength(128)]

@@ -29,7 +29,7 @@ export default {
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "sans-serif"],
-        display: ["'Space Grotesk'", "Inter", "system-ui", "sans-serif"],
+        display: ["'Plain Quotes'", "'Space Grotesk'", "Inter", "system-ui", "sans-serif"],
       },
     },
   },

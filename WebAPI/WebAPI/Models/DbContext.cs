@@ -70,6 +70,8 @@ namespace WebAPI.Models
                 .HasForeignKey("EventRevisionId")
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<EventCitation>().Property(c => c.Link)
+                .HasConversion<string>().HasMaxLength(16).HasDefaultValue(CitationLink.SupportedBy);
             // "Which events cite this source?"
             modelBuilder.Entity<EventCitation>().HasIndex(c => c.SourceEventId);
 

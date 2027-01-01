@@ -57,6 +57,7 @@ namespace WebAPI.Tests
                 Kind = SourceKind.Modern,
                 ISBN = isbn,
                 NoIsbnAvailable = isbn is null,
+                CheckAt = "Library",
                 Authors = authors.Select((name, i) => new EventSourceCreator { Name = name, OrderIndex = i }).ToList(),
             };
             return e;
@@ -144,14 +145,78 @@ namespace WebAPI.Tests
             await AssertRejectedAsync(Citing(Enumerable.Range(0, EventValidation.MaxSources + 1).Select(_ => Guid.NewGuid()).ToArray()), "Cannot exceed");
         }
 
+        private static Event Linked(Event source, CitationLink link, params Guid[] to)
+        {
+            source.Citations = to.Select((id, i) => new EventCitation { SourceEventId = id, Link = link, OrderIndex = i }).ToList();
+            return source;
+        }
+
         [TestMethod]
-        public async Task ASource_MayCiteItsOwnSource()
+        public async Task AWork_DrawsOnOlderOnes_AndIsSupportedByNewerOnes()
         {
             var original = Source("Lives", year: 110);
             await PostOkAsync(original);
-            var edition = Source("Lives, edited", year: 1998);
-            edition.Citations = [new EventCitation { SourceEventId = original.EventId }];
-            await PostOkAsync(edition);
+            await PostOkAsync(Linked(Source("Lives, edited", year: 1998), CitationLink.DrawsOn, original.EventId));
+            await AssertRejectedAsync(Linked(Source("Edited", year: 1998), CitationLink.SupportedBy, original.EventId), "before the event happened");
+
+            var study = Source("Study", year: 1977);
+            await PostOkAsync(study);
+            await PostOkAsync(Linked(Source("Saturnalia", year: 431), CitationLink.SupportedBy, study.EventId));
+            await AssertRejectedAsync(Linked(Source("Saturnalia", year: 431), CitationLink.DrawsOn, study.EventId), "written after it");
+
+            var plain = Citing(study.EventId);
+            plain.Citations![0].Link = CitationLink.DrawsOn;
+            await AssertRejectedAsync(plain, "Only a source can draw on");
+        }
+
+        [TestMethod]
+        public async Task AnAncientTextWithASupportingSource_NeedsNoPlaceToCheckIt()
+        {
+            var study = Source("Study", year: 1977);
+            await PostOkAsync(study);
+            Event Text(CitationLink link)
+            {
+                var e = Linked(Source("Saturnalia", year: 1977), link, study.EventId);
+                e.SourceRecord!.Kind = SourceKind.Ancient;
+                e.SourceRecord.CheckAt = null;
+                return e;
+            }
+            await AssertRejectedAsync(Text(CitationLink.DrawsOn), "An ancient text needs");
+            await PostOkAsync(Text(CitationLink.SupportedBy));
+        }
+
+        [TestMethod]
+        public async Task SupportInACircle_IsRefusedWithItsPath_ButDrawingOnIsFine()
+        {
+            Event a = Source("A"), b = Source("B"), c = Source("C");
+            await PostOkAsync(c);
+            await PostOkAsync(Linked(b, CitationLink.SupportedBy, c.EventId));
+            await PostOkAsync(Linked(a, CitationLink.SupportedBy, b.EventId, c.EventId));
+
+            await AssertRejectedAsync(Linked(Source("B", b.EventId), CitationLink.SupportedBy, a.EventId),
+                "A is supported by B, so it can't");
+            await PostOkAsync(Linked(Source("A", a.EventId), CitationLink.SupportedBy, b.EventId));
+            await AssertRejectedAsync(Linked(Source("C", c.EventId), CitationLink.SupportedBy, a.EventId),
+                "A is supported by B, which is supported by C, so it can't");
+            await PostOkAsync(Linked(Source("C", c.EventId), CitationLink.DrawsOn, a.EventId));
+        }
+
+        [TestMethod]
+        public async Task GetSupport_FollowsOnlySupport_AndListsASharedSourceOnce()
+        {
+            Event a = Source("A"), b = Source("B"), c = Source("C"), background = Source("Background");
+            foreach (var e in new[] { c, background }) await PostOkAsync(e);
+            await PostOkAsync(Linked(b, CitationLink.SupportedBy, c.EventId));
+            Linked(a, CitationLink.SupportedBy, b.EventId, c.EventId, background.EventId);
+            a.Citations![0].Where = "p. 3";
+            a.Citations[2].Link = CitationLink.DrawsOn;
+            await PostOkAsync(a);
+
+            using var db = TestSupport.NewInMemoryContext(dbName);
+            var found = (List<SupportedSource>)((ObjectResult)(await TestSupport.NewController(db).GetSupport(a.EventId)).Result!).Value!;
+            CollectionAssert.AreEquivalent(new[] { "A", "B", "C" }, found.Select(x => x.Source.Title).ToList());
+            CollectionAssert.AreEqual(new[] { new Support(b.EventId, "p. 3"), new Support(c.EventId, null) },
+                found.Single(x => x.Source.Title == "A").SupportedBy);
         }
 
         [TestMethod]

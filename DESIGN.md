@@ -102,17 +102,21 @@ A source is an event that is the creation of a source, and other events cite it 
 |-------|------|----------|-------|
 | sourceEventId | guid | yes | The source's `EventId`, not one revision, so a correction to the source shows everywhere |
 | sourceRevision | int | yes | The source's newest revision when it was first cited: what the author relied on. Set by the server and carried from revision to revision |
+| link | string | yes | `SupportedBy`: a reason to believe the event. `DrawsOn`: what the work studied, only on a source event and never a reason (claudePlans/18). `SupportedBy` when not sent |
 | where | string | no | Location within the source (page, chapter, etc.) |
 | source | object | read only | The source's newest title (its own, not its event's), kind, authors, ISBN, where to check it, and dates, added on every read |
 
 - **Search is the only way in.** `SearchSources` matches every word against titles and authors, or an ISBN in either length. When a source isn't there, "Not listed? Enter a new source" saves the event as the draft and opens a new source event; after submitting it, "Return to draft" adds it.
 - **Links can't break.** There is no foreign key, since revisions share an `EventId`, so `Validation/Citations.cs` checks instead: a cited event must be a source, an event that others cite can't stop being one, and `Delete` refuses (409) an event that any revision of another event cites.
+- **Support never goes in a circle** (claudePlans/18). `Create` refuses a "supported by" link to a source that the event itself supports, directly or through others, and names the path. The editor says the same while you edit (`supportCircle.js`, same wording as `Citations.cs`) and offers "Move it to Draws on". Only links on newest revisions count. Two submits at the same moment could still make a circle, so everything that follows the links stops at a source it has already visited.
+- **Dates are checked by link.** A supporting source can't be older than what it supports. A work can't draw on one written after it.
+- **"Why trust this?"** (`SupportingSource.jsx`) is an ordinary event's list of sources. Each opens to show what supports it, one level at a time, down to an ISBN or a place to check. It loads `GetSupport` when first opened. A source event shows "Supported by" and "Draws on" instead.
 - **Duplicate ISBNs** are pointed out in the editor but allowed.
 - **Typed-in sources** (`EventSource`) from before are kept with their revisions and shown as "Not linked to a source event". `Create` accepts no new ones. The editor offers to find each one; those not found are not in the new revision.
 
 ### Event Types
 
-- **Creation of a source** (`eventIsCreationOfSource`): needs no source of its own, but may cite others. Has a source record: title and kind required, and on a modern work an ISBN or "No ISBN available". The editor suggests the event title from the source title (`Publication of`, `Writing of` or `Creation of "X"`, by kind) until the user edits it, and adds the tag `source`. Started by "Create Source", or by checking "creation of a record".
+- **Creation of a source** (`eventIsCreationOfSource`): needs no source of its own, but may be supported by others and draw on others. Has a source record: title and kind required, and on a modern work an ISBN or "No ISBN available". Every source must end somewhere that can be checked without this app: a modern work without an ISBN and an object need "where to check it", and an ancient text needs that or a supporting source. The editor suggests the event title from the source title (`Publication of`, `Writing of` or `Creation of "X"`, by kind) until the user edits it, and adds the tag `source`. Started by "Create Source", or by checking "creation of a record".
 - **Everything else**: requires at least one citation.
 
 **ISBN check:** 13 digits starting 978 or 979, or 10 characters, with a correct check digit. One implementation per tier, `npmfrontend/src/isbn/isbn.js` and `WebAPI/Validation/Isbn.cs`, both checked against `npmfrontend/tests/fixtures/isbnContract.json`. `Create` drops the source record from an event that isn't a source and the ISBN from one that isn't a modern work, and "No ISBN available" wins over an ISBN sent with it. The editor hides a typed ISBN while the box is checked, and brings it back if it is unchecked.
@@ -185,6 +189,8 @@ DetailsSection/
     DisplayEventSummary.jsx — Summary text
     DisplayEventSources.jsx — Cited sources; clicking one opens it
     DisplayEventSource.jsx  — A source typed in before citations
+    SupportingSource.jsx    — One step of "Why trust this?", opens to what supports it
+    CheckIt.jsx             — "Check it yourself": ISBN and place to check
     DisplaySourceAuthor.jsx
     DisplaySourcePublicationTimeRange.jsx
   Edit/
@@ -201,7 +207,7 @@ DetailsSection/
     DiscardPrompt.jsx       — "Discard your changes?"
     EditEventRegion.jsx     — Region boundary management
     EditEventSummary.jsx    — Summary textarea
-    EditEventSources.jsx    — Sources list management
+    EditEventSources.jsx    — "Sources", or "Supported by" and "Draws on" of a source
     SourceSearch.jsx        — Finds a source event to cite
     EditCitation.jsx        — One cited source: "where in source", remove
     detailRestrictions.jsx  — Validation rules
@@ -308,6 +314,7 @@ Controller: `HistoricalEventController` at `api/HistoricalEvent/`
 | `GetSpecificRevision/{eventId}/{revision}` | GET | Specific revision (filters on `EventId`; filtered on the `Id` PK until 2026-10 and could not work as documented) |
 | `GetFirst100` | GET | First 100 events (latest revision each; image Id stubs, no bytes). No longer called by the UI; kept for live-E2E |
 | `SearchSources?text=` | GET | Up to 20 source events (newest revisions) by title, author or ISBN, sorted by title |
+| `GetSupport/{sourceEventId}` | GET | A source and every source that supports it, directly or not, each once, as a flat list with links (empty if it isn't a source) |
 | `GetRandom/{count}` | GET | `count` random events (clamped 1..100), same contract as `GetFirst100`. Picks Ids first, then loads them: a random `ORDER BY` can't be used with split queries |
 | `GetEventOfTheDay` | GET | Random/featured event |
 | `Create` | POST | New event or new revision; server assigns Revision/Id/timestamp |
@@ -447,6 +454,7 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 - `date-format.spec.ts` — months and days show two digits once the field is left, years don't change, an invalid value stays as typed, and the placeholders fit their boxes.
 - `exact-date.spec.ts` (mocks `GetFirst100` per-test with tailored events; `POST Create` for the submit case) — event time opens in range mode when `begin != end` and exact mode when `begin == end`; display renders the exact date plainly (no "(exact)" suffix); checking "Exact date" and entering a year-only date posts `LB == UB` with null month/day (proves the begin==end proxy *and* that partial dates still submit). Extra `data-testid`s: `event-exact-date-checkbox`, `event-latest-subsection`.
 - `cite-sources.spec.ts` (mocks through `fixtures/sources.ts`): searching, citing and opening a source; linking one that was typed in before; the duplicate ISBN notice. `drafts.spec.ts` covers entering a missing source and returning to the draft.
+- `source-support.spec.ts`: "Why trust this?" down to an ISBN or link; the two lists of a source and their date rule; a refused circle moved to "Draws on".
 - `revision-history.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**`) — selecting an event renders the revision history as a 2-column table: `Rev N — author` on the left and the UTC submittal time (`formatRevisionDate`, e.g. `2026-06-28 14:30 UTC`) on the right. `data-testid`s: `revision-row`, `revision-date`.
 - `edit-submit-selection.spec.ts` (mocks `GetFirst100`, `GetAllRevisions`, and `POST Create`) — a successful submit shows the pending overlay (`submit-overlay`) while a delayed Create is in flight, then closes the panel and makes the event the active selection (details panel shows the new title, `display-event-image` visible, `search-result-item` highlighted); a failed Create (500) keeps the edit panel open with an inline `submit-error` (containing the backend reason), clears the overlay, and commits nothing (search list still 1 — no phantom). (New-event creation needs a globe click to place the pin; when written, it can now aim with `window.__globeTest.latLongClientXY` — see "3D canvas interactions" below. Until then: manual verification + the `selectEvent` unit test.)
 - `globe-drag-camera-lock.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**` with its own event, see below) — in edit mode, dragging a pin or the region moves it while the camera stays still (`CameraDragLock`), including with focus elsewhere first; dragging empty globe still rotates, and keeps rotating after a pin drag (lock released); display-mode drags rotate (lock is edit-only); pressing the instant the cursor reaches/leaves the region grabs what's actually under it (press-time raycast, `cursorRaycast.js`); clicking an event on the globe selects it and clicking empty globe deselects.
@@ -615,10 +623,10 @@ One list of rules decides everything (2026-12, claudePlans/14): `Edit/editValida
 
 **Submit requires:**
 - Title, summary, at least one tag, a primary location
-- A source event: a source title and kind, and for a modern work a valid ISBN or "No ISBN available" checked (checked by the backend too)
+- A source event: a source title and kind, and for a modern work a valid ISBN or "No ISBN available" checked; and a place to check it where its kind needs one (checked by the backend too)
 - At least one source, except on a source event (user decisions 2026-12-20 and 2026-12-31; checked by the backend too)
 - Dates: integer year for both bounds; month 1-12 and day 1-31 if given; latest not before earliest
-- Each source: a latest date not before the event's earliest date (claudePlans/10), unless the event is itself a source
+- Each source: a latest date not before the event's earliest date (claudePlans/10); a source the event draws on: not written after it. No supporting source that the event itself supports
 - A region that can be triangulated, if there is one (`regionValid`, published by `EditRegionMesh`)
 
 **Display:** red spreads outward from the field (`.field-invalid`, `aria-invalid`) to its source card (`.card-invalid`) to its section (`.edit-section-invalid`). A line above Submit counts the problems. In "Exact date" mode a problem counts once though both bounds hold it.

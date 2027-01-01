@@ -249,6 +249,13 @@ namespace WebAPI.Controllers
         public async Task<ActionResult<List<CitedSource>>> SearchSources([MaxLength(256)] string? text)
             => Ok(await citations.SearchAsync(text));
 
+        // A source with everything that supports it, directly or not, for "Why trust this?"
+        // (claudePlans/18). Empty if there is no such source.
+        [Route("GetSupport/{sourceEventId}")]
+        [HttpGet]
+        public async Task<ActionResult<List<SupportedSource>>> GetSupport(Guid sourceEventId)
+            => Ok(await citations.GetSupportAsync(sourceEventId));
+
         [Route("GetEventOfTheDay")]
         [HttpGet]
         public async Task<ActionResult<Event>> GetEventOfTheDay()

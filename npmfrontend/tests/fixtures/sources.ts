@@ -17,6 +17,18 @@ export async function mockSourceSearch(page: Page, sources: Source[]) {
   })
 }
 
+// Serves what supports each source: { study: ['lives'] } means that lives supports study.
+export async function mockSupport(page: Page, sources: Source[], supportedBy: Record<string, string[]>) {
+  await page.route('**/api/HistoricalEvent/GetSupport/**', (r) => {
+    const found = [r.request().url().split('/').pop()!]
+    for (const id of found) found.push(...(supportedBy[id] ?? []).filter((next) => !found.includes(next)))
+    return r.fulfill({ json: found.map((id) => ({
+      Source: sources.find((s) => s.EventId === id),
+      SupportedBy: (supportedBy[id] ?? []).map((SourceEventId) => ({ SourceEventId, Where: null })),
+    })) })
+  })
+}
+
 // Adds a source in the open editor.
 export async function citeSource(page: Page, title: string) {
   await page.getByTestId('add-source-button').click()

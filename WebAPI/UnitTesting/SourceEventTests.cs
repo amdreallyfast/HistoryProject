@@ -21,6 +21,7 @@ namespace WebAPI.Tests
                 Kind = SourceKind.Modern,
                 ISBN = isbn,
                 NoIsbnAvailable = noIsbn,
+                CheckAt = "Library",
                 Authors = authors.Select((name, i) => new EventSourceCreator { Name = name, OrderIndex = i }).ToList(),
             };
             return e;
@@ -150,6 +151,18 @@ namespace WebAPI.Tests
             e = SourceEvent(null, true);
             e.SourceRecord!.Kind = null;
             await AssertRejected(e, "needs a kind");
+        }
+
+        [DataTestMethod]
+        [DataRow(SourceKind.Modern, "without an ISBN")]
+        [DataRow(SourceKind.Ancient, "An ancient text needs")]
+        [DataRow(SourceKind.Object, "An object needs")]
+        public async Task ASourceWithNothingToCheckItBy_IsRejected(SourceKind kind, string message)
+        {
+            var e = SourceEvent(null, true);
+            e.SourceRecord!.Kind = kind;
+            e.SourceRecord.CheckAt = " ";
+            await AssertRejected(e, message);
         }
 
         [DataTestMethod]

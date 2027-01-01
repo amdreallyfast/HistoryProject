@@ -151,16 +151,16 @@ export function EditEvent() {
     if (editState.sourceForDraft && newEvent.eventIsCreationOfSource) {
       reduxDispatch(editEventStateActions.offerReturnToDraft({
         title: editState.sourceForDraft.title,
-        citation: { sourceEventId: newEvent.eventId, whereInSource: "", source: eventToCitedSource(newEvent) },
+        citation: { sourceEventId: newEvent.eventId, link: editState.sourceForDraft.link, whereInSource: "", source: eventToCitedSource(newEvent) },
       }))
     }
   }
 
   // A source that isn't in the search: keep this event as the draft, and enter the source first.
-  const onEnterNewSource = () => drafts.save(() => {
+  const onEnterNewSource = (link) => drafts.save(() => {
     reduxDispatch(eventStateActions.setSelectedEvent(null))
     reduxDispatch(selectedEventStateActions.clear())
-    reduxDispatch(editEventStateActions.prepareNewEvent({ sourceForDraft: { title: editState.title } }))
+    reduxDispatch(editEventStateActions.prepareNewEvent({ sourceForDraft: { title: editState.title, link } }))
   })
 
   // Cancel and the X: leave the editor, asking first only if something would be lost.
