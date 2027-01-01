@@ -47,7 +47,8 @@ export function ConvertXYZToLatLong(x, y, z, sphereRadius) {
   //  latitude is _always_ defined on the range [0, 180] degrees, and therefore the arcsine 
   //  function is always defined.
   let lenHypotenuse = sphereRadius
-  let latRadians = Math.asin(y / lenHypotenuse)
+  // Rounding can push the ratio just past 1 at a pole, where asin gives NaN.
+  let latRadians = Math.asin(Math.min(1, Math.max(-1, y / lenHypotenuse)))
   let latDegrees = latRadians * radToDeg
 
   // Note: In contrast, the longitude is defined as the horizontal angle between the 
@@ -56,11 +57,10 @@ export function ConvertXYZToLatLong(x, y, z, sphereRadius) {
   //  (that is, negative) and "east of the meridian" (that is, positive), which creates 2x 180 
   //  degree halves of the earth. This globe is centered on the origin and is rotated so that the
   //  "Greenwich Meridian" vector is pointing straight down the -Z axis towards the camera. 
-  //  Therefore, use the arcus function to calculate the angle on the range [0,180] degrees, and 
-  //  then use the X axis' "left or right of origin" to determine "west" or "east".
-  let radiusAtY = Math.cos(latRadians) * lenHypotenuse
-  let longRadians = Math.acos(z / radiusAtY)
-  longRadians = longRadians * (x < 0 ? -1 : 1)
+  //  Therefore, the longitude is the angle from Z towards X, on the range [-180,180] degrees.
+  //  Note: Not acos(z / horizontal radius). On the 0 and 180 meridians rounding can push that
+  //  ratio just past 1, which gives NaN.
+  let longRadians = Math.atan2(x, z)
   let longDegrees = longRadians * radToDeg
 
   if (isNaN(latRadians) || isNaN(longRadians)) {

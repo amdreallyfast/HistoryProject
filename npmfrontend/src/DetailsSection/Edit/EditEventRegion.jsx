@@ -5,7 +5,7 @@ import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { subdivideRegionBoundaries } from "../../GlobeSection/Region/regionSubdivide"
 import { createDefaultRegionBoundaries } from "../../GlobeSection/Region/regionDefault"
 import { globeInfo, regionInfo } from "../../GlobeSection/constValues"
-import { roundFloat } from "../RoundFloat";
+import { EditLocationRow } from "./EditLocationRow"
 import { selectEditProblems } from "./editValidation"
 
 export function EditEventRegion() {
@@ -14,14 +14,6 @@ export function EditEventRegion() {
   const reduxDispatch = useDispatch()
 
   const problems = useSelector(selectEditProblems).filter((p) => p.section === "region")
-
-  const htmlClass = {
-    // Dot color matches the pin on the globe; the selected pin's row is highlighted.
-    PrimaryLoc: "row-item flex cursor-pointer items-center gap-2.5 px-2 py-1",
-    PrimaryLocHighlighted: "row-item row-item-selected flex cursor-pointer items-center gap-2.5 px-2 py-1",
-    RegionBoundary: "row-item flex cursor-pointer items-center gap-2.5 px-2 py-1",
-    RegionBoundaryHighlighted: "row-item row-item-selected flex cursor-pointer items-center gap-2.5 px-2 py-1"
-  }
 
   // Scroll to selected location when selection changes
   useEffect(() => {
@@ -87,45 +79,16 @@ export function EditEventRegion() {
       ? `Subdivide (max ${regionInfo.maxBoundaryPoints})`
       : `Subdivide (${boundaryCount} → ${nextBoundaryCount})`
 
-  const onLocationTextClicked = (loc) => {
-    // If already selected, de-select.
-    if (mouseState.selectedLocId === loc.id) {
-      reduxDispatch(mouseStateActions.setSelectedLocId(null))
-    }
-    else {
-      reduxDispatch(mouseStateActions.setSelectedLocId(loc.id))
-    }
-  }
-
   const buildLocationRows = () => {
     if (!editState.primaryLoc) return null
 
-    let locArr = [editState.primaryLoc, ...editState.regionBoundaries]
-
-    return locArr.map((location) => {
-      let roundedLat = roundFloat(location.lat, 4)
-      let roundedLong = roundFloat(location.long, 4)
-      let isPrimary = location.id === editState.primaryLoc.id
-      let isSelected = mouseState.selectedLocId === location.id
-
-      let className = isPrimary
-        ? (isSelected ? htmlClass.PrimaryLocHighlighted : htmlClass.PrimaryLoc)
-        : (isSelected ? htmlClass.RegionBoundaryHighlighted : htmlClass.RegionBoundary)
-
-      return (
-        <p
-          id={location.id}
-          key={location.id}
-          data-testid="region-location-row"
-          className={className}
-          onClick={() => onLocationTextClicked(location)}
-        >
-          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${isPrimary ? "bg-pin-primary" : "bg-pin-boundary"}`} />
-          <span>{`${roundedLat}, ${roundedLong}`}</span>
-          <span className="ml-auto text-[11px] font-normal text-ink-faint">{isPrimary ? "pin" : "region"}</span>
-        </p>
-      )
-    })
+    return [editState.primaryLoc, ...editState.regionBoundaries].map((location) => (
+      <EditLocationRow
+        key={location.id}
+        location={location}
+        isPrimary={location.id === editState.primaryLoc.id}
+      />
+    ))
   }
 
   const locationRows = buildLocationRows()
@@ -135,7 +98,7 @@ export function EditEventRegion() {
       {/* Header: title and note - always visible */}
       <div className="flex flex-col gap-1">
         <h3 className="section-heading">Where</h3>
-        <span className="field-hint">Lat, long. Red dot = the event pin. A region is optional: add one only when the place is uncertain or covers an area.</span>
+        <span className="field-hint">Lat, long: click to type new values. Red dot = the event pin. A region is optional: add one only when the place is uncertain or covers an area.</span>
       </div>
 
       {/* Region items - renders only if there are items */}

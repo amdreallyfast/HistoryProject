@@ -311,6 +311,29 @@ export function EditPinMesh({ pinType, eventId, spherePoint, globeInfo, colorHex
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deps deliberately narrow; widening them could re-run Three.js scene/mesh setup or loop
   }, [mouseState.leftMouseUp])
 
+  // Typed coordinates (LatLongEditor): the stored location changed without a drag, so move the
+  // meshes to it. Read from the edit state because EditableRegion creates this element once per
+  // pin, so the spherePoint prop keeps the location it was created with. After a drag this
+  // writes back the position the meshes already have.
+  const storedLoc = pinType == meshNames.PrimaryPin
+    ? editState.primaryLoc
+    : editState.regionBoundaries.find((b) => b.id == spherePoint.id)
+  useEffect(() => {
+    if (storedLoc?.id != spherePoint.id) {
+      // This pin is about to be removed.
+      return
+    }
+
+    for (const mesh of [meshRef.current, boxMeshRef.current]) {
+      mesh.position.set(storedLoc.x, storedLoc.y, storedLoc.z).multiplyScalar(liftFactor)
+      mesh.lookAt(globeInfo.pos)
+    }
+
+    // Where the next click-and-drag starts from.
+    originalPosRef.current = meshRef.current.position.clone()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- deps deliberately narrow; only a changed location should move the meshes
+  }, [storedLoc?.x, storedLoc?.y, storedLoc?.z])
+
   // Hover: Update color (unless it is selected).
   useEffect(() => {
     let cursorHovering = mouseState.hoverLocId == spherePoint.id
