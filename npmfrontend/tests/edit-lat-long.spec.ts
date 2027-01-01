@@ -63,6 +63,56 @@ test('a region point can be typed too, and Tab goes from latitude to longitude',
   await expect(page.getByTestId('submit-event-button')).toBeEnabled()
 })
 
+test('Tab out of the longitude applies both values', async ({ page }) => {
+  await openRow(page, 0)
+  await page.keyboard.type('12.5')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('200')
+  await page.keyboard.press('Tab')
+  // Refused: still open, still in the longitude box.
+  await expect(page.getByText('Longitude must be a number from -180 to 180.')).toBeVisible()
+  await expect(long(page)).toBeFocused()
+
+  await long(page).fill('20.5')
+  await page.keyboard.press('Tab')
+  await expect(long(page)).toHaveCount(0)
+  await expect(row(page, 0)).toContainText('12.5, 20.5')
+  // The focus stays on this pin's coordinates, now text; one more Tab goes to the next pin.
+  await expect(row(page, 0).getByTestId('lat-long-text')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(row(page, 1).getByTestId('lat-long-text')).toBeFocused()
+})
+
+// Direction from the globe's center to the camera, as [lat, long], and the distance.
+const cameraAt = (page: Page) => page.evaluate(() => {
+  const p = (window as any).__globeTest.cameraPosition()
+  const d = Math.hypot(p.x, p.y, p.z)
+  return { lat: Math.asin(p.y / d) * 180 / Math.PI, long: Math.atan2(p.x, p.z) * 180 / Math.PI, d }
+})
+
+test('typing the event pin to the far side centers the camera on it, at the same zoom', async ({ page }) => {
+  const { d } = await cameraAt(page)
+  await openRow(page, 0)
+  await page.keyboard.type('41.31')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('-172.93')
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await cameraAt(page)).long).toBeCloseTo(-172.93, 1)
+  const after = await cameraAt(page)
+  expect(after.lat).toBeCloseTo(41.31, 1)
+  expect(after.d).toBeCloseTo(d, 3)
+})
+
+test('typing a region point leaves the camera alone', async ({ page }) => {
+  const before = await cameraAt(page)
+  await openRow(page, 1)
+  await page.keyboard.type(String(fixtureEvents[0].Region[0].Latitude - 1))
+  await page.keyboard.press('Enter')
+  await expect(lat(page)).toHaveCount(0)
+  await page.waitForTimeout(1000) // longer than the camera move would take
+  expect(await cameraAt(page)).toEqual(before)
+})
+
 test('an invalid value keeps the boxes open and does not move the pin', async ({ page }) => {
   await openRow(page, 0)
   await lat(page).fill('91')

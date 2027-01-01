@@ -5,6 +5,7 @@ import { Canvas } from '@react-three/fiber'
 import { Scene } from "./Scene"
 import { OrbitControls, PerspectiveCamera } from "@react-three/drei"
 import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
+import { CameraCentering } from "./CameraCentering"
 import { CameraDragLock } from "./CameraDragLock"
 import { EditCursor } from "./EditCursor"
 import { GlobeTestHook } from "./GlobeTestHook"
@@ -125,6 +126,7 @@ export function GlobeSectionMain({ freeAreaRef }) {
         <OrbitControls makeDefault mouseButtons={ORBIT_MOUSE_BUTTONS} />
         <RedrawTriggers />
         <ViewOffset freeAreaRef={freeAreaRef} />
+        <CameraCentering />
         <CameraDragLock />
         <EditCursor />
         <spotLight position={[10, 15, 10]} angle={0.3} intensity={0.2} />

@@ -1,0 +1,79 @@
+import { useEffect, useRef } from "react"
+import { useFrame, useThree } from "@react-three/fiber"
+import { useSelector } from "react-redux"
+import * as THREE from "three"
+import { globeInfo } from "./constValues"
+import { ConvertLatLongToVec3, ConvertXYZToLatLong } from "./convertLatLongXYZ"
+
+const MOVE_MS = 900
+// Straight above a pole, "north is up" has no meaning.
+const MAX_LAT = 89.9
+// Keeps the pin, which stands off the surface, in front of the camera.
+const MIN_DISTANCE = globeInfo.radius + 1
+
+// Swings the camera around the globe until it looks straight at the location asked for with
+// centerCameraOn, at the same distance from the globe. Any panning is undone, or the location
+// wouldn't end up in the center. Pressing or scrolling on the globe stops the move.
+//
+// Note: _Must_ be a child of react-three/fiber "Canvas", and the camera controls must be
+// registered with `makeDefault`.
+export function CameraCentering() {
+  const center = useSelector((state) => state.editEventReducer.cameraCenter)
+  const { camera, controls, invalidate } = useThree()
+  const moveRef = useRef(null)
+
+  useEffect(() => {
+    if (!center || !controls) return
+
+    const offset = camera.position.clone().sub(globeInfo.pos)
+    const distance = offset.length()
+    const [lat, long] = ConvertXYZToLatLong(offset.x, offset.y, offset.z, distance)
+    moveRef.current = {
+      startMs: null, // set on the first frame, which may come late
+      durationMs: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MOVE_MS,
+      from: { lat, long, distance, target: controls.target.clone() },
+      to: {
+        lat: THREE.MathUtils.clamp(center.lat, -MAX_LAT, MAX_LAT),
+        // The short way around.
+        long: long + THREE.MathUtils.euclideanModulo(center.long - long + 180, 360) - 180,
+        distance: Math.max(distance, MIN_DISTANCE),
+      },
+    }
+    invalidate()
+
+    const stop = () => { moveRef.current = null }
+    const element = controls.domElement
+    element?.addEventListener("pointerdown", stop)
+    element?.addEventListener("wheel", stop, { passive: true })
+    return () => {
+      stop()
+      element?.removeEventListener("pointerdown", stop)
+      element?.removeEventListener("wheel", stop)
+    }
+  }, [center, camera, controls, invalidate])
+
+  useFrame(() => {
+    const move = moveRef.current
+    if (!move) return
+
+    const now = performance.now()
+    move.startMs ??= now
+    const progress = move.durationMs ? Math.min(1, (now - move.startMs) / move.durationMs) : 1
+    const t = THREE.MathUtils.smoothstep(progress, 0, 1)
+    const { from, to } = move
+
+    camera.position
+      .copy(ConvertLatLongToVec3(
+        THREE.MathUtils.lerp(from.lat, to.lat, t),
+        THREE.MathUtils.lerp(from.long, to.long, t),
+        THREE.MathUtils.lerp(from.distance, to.distance, t)))
+      .add(globeInfo.pos)
+    controls.target.lerpVectors(from.target, globeInfo.pos, t)
+    controls.update()
+
+    if (progress < 1) invalidate()
+    else moveRef.current = null
+  })
+
+  return null
+}
