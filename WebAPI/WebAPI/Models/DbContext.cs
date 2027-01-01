@@ -47,7 +47,18 @@ namespace WebAPI.Models
                 .OnDelete(DeleteBehavior.ClientSetNull);
 
             modelBuilder.Entity<Event>()
-                .HasMany(e => e.SourceAuthors)
+                .HasOne(e => e.SourceRecord)
+                .WithOne()
+                .HasForeignKey<SourceRecord>(s => s.EventRevisionId)
+                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<SourceRecord>().Property(s => s.Kind).HasConversion<string>().HasMaxLength(16);
+            // Where these were before SourceRecord. No longer read or written; kept for one release
+            // so that the previous version still runs on the new schema (claudePlans/18).
+            modelBuilder.Entity<Event>().Property<string?>("ISBN").HasMaxLength(32);
+            modelBuilder.Entity<Event>().Property<bool>("NoIsbnAvailable");
+
+            modelBuilder.Entity<SourceRecord>()
+                .HasMany(s => s.Authors)
                 .WithOne()
                 .HasForeignKey("EventRevisionId")
                 .IsRequired()
@@ -92,6 +103,8 @@ namespace WebAPI.Models
         public DbSet<EventSource> Sources { get; set; } = default!;
 
         public DbSet<EventSourceAuthor> SourceAuthors { get; set; } = default!;
+
+        public DbSet<SourceRecord> SourceRecords { get; set; } = default!;
 
         public DbSet<EventSourceCreator> SourceCreators { get; set; } = default!;
 

@@ -179,8 +179,9 @@ namespace WebAPI.LiveE2ETests
                 Title = title,
                 Summary = "Permanent E2E fixture event used by the live full-stack tests.",
                 EventIsCreationOfSource = isSource,
-                NoIsbnAvailable = isSource,
-                SourceAuthors = isSource ? [new EventSourceCreator { Name = "E2E Author" }] : null,
+                SourceRecord = isSource
+                    ? new SourceRecord { Title = title, Kind = SourceKind.Modern, NoIsbnAvailable = true, Authors = [new EventSourceCreator { Name = "E2E Author" }] }
+                    : null,
                 // Real time bounds so the details panel reads "between '1200/01/01 AD' and
                 // '1400/12/31 AD'" instead of the ridiculous -99999/99999 sentinel defaults.
                 LBYear = 1200,

@@ -49,11 +49,16 @@ namespace WebAPI.Tests
         {
             var e = TestSupport.ValidEvent(null);
             e.EventId = id ?? Guid.NewGuid();
-            e.Title = title;
+            e.Title = $"Publication of \"{title}\"";
             e.LBYear = e.UBYear = year;
-            e.ISBN = isbn;
-            e.NoIsbnAvailable = isbn is null;
-            e.SourceAuthors = authors.Select((name, i) => new EventSourceCreator { Name = name, OrderIndex = i }).ToList();
+            e.SourceRecord = new SourceRecord
+            {
+                Title = title,
+                Kind = SourceKind.Modern,
+                ISBN = isbn,
+                NoIsbnAvailable = isbn is null,
+                Authors = authors.Select((name, i) => new EventSourceCreator { Name = name, OrderIndex = i }).ToList(),
+            };
             return e;
         }
 
@@ -61,7 +66,6 @@ namespace WebAPI.Tests
         {
             var e = TestSupport.ValidEvent(null);
             e.EventIsCreationOfSource = false;
-            e.NoIsbnAvailable = false;
             e.LBYear = e.UBYear = -44;
             e.Citations = sources.Select((id, i) => new EventCitation { SourceEventId = id, OrderIndex = i }).ToList();
             return e;

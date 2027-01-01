@@ -319,8 +319,8 @@ namespace WebAPI.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
                     b.Property<int?>("UBDay")
                         .HasColumnType("int");
@@ -552,6 +552,36 @@ namespace WebAPI.Migrations
                     b.ToTable("SourceCreators");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.SourceRecord", b =>
+                {
+                    b.Property<Guid>("EventRevisionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CheckAt")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("ISBN")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<bool>("NoIsbnAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("EventRevisionId");
+
+                    b.ToTable("SourceRecords");
+                });
+
             modelBuilder.Entity("WebAPI.Models.Tag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -695,9 +725,18 @@ namespace WebAPI.Migrations
 
             modelBuilder.Entity("WebAPI.Models.EventSourceCreator", b =>
                 {
-                    b.HasOne("WebAPI.Models.Event", null)
-                        .WithMany("SourceAuthors")
+                    b.HasOne("WebAPI.Models.SourceRecord", null)
+                        .WithMany("Authors")
                         .HasForeignKey("EventRevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WebAPI.Models.SourceRecord", b =>
+                {
+                    b.HasOne("WebAPI.Models.Event", null)
+                        .WithOne("SourceRecord")
+                        .HasForeignKey("WebAPI.Models.SourceRecord", "EventRevisionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -708,12 +747,17 @@ namespace WebAPI.Migrations
 
                     b.Navigation("Region");
 
-                    b.Navigation("SourceAuthors");
+                    b.Navigation("SourceRecord");
 
                     b.Navigation("Sources");
                 });
 
             modelBuilder.Entity("WebAPI.Models.EventSource", b =>
+                {
+                    b.Navigation("Authors");
+                });
+
+            modelBuilder.Entity("WebAPI.Models.SourceRecord", b =>
                 {
                     b.Navigation("Authors");
                 });

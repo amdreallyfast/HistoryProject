@@ -4,16 +4,19 @@ import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { useOpenEvent } from "../../AppState/useOpenEvent"
 import { useSourceSearch } from "../../api/useSourceSearch"
 import { formatIsbn, isValidIsbn, normalizeIsbn } from "../../isbn/isbn"
+import { sourceKinds } from "../sourceKinds"
 import { detailRestrictions } from "./detailRestrictions"
 import { hasField, messagesIn } from "./editValidation"
 
-// ISBN and authors of the source that this event is the creation of (claudePlans/17).
+// The source that this event is the creation of (claudePlans/18).
 export function EditSourceFields({ problems }) {
+  const { sourceTitle, sourceKind, checkAt } = useSelector((state) => state.editEventReducer)
   const isbn = useSelector((state) => state.editEventReducer.isbn) ?? ""
   const noIsbnAvailable = useSelector((state) => state.editEventReducer.noIsbnAvailable)
   const authors = useSelector((state) => state.editEventReducer.sourceAuthors)
   const reduxDispatch = useDispatch()
   const authorInputRef = useRef()
+  const titleInvalid = hasField(problems, "sourceTitle")
   const isbnInvalid = hasField(problems, "isbn")
 
   // Order is kept as entered: it means something for authors, unlike for tags.
@@ -33,6 +36,35 @@ export function EditSourceFields({ problems }) {
   return (
     <div className="mt-2 flex flex-col gap-3">
       <div className="flex flex-col gap-1">
+        <h3 className="section-heading" id="source-kind">What kind of source?</h3>
+        <div role="group" aria-labelledby="source-kind" className="grid grid-cols-3 gap-1.5">
+          {Object.entries(sourceKinds).map(([kind, { label }]) => (
+            <button key={kind} type="button" aria-pressed={kind === sourceKind}
+              className={`btn min-h-9 border px-1 text-[13px] ${kind === sourceKind ? "border-accent bg-accent/20" : "border-white/10 bg-white/5 hover:bg-white/10"}`}
+              onClick={() => reduxDispatch(editEventStateActions.setSourceKind(kind))}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {messagesIn(problems, "sourceKind").map((m) => <p key={m} className="field-error">{m}</p>)}
+      </div>
+
+      <label className="flex flex-col gap-1">
+        <span className="section-heading">Source title</span>
+        <input
+          data-testid="edit-source-title-input"
+          type="text"
+          className={`field ${titleInvalid ? "field-invalid" : ""}`}
+          aria-invalid={titleInvalid}
+          maxLength={detailRestrictions.maxSourceTitleLength}
+          placeholder={sourceKinds[sourceKind]?.example}
+          value={sourceTitle ?? ""}
+          onChange={(e) => reduxDispatch(editEventStateActions.setSourceTitle(e.target.value))}
+        />
+      </label>
+      {messagesIn(problems, "sourceTitle").map((m) => <p key={m} className="field-error">{m}</p>)}
+
+      {sourceKind === "Modern" && <div className="flex flex-col gap-1">
         <h3 className="section-heading">ISBN</h3>
         <label className="flex items-center gap-2 text-xs text-ink-muted">
           <input
@@ -59,7 +91,21 @@ export function EditSourceFields({ problems }) {
           <SameIsbn isbn={isbn} />
           {messagesIn(problems, "isbn").map((m) => <p key={m} className="field-error">{m}</p>)}
         </>}
-      </div>
+      </div>}
+
+      <label className="flex flex-col gap-1">
+        <span className="section-heading">Where to check it</span>
+        <input
+          data-testid="edit-check-at-input"
+          type="text"
+          className="field"
+          maxLength={detailRestrictions.maxCheckAtLength}
+          placeholder={sourceKinds[sourceKind]?.checkAt}
+          value={checkAt ?? ""}
+          onChange={(e) => reduxDispatch(editEventStateActions.setCheckAt(e.target.value))}
+        />
+        <span className="field-hint">Optional. Where anyone can see that this source is real.</span>
+      </label>
 
       <div className="flex flex-col gap-1">
         <h3 className="section-heading">Authors</h3>

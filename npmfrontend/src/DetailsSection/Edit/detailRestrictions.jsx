@@ -1,7 +1,9 @@
 import { isRangeInverted } from "../../dates/partialDate"
 
 export const detailRestrictions = {
-  maxTitleLength: 128,
+  maxTitleLength: 256,
+  maxSourceTitleLength: 239, // so that it still fits in 'Publication of "..."'
+  maxCheckAtLength: 512,
   maxTagLength: 32,
   maxSummaryLength: 2048,
   maxTypedIsbnLength: 24, // an ISBN with its hyphens or spaces

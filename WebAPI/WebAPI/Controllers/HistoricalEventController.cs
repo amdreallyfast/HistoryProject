@@ -39,7 +39,7 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
-                .Include(x => x.SourceAuthors)
+                .Include(x => x.SourceRecord!.Authors)
                 .Include(x => x.Citations)
                 .Include(x => x.Region)
                 .Include(x => x.Sources!)
@@ -68,7 +68,7 @@ namespace WebAPI.Controllers
                 .OrderByDescending(x => x.Revision)   // biggest revision number first
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
-                .Include(x => x.SourceAuthors)
+                .Include(x => x.SourceRecord!.Authors)
                 .Include(x => x.Citations)
                 .Include(x => x.Region)
                 .Include(x => x.Sources!)
@@ -150,7 +150,7 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
-                .Include(x => x.SourceAuthors)
+                .Include(x => x.SourceRecord!.Authors)
                 .Include(x => x.Citations)
                 .Include(x => x.Region)
                 .Include(x => x.Sources!)
@@ -187,7 +187,7 @@ namespace WebAPI.Controllers
                 .Take(100)
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
-                .Include(x => x.SourceAuthors)
+                .Include(x => x.SourceRecord!.Authors)
                 .Include(x => x.Citations)
                 .Include(x => x.Region)
                 .Include(x => x.Sources!)
@@ -231,7 +231,7 @@ namespace WebAPI.Controllers
                 .OrderBy(e => e.Id)   // deterministic across split queries
                 .Include(x => x.Tags)
                 .Include(x => x.SpecificLocation)
-                .Include(x => x.SourceAuthors)
+                .Include(x => x.SourceRecord!.Authors)
                 .Include(x => x.Citations)
                 .Include(x => x.Region)
                 .Include(x => x.Sources!)
@@ -266,7 +266,7 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
-                .Include(x => x.SourceAuthors)
+                .Include(x => x.SourceRecord!.Authors)
                 .Include(x => x.Citations)
                 .Include(x => x.Region)
                 .Include(x => x.Sources!)
@@ -438,17 +438,23 @@ namespace WebAPI.Controllers
         {
             if (!e.EventIsCreationOfSource)
             {
-                e.ISBN = null;
-                e.NoIsbnAvailable = false;
-                e.SourceAuthors = null;
+                e.SourceRecord = null;
                 return;
             }
 
-            // The checkbox wins over an ISBN that came with it, so the two can't contradict.
-            e.ISBN = e.NoIsbnAvailable ? null : Isbn.Normalize(e.ISBN);
-            foreach (var sourceAuthor in e.SourceAuthors ?? [])
+            var source = e.SourceRecord!;
+            source.Title = source.Title.Trim();
+            source.CheckAt = string.IsNullOrWhiteSpace(source.CheckAt) ? null : source.CheckAt.Trim();
+            if (source.Kind != SourceKind.Modern)
             {
-                sourceAuthor.Id = Guid.NewGuid();
+                source.ISBN = null;
+                source.NoIsbnAvailable = false;
+            }
+            // The checkbox wins over an ISBN that came with it, so the two can't contradict.
+            source.ISBN = source.NoIsbnAvailable || source.ISBN is null ? null : Isbn.Normalize(source.ISBN);
+            foreach (var author in source.Authors ?? [])
+            {
+                author.Id = Guid.NewGuid();
             }
         }
 
@@ -514,7 +520,7 @@ namespace WebAPI.Controllers
                 .Include(x => x.Tags)
                 .Include(x => x.EventImage)
                 .Include(x => x.SpecificLocation)
-                .Include(x => x.SourceAuthors)
+                .Include(x => x.SourceRecord!.Authors)
                 .Include(x => x.Citations)
                 .Include(x => x.Region)
                 .Include(x => x.Sources!)

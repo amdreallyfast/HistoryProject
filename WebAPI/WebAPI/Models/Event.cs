@@ -33,7 +33,7 @@ namespace WebAPI.Models
         [JsonIgnore]
         public Guid? RevisionAuthorId { get; set; }
 
-        [Required, MaxLength(128)]
+        [Required, MaxLength(256)]
         public string Title { get; set; } = default!;
 
         // Optional: null means the event has no image (EventImageId NULL, no Images row).
@@ -57,17 +57,8 @@ namespace WebAPI.Models
         // When true, this event records the act of creating a source (e.g. a book being written).
         public bool EventIsCreationOfSource { get; set; }
 
-        // The next three describe the source itself, so they are only set when
-        // EventIsCreationOfSource is true (claudePlans/17). Stored without spaces or hyphens.
-        [MaxLength(32)]
-        public string? ISBN { get; set; }
-
-        // "No ISBN available" was checked. Stored so that a source without an ISBN can be told
-        // apart from one whose ISBN hasn't been entered.
-        public bool NoIsbnAvailable { get; set; }
-
-        // Who wrote the source. Not RevisionAuthor, who wrote this entry about it.
-        public List<EventSourceCreator>? SourceAuthors { get; set; }
+        // The source itself. Only when EventIsCreationOfSource is true (claudePlans/18).
+        public SourceRecord? SourceRecord { get; set; }
 
         public int LBYear { get; set; } = -99999; // default value ridiculous
         public int? LBMonth { get; set; }

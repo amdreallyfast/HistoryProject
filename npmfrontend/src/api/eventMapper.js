@@ -3,7 +3,7 @@
 
 import { dataUrlToImageBinary, imageBinaryToDataUrl } from "./imageDataUrl"
 import { classifyRegionWinding, regionWinding } from "../GlobeSection/Region/regionMeshGeometry"
-import { formatIsbn, normalizeIsbn } from "../isbn/isbn"
+import { formatIsbn, submittedIsbn } from "../isbn/isbn"
 import { ConvertLatLongToXYZ } from "../GlobeSection/convertLatLongXYZ"
 
 function nullableIntToString(value) {
@@ -21,12 +21,18 @@ const eventTimeOf = (e) => ({
 
 // What a citation or a search result shows of a source event (backend CitedSource).
 export function backendToCitedSource(s) {
-  return { eventId: s.EventId, title: s.Title, isbn: s.ISBN ?? null, authors: s.Authors ?? [], eventTime: eventTimeOf(s) }
+  return {
+    eventId: s.EventId, title: s.Title, kind: s.Kind ?? null, isbn: s.ISBN ?? null, checkAt: s.CheckAt ?? null,
+    authors: s.Authors ?? [], eventTime: eventTimeOf(s),
+  }
 }
 
 // The same, from an event that is a source.
 export function eventToCitedSource(ev) {
-  return { eventId: ev.eventId, title: ev.title, isbn: ev.isbn, authors: ev.sourceAuthors, eventTime: ev.eventTime }
+  return {
+    eventId: ev.eventId, title: ev.sourceTitle, kind: ev.sourceKind, isbn: ev.isbn, checkAt: ev.checkAt,
+    authors: ev.sourceAuthors, eventTime: ev.eventTime,
+  }
 }
 
 // backend Event → frontend event (for storing in allEvents Redux state)
@@ -40,10 +46,13 @@ export function backendToFrontend(e) {
     tags: e.Tags?.map(t => t.Value) ?? [],
     summary: e.Summary ?? "",
     eventIsCreationOfSource: e.EventIsCreationOfSource ?? false,
-    // Only set on an event that is the creation of a source (claudePlans/17).
-    isbn: formatIsbn(e.ISBN ?? null),
-    noIsbnAvailable: e.NoIsbnAvailable ?? false,
-    sourceAuthors: [...(e.SourceAuthors ?? [])].sort((a, b) => a.OrderIndex - b.OrderIndex).map(a => a.Name),
+    // Only set on an event that is the creation of a source (claudePlans/18).
+    sourceTitle: e.SourceRecord?.Title ?? null,
+    sourceKind: e.SourceRecord?.Kind ?? null,
+    checkAt: e.SourceRecord?.CheckAt ?? null,
+    isbn: formatIsbn(e.SourceRecord?.ISBN ?? null),
+    noIsbnAvailable: e.SourceRecord?.NoIsbnAvailable ?? false,
+    sourceAuthors: [...(e.SourceRecord?.Authors ?? [])].sort((a, b) => a.OrderIndex - b.OrderIndex).map(a => a.Name),
     // Null for list reads (GetFirst100, GetAllRevisions send no bytes); the image is fetched
     // by imageId when shown (useEventImageDataUrl), so allEvents holds no image data.
     imageDataUrl: imageBinaryToDataUrl(e.EventImage?.ImageBinary),
@@ -132,10 +141,16 @@ export function frontendToBackend(ev) {
     // again, but only a source has them.
     ...(ev.eventIsCreationOfSource
       ? {
-        // The editor keeps an ISBN typed before the box was checked, in case of a misclick.
-        ISBN: (!ev.noIsbnAvailable && normalizeIsbn(ev.isbn)) || null,
-        NoIsbnAvailable: ev.noIsbnAvailable ?? false,
-        SourceAuthors: ev.sourceAuthors?.map((name, index) => ({ Id: crypto.randomUUID(), Name: name, OrderIndex: index })) ?? [],
+        SourceRecord: {
+          Title: ev.sourceTitle,
+          Kind: ev.sourceKind,
+          // The editor keeps an ISBN typed before the box was checked or the kind was changed, in
+          // case of a misclick.
+          ISBN: submittedIsbn(ev) || null,
+          NoIsbnAvailable: ev.sourceKind === "Modern" && Boolean(ev.noIsbnAvailable),
+          CheckAt: ev.checkAt?.trim() || null,
+          Authors: ev.sourceAuthors?.map((name, index) => ({ Id: crypto.randomUUID(), Name: name, OrderIndex: index })) ?? [],
+        },
       }
       : {}),
     LBYear: toInt(ev.eventTime?.earliestYear) ?? -99999,

@@ -91,37 +91,52 @@ namespace WebAPI.Validation
                 ?? ValidateCoordinates(e)
                 ?? ValidateRegionWinding(e)
                 ?? ValidateDates(e)
-                ?? ValidateSourceFields(e)
+                ?? ValidateSourceRecord(e)
                 ?? ValidateCitations(e)
                 ?? ValidateImage(e.EventImage?.ImageBinary);
         }
 
-        // An event that records the creation of a source needs its ISBN, or an explicit "No ISBN
-        // available" (claudePlans/17). On any other event these fields are dropped by Create.
-        private static string? ValidateSourceFields(Event e)
+        // An event that records the creation of a source needs its source record (claudePlans/18).
+        // On any other event Create drops it.
+        private static string? ValidateSourceRecord(Event e)
         {
             if (!e.EventIsCreationOfSource) return null;
 
-            // With the box checked, Create discards whatever ISBN was sent.
-            if (!e.NoIsbnAvailable)
+            var source = e.SourceRecord;
+            if (source is null)
             {
-                if (Isbn.Normalize(e.ISBN).Length == 0)
+                // Only a page loaded before source records existed.
+                return "A source now has a title and a kind of its own. Please copy your text, reload the page and submit again.";
+            }
+            if (string.IsNullOrWhiteSpace(source.Title))
+            {
+                return "A source needs a title.";
+            }
+            if (source.Kind is null || !Enum.IsDefined(source.Kind.Value))
+            {
+                return "A source needs a kind: modern work, ancient text or object.";
+            }
+
+            // With the box checked, or for a kind that has no ISBN, Create discards what was sent.
+            if (source.Kind == SourceKind.Modern && !source.NoIsbnAvailable)
+            {
+                if (Isbn.Normalize(source.ISBN).Length == 0)
                 {
-                    return "A source needs its ISBN, or \"No ISBN available\" checked.";
+                    return "A modern work needs its ISBN, or \"No ISBN available\" checked.";
                 }
-                if (!Isbn.IsValid(e.ISBN))
+                if (!Isbn.IsValid(source.ISBN))
                 {
-                    return $"'{e.ISBN}' is not a valid ISBN.";
+                    return $"'{source.ISBN}' is not a valid ISBN.";
                 }
             }
 
-            if (e.SourceAuthors is not null)
+            if (source.Authors is not null)
             {
-                if (e.SourceAuthors.Count > MaxAuthorsPerSource)
+                if (source.Authors.Count > MaxAuthorsPerSource)
                 {
-                    return $"A source cannot exceed {MaxAuthorsPerSource} authors (received {e.SourceAuthors.Count}).";
+                    return $"A source cannot exceed {MaxAuthorsPerSource} authors (received {source.Authors.Count}).";
                 }
-                if (e.SourceAuthors.Any(x => string.IsNullOrWhiteSpace(x.Name)))
+                if (source.Authors.Any(x => string.IsNullOrWhiteSpace(x.Name)))
                 {
                     return "A source's author cannot be blank.";
                 }

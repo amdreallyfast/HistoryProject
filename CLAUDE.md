@@ -118,7 +118,7 @@ App starts in display mode. Editing copies selected event into the edit slice. S
 
 ### Data Model (`WebAPI/Models/`)
 - `Event`: Core entity with Id, EventId (shared across revisions), Revision, Title, Summary, time bounds (LB/UB Year/Month/Day/Hour/Min), SpecificLocation, Region, Sources, Tags, EventImage
-- `EventSourceCreator`: an author of the source, on a "creation of source" event (with `Event.ISBN` and `Event.NoIsbnAvailable`)
+- `SourceRecord`: the source that a "creation of source" event is about: its own title, kind, ISBN, where to check it, and authors (`EventSourceCreator`). One per event revision (claudePlans/18)
 - `EventDraft`: an account's one unfinished event, as the editor's JSON (`DraftController` at `api/Draft`; DESIGN.md "Drafts")
 - `EventCitation`: one event citing another that is the creation of a source (`SourceEventId`, `Where`). The only way to source an event; rules in `Validation/Citations.cs`, DESIGN.md "Citations"
 - `EventSource`: a source typed in before citations existed. Kept with old revisions; `Create` accepts none

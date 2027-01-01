@@ -59,7 +59,7 @@ test('display mode keeps the default cursor, even over the region', async ({ pag
 test.describe('edit mode', () => {
   test.beforeEach(async ({ page }) => {
     await page.getByTestId('edit-event-button').click()
-    await expect(page.getByPlaceholder('Title', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('edit-event-title-input')).toBeVisible()
   })
 
   test('region: hollow arrows on hover, solid while pressed, hollow again after release', async ({ page }) => {

@@ -10,6 +10,7 @@ internal static class SeedLocalDbTestData
         // Wipe all data in FK-safe order, then reseed fresh on every Development startup.
         db.Database.ExecuteSqlRaw("DELETE FROM SourceAuthors");
         db.Database.ExecuteSqlRaw("DELETE FROM SourceCreators");
+        db.Database.ExecuteSqlRaw("DELETE FROM SourceRecords");
         db.Database.ExecuteSqlRaw("DELETE FROM Citations");
         db.Database.ExecuteSqlRaw("DELETE FROM Sources");
         db.Database.ExecuteSqlRaw("UPDATE Events SET SpecificLocationId = NULL");
@@ -148,11 +149,16 @@ internal static class SeedLocalDbTestData
             Revision = 1,
             RevisionDateTime = new DateTime(2024, 1, 3),
             RevisionAuthor = "amdreallyfast",
-            Title = "Test Source Book",
+            Title = "Publication of \"Test Source Book\"",
             Summary = "The creation of a source that the second test event cites.",
             EventIsCreationOfSource = true,
-            ISBN = "9780306406157",
-            SourceAuthors = [new EventSourceCreator { Id = new Guid("cccccccc-0001-0000-0000-000000000003"), Name = "Test Writer" }],
+            SourceRecord = new SourceRecord
+            {
+                Title = "Test Source Book",
+                Kind = SourceKind.Modern,
+                ISBN = "9780306406157",
+                Authors = [new EventSourceCreator { Id = new Guid("cccccccc-0001-0000-0000-000000000003"), Name = "Test Writer" }],
+            },
             LBYear = 1977,
             UBYear = 1977,
             Tags = [],

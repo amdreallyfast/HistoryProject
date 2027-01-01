@@ -12,7 +12,14 @@
       }
     ],
     "EventIsCreationOfSource": true,
-    "NoIsbnAvailable": true,
+    "SourceRecord": {
+      "Title": "Test Event One",
+      "Kind": "Modern",
+      "ISBN": null,
+      "NoIsbnAvailable": true,
+      "CheckAt": null,
+      "Authors": []
+    },
     "EventImage": {
       "Id": "img-fixture-1",
       "ImageBinary": ""
@@ -61,6 +68,8 @@
           "EventId": "source-1",
           "Revision": 1,
           "Title": "Fixture Chronicle",
+          "Kind": "Modern",
+          "CheckAt": null,
           "ISBN": null,
           "Authors": [
             "Ann Author"

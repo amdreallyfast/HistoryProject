@@ -1,16 +1,21 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { v4 as uuid } from "uuid";
+import { sourceTag, sourceTitleFromEventTitle, suggestedEventTitle } from "../DetailsSection/sourceKinds";
 
 const initialState = {
   editModeOn: false,
   newEventAwaitingPlacement: false,
+  newEventIsSource: false,  // "Create Source" was clicked
 
   eventId: null,
   revisionAuthor: "",
   title: null,
   tags: [],
   eventIsCreationOfSource: false,
-  // About the source itself; used only when eventIsCreationOfSource (claudePlans/17).
+  // About the source itself; used only when eventIsCreationOfSource (claudePlans/18).
+  sourceTitle: null,
+  sourceKind: null,   // a key of sourceKinds; null on sources from before kinds existed
+  checkAt: null,      // where to check that the source is real
   isbn: null,
   noIsbnAvailable: false,
   sourceAuthors: [],  // names, in order
@@ -109,6 +114,13 @@ const initialState = {
   returnToDraft: null,
 }
 
+// The event's title follows the source's until the user gives it one of their own.
+const withSource = (state, change) => {
+  const follows = !state.title?.trim() || state.title === suggestedEventTitle(state.sourceKind, state.sourceTitle)
+  const next = { ...state, ...change }
+  return follows ? { ...next, title: suggestedEventTitle(next.sourceKind, next.sourceTitle) || null } : next
+}
+
 const withCitation = (citations, citation) =>
   citations.some((c) => c.sourceEventId === citation.sourceEventId) ? citations : [...citations, citation]
 
@@ -152,6 +164,9 @@ export const stateSliceEditEvent = createSlice({
         title: event.title,
         tags: event.tags || [],
         eventIsCreationOfSource: event.eventIsCreationOfSource || false,
+        sourceTitle: event.sourceTitle || null,
+        sourceKind: event.sourceKind || null,
+        checkAt: event.checkAt || null,
         isbn: event.isbn || null,
         noIsbnAvailable: event.noIsbnAvailable || false,
         sourceAuthors: event.sourceAuthors || [],
@@ -199,11 +214,12 @@ export const stateSliceEditEvent = createSlice({
     // There is one draft per account, so saving this edit replaced the draft it was a source for.
     setDraft: (state, action) => ({ ...state, draft: action.payload, sourceForDraft: null }),
 
-    // Payload: { sourceForDraft }, or nothing for an ordinary new event.
+    // Payload: { isSource } or { sourceForDraft }, or nothing for an ordinary new event.
     prepareNewEvent: (state, action) => {
       return {
         ...initialState,
         sourceForDraft: action.payload?.sourceForDraft ?? null,
+        newEventIsSource: Boolean(action.payload?.isSource || action.payload?.sourceForDraft),
         newEventAwaitingPlacement: true,
       }
     },
@@ -218,14 +234,19 @@ export const stateSliceEditEvent = createSlice({
         y: spherePoint.y,
         z: spherePoint.z,
       }
-      const isSource = state.sourceForDraft !== null
+      const source = state.newEventIsSource
+        ? { eventIsCreationOfSource: true, sourceKind: "Modern", tags: [sourceTag] }
+        : {}
       // Empty snapshot except for the pin just placed, so the event counts as changed as soon
       // as the user enters anything, but leaving right after placing the pin doesn't ask.
       let blankSnapshot = {
         eventId: null,
         title: null,
         tags: [],
-        eventIsCreationOfSource: isSource,
+        eventIsCreationOfSource: false,
+        sourceTitle: null,
+        sourceKind: null,
+        checkAt: null,
         isbn: null,
         noIsbnAvailable: false,
         sourceAuthors: [],
@@ -243,13 +264,14 @@ export const stateSliceEditEvent = createSlice({
         sources: [],
         primaryLoc,
         regionBoundaries: [],
+        ...source,
       }
       return {
         ...initialState,
         editModeOn: true,
         newEventAwaitingPlacement: false,
         eventId: uuid(),
-        eventIsCreationOfSource: isSource,
+        ...source,
         sourceForDraft: state.sourceForDraft,
         primaryLoc,
         originalEvent: blankSnapshot,
@@ -286,12 +308,26 @@ export const stateSliceEditEvent = createSlice({
     setEventIsCreationOfSource: (state, action) => {
       console.log({ "stateSliceEditEvent.setEventIsCreationOfSource": action.payload })
 
-      return {
+      const { eventIsCreationOfSource } = action.payload
+      const otherTags = state.tags.filter((t) => t !== sourceTag)
+      // The title stays as it is, and so does what was entered about the source, in case of a
+      // misclick.
+      if (!eventIsCreationOfSource) return { ...state, eventIsCreationOfSource, tags: otherTags }
+
+      const next = {
         ...state,
-        eventIsCreationOfSource: action.payload.eventIsCreationOfSource
+        eventIsCreationOfSource,
+        tags: [...otherTags, sourceTag].sort(),
+        sourceKind: state.sourceKind ?? "Modern",
       }
+      if (state.sourceTitle) return next
+      const sourceTitle = sourceTitleFromEventTitle(state.title)
+      return { ...next, sourceTitle, title: suggestedEventTitle(next.sourceKind, sourceTitle) || null }
     },
 
+    setSourceTitle: (state, action) => withSource(state, { sourceTitle: action.payload }),
+    setSourceKind: (state, action) => withSource(state, { sourceKind: action.payload }),
+    setCheckAt: (state, action) => ({ ...state, checkAt: action.payload }),
     setIsbn: (state, action) => ({ ...state, isbn: action.payload }),
     setNoIsbnAvailable: (state, action) => ({ ...state, noIsbnAvailable: action.payload }),
     setSourceAuthors: (state, action) => ({ ...state, sourceAuthors: action.payload }),

@@ -35,7 +35,7 @@ async function open(page: Page, event: object) {
 }
 const edit = (page: Page) => page.getByTestId('edit-event-button').click()
 
-const plainEvent = { ...fixtureEvents[0], EventIsCreationOfSource: false, NoIsbnAvailable: false, Citations: [] }
+const plainEvent = { ...fixtureEvents[0], EventIsCreationOfSource: false, SourceRecord: null, Citations: [] }
 
 test('a source is found by title or author, cited, and opened from the event', async ({ page }) => {
   const posted = await open(page, plainEvent)
@@ -61,7 +61,7 @@ test('a source is found by title or author, cited, and opened from the event', a
   expect(posted()).not.toHaveProperty('Sources')
 
   const cited = page.getByTestId('cited-source')
-  await expect(cited).toHaveText('Lives of the CaesarsSuetonius · 121Where: Caesar 82')
+  await expect(cited).toHaveText('Suetonius, Lives of the Caesars, Caesar 82Modern work · 121')
   await cited.click()
   await expect(page.getByTestId('details-event-title')).toHaveText('Lives of the Caesars')
 })

@@ -18,6 +18,7 @@ import { LoginEndedError } from "../../api/loginTokens";
 import { accountStateActions } from "../../AppState/stateSliceAccount";
 import { eventImageQueryKey } from "../../api/useEventImageDataUrl";
 import { frontendToBackend, backendToFrontend, eventToCitedSource } from "../../api/eventMapper";
+import { submittedIsbn } from "../../isbn/isbn";
 import { PanelHeader } from "../PanelHeader";
 import { DiscardPrompt } from "./DiscardPrompt";
 import { ReplaceDraftPrompt } from "./ReplaceDraftPrompt";
@@ -72,7 +73,10 @@ export function EditEvent() {
       tags: editState.tags,
       summary: editState.summary,
       eventIsCreationOfSource: editState.eventIsCreationOfSource,
-      isbn: editState.noIsbnAvailable ? null : editState.isbn,
+      sourceTitle: editState.sourceTitle?.trim() || null,
+      sourceKind: editState.sourceKind,
+      checkAt: editState.checkAt,
+      isbn: submittedIsbn(editState) ? editState.isbn : null,
       noIsbnAvailable: editState.noIsbnAvailable,
       sourceAuthors: editState.sourceAuthors,
       imageDataUrl: editState.imageDataUrl,
@@ -173,7 +177,7 @@ export function EditEvent() {
       {/* inert: nothing behind the discard prompt can be clicked or tabbed to. */}
       <div className="contents" inert={promptOpen}>
       <PanelHeader
-        label={editState.originalEvent?.title ? "Editing · new revision" : "New event"}
+        label={editState.originalEvent?.title ? "Editing · new revision" : editState.eventIsCreationOfSource ? "New source" : "New event"}
         closeLabel="Close editor"
         onClose={onLeaveClick}
         disabled={submitting || drafts.saving}
@@ -192,8 +196,9 @@ export function EditEvent() {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1.5 py-2">
-        <EditEventHeader />
+        {/* First, because a source's title suggests the event's. */}
         <EditEventType />
+        <EditEventHeader />
         <EditEventImage />
         <EditEventTime />
         <EditEventRegion />

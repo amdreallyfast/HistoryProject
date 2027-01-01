@@ -7,7 +7,7 @@ using WebAPI.Validation;
 
 namespace WebAPI.Tests
 {
-    // Events that record the creation of a source: ISBN and authors (claudePlans/17).
+    // Events that record the creation of a source: the source record (claudePlans/17, 18).
     [TestClass]
     public class SourceEventTests
     {
@@ -15,10 +15,14 @@ namespace WebAPI.Tests
         {
             var e = TestSupport.ValidEvent(null);
             e.EventIsCreationOfSource = true;
-            e.ISBN = isbn;
-            e.NoIsbnAvailable = noIsbn;
-            e.Sources = [];
-            e.SourceAuthors = authors.Select((name, i) => new EventSourceCreator { Name = name, OrderIndex = i }).ToList();
+            e.SourceRecord = new SourceRecord
+            {
+                Title = "A Source",
+                Kind = SourceKind.Modern,
+                ISBN = isbn,
+                NoIsbnAvailable = noIsbn,
+                Authors = authors.Select((name, i) => new EventSourceCreator { Name = name, OrderIndex = i }).ToList(),
+            };
             return e;
         }
 
@@ -34,7 +38,7 @@ namespace WebAPI.Tests
             {
                 var result = await TestSupport.NewController(db).Create(e);
                 using var verify = TestSupport.NewInMemoryContext(dbName);
-                return (result.Result!, await verify.Events.Include(x => x.SourceAuthors).SingleOrDefaultAsync(x => x.EventId == e.EventId));
+                return (result.Result!, await verify.Events.Include(x => x.SourceRecord!.Authors).SingleOrDefaultAsync(x => x.EventId == e.EventId));
             }
         }
 
@@ -77,10 +81,10 @@ namespace WebAPI.Tests
         {
             var (result, stored) = await Post(SourceEvent("978-0-306-40615-7", false, "Second to none", "Another"));
             Assert.IsInstanceOfType(result, typeof(OkObjectResult));
-            Assert.AreEqual("9780306406157", stored!.ISBN);
-            Assert.IsFalse(stored.NoIsbnAvailable);
+            Assert.AreEqual("9780306406157", stored!.SourceRecord!.ISBN);
+            Assert.IsFalse(stored.SourceRecord.NoIsbnAvailable);
             CollectionAssert.AreEqual(new[] { "Second to none", "Another" },
-                stored.SourceAuthors!.OrderBy(x => x.OrderIndex).Select(x => x.Name).ToArray());
+                stored.SourceRecord.Authors!.OrderBy(x => x.OrderIndex).Select(x => x.Name).ToArray());
         }
 
         [TestMethod]
@@ -91,8 +95,8 @@ namespace WebAPI.Tests
 
             var (result, stored) = await Post(SourceEvent("", noIsbn: true));
             Assert.IsInstanceOfType(result, typeof(OkObjectResult));
-            Assert.IsNull(stored!.ISBN);
-            Assert.IsTrue(stored.NoIsbnAvailable);
+            Assert.IsNull(stored!.SourceRecord!.ISBN);
+            Assert.IsTrue(stored.SourceRecord.NoIsbnAvailable);
         }
 
         [TestMethod]
@@ -108,8 +112,8 @@ namespace WebAPI.Tests
         {
             var (result, stored) = await Post(SourceEvent(isbn, noIsbn: true));
             Assert.IsInstanceOfType(result, typeof(OkObjectResult));
-            Assert.IsNull(stored!.ISBN);
-            Assert.IsTrue(stored.NoIsbnAvailable);
+            Assert.IsNull(stored!.SourceRecord!.ISBN);
+            Assert.IsTrue(stored.SourceRecord.NoIsbnAvailable);
         }
 
         [TestMethod]
@@ -129,9 +133,41 @@ namespace WebAPI.Tests
             e.Citations = [new EventCitation { SourceEventId = source.EventId }];
             var (result, stored) = await Post(e, source);
             Assert.IsInstanceOfType(result, typeof(OkObjectResult));
-            Assert.IsNull(stored!.ISBN);
-            Assert.IsFalse(stored.NoIsbnAvailable);
-            Assert.AreEqual(0, stored.SourceAuthors?.Count ?? 0);
+            Assert.IsNull(stored!.SourceRecord);
+        }
+
+        [TestMethod]
+        public async Task SourceWithoutRecordTitleOrKind_IsRejected()
+        {
+            var e = SourceEvent(null, true);
+            e.SourceRecord = null;
+            await AssertRejected(e, "reload the page");
+
+            e = SourceEvent(null, true);
+            e.SourceRecord!.Title = " ";
+            await AssertRejected(e, "needs a title");
+
+            e = SourceEvent(null, true);
+            e.SourceRecord!.Kind = null;
+            await AssertRejected(e, "needs a kind");
+        }
+
+        [DataTestMethod]
+        [DataRow(SourceKind.Ancient)]
+        [DataRow(SourceKind.Object)]
+        public async Task OnlyAModernWorkHasAnIsbn(SourceKind kind)
+        {
+            var e = SourceEvent("nonsense", true);
+            e.SourceRecord!.Kind = kind;
+            e.SourceRecord.Title = " Saturnalia ";
+            e.SourceRecord.CheckAt = " Museo Nazionale Romano ";
+            var (result, stored) = await Post(e);
+            Assert.IsInstanceOfType(result, typeof(OkObjectResult));
+            Assert.AreEqual(kind, stored!.SourceRecord!.Kind);
+            Assert.AreEqual("Saturnalia", stored.SourceRecord.Title);
+            Assert.AreEqual("Museo Nazionale Romano", stored.SourceRecord.CheckAt);
+            Assert.IsNull(stored.SourceRecord.ISBN);
+            Assert.IsFalse(stored.SourceRecord.NoIsbnAvailable);
         }
     }
 }

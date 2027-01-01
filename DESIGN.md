@@ -64,9 +64,7 @@ An event represents something that happened at a place and time. Events support 
 | title | string | yes | |
 | summary | string | no | |
 | eventIsCreationOfSource | bool | no | If true, this event IS the creation of a source document |
-| isbn | string | source events | Stored without spaces or hyphens; the frontend shows it with its official dashes (`formatIsbn`). Required on a source event unless `noIsbnAvailable` |
-| noIsbnAvailable | bool | no | "No ISBN available" was checked. Tells a source that has none apart from one whose ISBN was never entered |
-| sourceAuthors | array | no | Who wrote the source, in order (not `revisionAuthor`). Source events only |
+| sourceRecord | object | source events | What the source is (claudePlans/18): its own `title`, `kind` (`Modern`, `Ancient`, `Object`), `isbn`, `noIsbnAvailable`, `checkAt` (library record, DOI, or museum and catalog number) and `authors` in order. Table `SourceRecords`, one row per revision, sharing the event's key. ISBN is stored without hyphens; the frontend shows its official dashes (`formatIsbn`). `kind` is null on sources from before 2027-01-01 without an ISBN, until their next edit |
 | eventTime | object | yes | `{ earliestYear, earliestMonth, earliestDay, latestYear, latestMonth, latestDay }` |
 | primaryLocation | object | yes | `{ lat, long }` — the pin on the globe. Every event has one; `Create`/`Update` return 422 without it (2026-12) |
 | regionBoundaries | array | no | Array of `{ lat, long }` defining the event's geographic region. Empty = a precise point event; otherwise at least 3 points (2026-12) |
@@ -103,7 +101,7 @@ A source is an event that is the creation of a source, and other events cite it 
 | sourceEventId | guid | yes | The source's `EventId`, not one revision, so a correction to the source shows everywhere |
 | sourceRevision | int | yes | The source's newest revision when it was first cited: what the author relied on. Set by the server and carried from revision to revision |
 | where | string | no | Location within the source (page, chapter, etc.) |
-| source | object | read only | The source's newest title, authors, ISBN and dates, added on every read |
+| source | object | read only | The source's newest title (its own, not its event's), kind, authors, ISBN, where to check it, and dates, added on every read |
 
 - **Search is the only way in.** `SearchSources` matches every word against titles and authors, or an ISBN in either length. When a source isn't there, "Not listed? Enter a new source" saves the event as the draft and opens a new source event; after submitting it, "Return to draft" adds it.
 - **Links can't break.** There is no foreign key, since revisions share an `EventId`, so `Validation/Citations.cs` checks instead: a cited event must be a source, an event that others cite can't stop being one, and `Delete` refuses (409) an event that any revision of another event cites.
@@ -112,10 +110,10 @@ A source is an event that is the creation of a source, and other events cite it 
 
 ### Event Types
 
-- **Creation of a source** (`eventIsCreationOfSource`): needs no source of its own, but may cite others. Has an ISBN, or "No ISBN available", and authors.
+- **Creation of a source** (`eventIsCreationOfSource`): needs no source of its own, but may cite others. Has a source record: title and kind required, and on a modern work an ISBN or "No ISBN available". The editor suggests the event title from the source title (`Publication of`, `Writing of` or `Creation of "X"`, by kind) until the user edits it, and adds the tag `source`. Started by "Create Source", or by checking "creation of a record".
 - **Everything else**: requires at least one citation.
 
-**ISBN check:** 13 digits starting 978 or 979, or 10 characters, with a correct check digit. One implementation per tier, `npmfrontend/src/isbn/isbn.js` and `WebAPI/Validation/Isbn.cs`, both checked against `npmfrontend/tests/fixtures/isbnContract.json`. `Create` drops all three source fields from an event that isn't a source, and "No ISBN available" wins over an ISBN sent with it. The editor hides a typed ISBN while the box is checked, and brings it back if it is unchecked.
+**ISBN check:** 13 digits starting 978 or 979, or 10 characters, with a correct check digit. One implementation per tier, `npmfrontend/src/isbn/isbn.js` and `WebAPI/Validation/Isbn.cs`, both checked against `npmfrontend/tests/fixtures/isbnContract.json`. `Create` drops the source record from an event that isn't a source and the ISBN from one that isn't a modern work, and "No ISBN available" wins over an ISBN sent with it. The editor hides a typed ISBN while the box is checked, and brings it back if it is unchecked.
 
 ### Drafts
 
@@ -192,7 +190,7 @@ DetailsSection/
     EditEventHeader.jsx     — Title + tags editing
     EditEventType.jsx       — Source creation checkbox
     draftContent.js, useDraft.js — Saving and resuming a draft
-    EditSourceFields.jsx    — ISBN and authors of a source event
+    EditSourceFields.jsx    — kind, title, ISBN, where to check it and authors of a source
     EditEventImage.jsx      — Image upload, Delete button on the preview
     EditEventTime.jsx       — Event's date range (uses EditDateRange)
     EditDateRange.jsx       — Shared date range editor with the "Exact date" toggle
@@ -560,7 +558,7 @@ The connection string switched from `Authentication=Active Directory Default` to
 ### New Event Creation Workflow (2026-05)
 Brand-new events are created via a three-stage workflow when nothing is selected:
 
-1. **Idle.** `DetailsMain.jsx` shows "No event selected" plus a "Create New Event" button.
+1. **Idle.** `DetailsMain.jsx` shows "No event selected" plus "Create New Event" and "Create Source" buttons.
 2. **Awaiting placement.** Clicking the button dispatches `prepareNewEvent`, which sets a `newEventAwaitingPlacement` flag in `stateSliceEditEvent`. The details panel swaps to a disabled "Click on globe" button and a Cancel button. Edit mode is NOT yet on. The cursor goes through existing events' pins and regions to the globe, so an event can be placed on top of another (2026-12). Search-result clicks are ignored in this state — explicit Cancel (`endEditMode`, which resets to `initialState`) is the only exit.
 3. **Globe click → edit mode.** `MouseHandler.jsx` detects `newEventAwaitingPlacement && clickedGlobe` and dispatches a single combined action `startNewEvent(spherePoint)` that atomically sets `editModeOn: true`, generates a fresh `eventId` via `uuid()`, sets `primaryLoc`, clears the awaiting flag, and stores an empty `originalEvent` snapshot. The empty snapshot is required because `EditEvent.hasChanges` returns false when `originalEvent` is null, which would leave Submit permanently disabled for a new event. The new event starts as a single point; the default 8-pin ring is only created when the user clicks **Add region** (2026-12, see "Location Required, Region Optional").
 
@@ -614,7 +612,7 @@ One list of rules decides everything (2026-12, claudePlans/14): `Edit/editValida
 
 **Submit requires:**
 - Title, summary, at least one tag, a primary location
-- A source event: a valid ISBN, or "No ISBN available" checked (checked by the backend too)
+- A source event: a source title and kind, and for a modern work a valid ISBN or "No ISBN available" checked (checked by the backend too)
 - At least one source, except on a source event (user decisions 2026-12-20 and 2026-12-31; checked by the backend too)
 - Dates: integer year for both bounds; month 1-12 and day 1-31 if given; latest not before earliest
 - Each source: a latest date not before the event's earliest date (claudePlans/10), unless the event is itself a source

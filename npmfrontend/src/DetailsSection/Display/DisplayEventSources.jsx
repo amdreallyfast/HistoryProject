@@ -1,6 +1,8 @@
 import { useSelector } from "react-redux"
 import { useOpenEvent } from "../../AppState/useOpenEvent"
-import { sourceByline } from "../sourceByline"
+import { formatYearRange } from "../../AppState/useLoadedEvents"
+import { SourceName } from "../SourceName"
+import { sourceKinds } from "../sourceKinds"
 import { DisplayEventSource } from "./DisplayEventSource"
 
 export function DisplayEventSources() {
@@ -14,9 +16,8 @@ export function DisplayEventSources() {
       {citations.map((c) => (
         <button key={c.sourceEventId} data-testid="cited-source" title="Show this source"
           className="card w-full text-left text-xs text-ink-muted hover:bg-white/[0.08]" onClick={() => openEvent(c.sourceEventId)}>
-          <span className="break-words text-sm font-semibold text-accent">{c.source?.title ?? "Unknown source"}</span>
-          {c.source && <span>{sourceByline(c.source)}</span>}
-          {c.whereInSource && <span className="break-words">Where: <span className="text-ink-soft">{c.whereInSource}</span></span>}
+          <span className="break-words text-sm font-semibold text-accent"><SourceName source={c.source} where={c.whereInSource} /></span>
+          {c.source && <span>{[sourceKinds[c.source.kind]?.label, formatYearRange(c.source.eventTime)].filter(Boolean).join(" · ")}</span>}
         </button>
       ))}
       {error && <p role="alert" className="field-error">{error}</p>}

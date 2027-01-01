@@ -138,7 +138,7 @@ test('a source missing from the search is entered while the event waits as a dra
   await startAt(page, 38, 20)
   await expect(page.getByTestId('source-for-draft')).toContainText('"Ides of March"')
   await expect(page.getByLabel('This event is the creation of a record')).toBeChecked()
-  await title(page).fill('Moralia')
+  await page.getByTestId('edit-source-title-input').fill('Moralia')
   await page.getByTestId('edit-tag-input').fill('book')
   await page.getByTestId('edit-tag-input').press('Enter')
   await page.getByPlaceholder(/^Summary/).fill('Essays')
@@ -147,7 +147,7 @@ test('a source missing from the search is entered while the event waits as a dra
   await page.getByLabel('No ISBN available').check()
   await submit(page).click()
 
-  await expect(page.getByTestId('details-event-title')).toHaveText('Moralia')
+  await expect(page.getByTestId('details-event-title')).toHaveText('Publication of "Moralia"')
   expect(draft!.Title).toBe('Ides of March')
   await button(page, 'Return to draft').click()
   await expect(title(page)).toHaveValue('Ides of March')
