@@ -6,6 +6,7 @@ import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
 import { editEventStateActions } from "../AppState/stateSliceEditEvent"
 import { eventStateActions } from "../AppState/stateSliceEvent"
 import { selectedEventStateActions } from "../AppState/stateSliceSelectedEvent"
+import { linkStateActions } from "../AppState/stateSliceLinks"
 import { globeInfo, meshNames } from "./constValues"
 import { createSpherePointFromXYZ } from "./createSpherePoint"
 import { sharedDragRotor } from "./sharedDragRotor"
@@ -223,11 +224,12 @@ export const MouseHandler = () => {
       // clicks that missed a display mesh and canvas-corner clicks that missed
       // the globe entirely — the `clicked` guard already excludes drags and
       // long-clicks.
-      if (!editState.editModeOn
-        && !editState.newEventAwaitingPlacement
-        && selectedEventId) {
-        reduxDispatch(eventStateActions.setSelectedEvent(null))
-        reduxDispatch(selectedEventStateActions.clear())
+      if (!editState.editModeOn && !editState.newEventAwaitingPlacement) {
+        reduxDispatch(linkStateActions.clearHighlight())
+        if (selectedEventId) {
+          reduxDispatch(eventStateActions.setSelectedEvent(null))
+          reduxDispatch(selectedEventStateActions.clear())
+        }
       }
 
       // If you didn't click a location pin, de-select.
