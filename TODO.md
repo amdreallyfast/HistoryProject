@@ -386,6 +386,13 @@ These are bigger architectural questions. Present options with pros/cons before 
 
 ---
 
+- [ ] `[discussion]` **The UI around creating a source, and whether sources are stored separately.** Requested 2027-01-01, after trying sources as events (`claudePlans/17.SourcesAsEvents.md`). Nothing is to be built before this is discussed. Two ideas from the user:
+  - **A separate "Create Source" button** next to "Create New Event" when the details panel is empty. It would start with "This event is the creation of a record" already checked.
+  - **Store sources separately from events**, where only a "creation of source" event can create one, so that an event cites the source itself. Today an event cites the creation event, and a citation that reads `Publication of "<source title>"` is awkward.
+  - Questions to settle: whether editing the creation event also changes the source, or each has its own revisions; what happens to the citations stored now (`EventCitation.SourceEventId`), which have been in production since 2026-12-31 (PR #76); and whether showing the source's own title in the search and citations would be enough, without separate storage.
+  - Affects the `[simple]` item '"Creation of a record": suggest the standard title and add the `source` tag' in Interface: with a source title of its own, the event title could be made from it. Settle this first.
+  - Related, and being discussed separately: how a source is itself supported without circular references, e.g. an ancient manuscript known through a modern scholarly work that relies on the manuscript.
+
 - [ ] `[discussion]` **Uncertainty flags: mark an event "uncertain" because of its own data.** Requested 2026-11-25, alongside the source-date bug in Bug Fixes. New design concept: some data combinations are allowed but should be visibly flagged as suspect, rather than rejected. First trigger: **the event's date range overlaps a source's date range** (the source might have been written before the event finished, or even before it started). No flag when the event ends before the source begins (event latest < source earliest): that's the normal case. A source entirely before the event is not a flag but an error (the Bug Fixes item). Open questions:
   - Computed on read (from the event and its sources) or stored on the revision? Computing avoids stale flags when a shared source's dates change later.
   - Per-source reason(s) vs a single event-level flag; how it shows in display mode, edit mode (live, while typing dates), and search results.
