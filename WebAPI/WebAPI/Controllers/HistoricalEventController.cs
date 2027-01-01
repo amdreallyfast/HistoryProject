@@ -256,6 +256,12 @@ namespace WebAPI.Controllers
         public async Task<ActionResult<List<SupportedSource>>> GetSupport(Guid sourceEventId)
             => Ok(await citations.GetSupportAsync(sourceEventId));
 
+        // The events that cite a source, for "Supports" and "Used by" on its page.
+        [Route("GetCiting/{sourceEventId}")]
+        [HttpGet]
+        public async Task<ActionResult<List<CitingEvent>>> GetCiting(Guid sourceEventId)
+            => Ok(await citations.GetCitingAsync(sourceEventId));
+
         [Route("GetEventOfTheDay")]
         [HttpGet]
         public async Task<ActionResult<Event>> GetEventOfTheDay()

@@ -220,6 +220,31 @@ namespace WebAPI.Tests
         }
 
         [TestMethod]
+        public async Task GetCiting_ListsWhatTheNewestRevisionsCite_WithTheKindOfLink()
+        {
+            Event source = Source("A"), study = Source("Study"), other = Source("Other");
+            foreach (var e in new[] { source, other }) await PostOkAsync(e);
+            Linked(study, CitationLink.DrawsOn, source.EventId);
+            await PostOkAsync(study);
+            var battle = Citing(source.EventId);
+            battle.Title = "Battle";
+            battle.Citations![0].Where = "p. 3";
+            await PostOkAsync(battle);
+            // Cited it once, but no longer.
+            var moved = Citing(source.EventId);
+            await PostOkAsync(moved);
+            var newer = Citing(other.EventId);
+            (newer.EventId, newer.Revision) = (moved.EventId, 2);
+            await PostOkAsync(newer);
+
+            using var db = TestSupport.NewInMemoryContext(dbName);
+            var found = (List<CitingEvent>)((ObjectResult)(await TestSupport.NewController(db).GetCiting(source.EventId)).Result!).Value!;
+            CollectionAssert.AreEquivalent(
+                new[] { (battle.EventId, (string?)null, CitationLink.SupportedBy, (string?)"p. 3"), (study.EventId, "Study", CitationLink.DrawsOn, null) },
+                found.Select(x => (x.EventId, x.SourceTitle, x.Link, x.Where)).ToList());
+        }
+
+        [TestMethod]
         public async Task ASourceWrittenBeforeTheEvent_IsRejectedByName()
         {
             var early = Source("Early Chronicle", year: -50);

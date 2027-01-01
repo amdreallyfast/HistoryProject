@@ -40,6 +40,7 @@ const lookAway = async (page: Page) => {
   await page.mouse.move(x + 20, y + 60)
   await page.mouse.down()
   await page.mouse.move(x + 120, y + 60, { steps: 5 })
+  await page.waitForTimeout(250) // a shorter drag counts as a click and deselects (TODO.md, Bug Fixes)
   await page.mouse.up()
   await expect.poll(() => view(page)).not.toEqual(before)
 }
