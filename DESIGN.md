@@ -92,7 +92,7 @@ Negative years represent BCE. This structure supports uncertainty ("sometime bet
 
 An **"Exact date" checkbox** toggles a single-date entry. It has no dedicated column: while checked, the editor mirrors the earliest bound into the latest bound (`EditDateRange.jsx`), so an exact date persists as `earliest == latest` (which `convertTimeRangeToString.jsx` renders as a single plain date rather than a range). On load, an event whose bounds are equal (with a year present) opens in exact mode; a blank new event opens in range mode. Required fields are unchanged — year only, with unknown month/day, still submits in either mode. See `isExactDate` in `detailRestrictions.jsx`.
 
-**Months and days show two digits** ("03") in the editor, as they do in the details panel (`dates/twoDigits.js`). The field being typed in shows exactly what was typed until the user leaves it. This is display only: the stored text doesn't change, and an invalid value stays as typed. Years are never padded. The placeholders are just YYYY, MM and DD, because longer ones were cut off; one line above the boxes carries the hints.
+**Months and days show two digits** ("03") in the editor, as they do in the details panel (`dates/twoDigits.js`). The field being typed in shows exactly what was typed until the user leaves it. This is display only: the stored text doesn't change, and an invalid value stays as typed. Years are never padded. A BC year is typed as a negative number, and every displayed date writes it without the minus ("100/07/12 BC"). The placeholders are just YYYY, MM and DD, because longer ones were cut off; one line above the boxes carries the hints.
 
 ### Citations
 

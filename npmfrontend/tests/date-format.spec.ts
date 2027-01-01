@@ -47,3 +47,15 @@ test('months and days show two digits once the field is left, and placeholders f
     expect(fits.text).toBeLessThanOrEqual(fits.room)
   }
 })
+
+test('a BC date is shown without a minus sign, but edited as a negative year', async ({ page }) => {
+  const event = { ...structuredClone(fixtureEvents[0]), LBYear: -100, LBMonth: 7, LBDay: 12, UBYear: -100, UBMonth: 7, UBDay: 13 }
+  await page.route(EVENT_LIST, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([event]) }))
+  await page.goto('/')
+  await page.getByTestId('search-button').click()
+  await page.getByTestId('search-result-item').first().click()
+  await expect(page.getByText("between '100/07/12 BC' and '100/07/13 BC'")).toBeVisible()
+  await page.getByTestId('edit-event-button').click()
+  await expect(page.getByLabel('Earliest possible year')).toHaveValue('-100')
+})
