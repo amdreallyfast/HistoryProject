@@ -131,4 +131,5 @@ App starts in display mode. Editing copies selected event into the edit slice. S
 ### Database
 - Entity Framework Core with SQL Server (`HistoryProjectDbContext`)
 - Migrations in `WebAPI/WebAPI/Migrations/`
+- `scripts/clear-test-database.sql` deletes every event from the test database, and refuses to run on any other. The user runs it in the Azure portal's Query editor. A new table that belongs to events has to be added to it
 - JSON serialization via Newtonsoft.Json with `ReferenceLoopHandling.Ignore`
