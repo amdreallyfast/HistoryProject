@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useDispatch, useSelector } from "react-redux"
+import { cameraStateActions } from "../../AppState/stateSliceCamera"
 import { mouseStateActions } from "../../AppState/stateSliceMouseInfo"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { createSpherePointFromLatLong } from "../../GlobeSection/createSpherePoint"
@@ -39,7 +40,7 @@ export function EditLocationRow({ location, isPrimary }) {
     if (isPrimary) {
       reduxDispatch(editEventStateActions.setPrimaryLoc(moved))
       // It may be on the far side of the globe now.
-      reduxDispatch(editEventStateActions.centerCameraOn(moved))
+      reduxDispatch(cameraStateActions.centerOn(moved))
     }
     else {
       reduxDispatch(editEventStateActions.updateRegionBoundary(moved))

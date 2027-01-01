@@ -12,18 +12,25 @@ const MAX_LAT = 89.9
 const MIN_DISTANCE = globeInfo.radius + 1
 
 // Swings the camera around the globe until it looks straight at the location asked for with
-// centerCameraOn, at the same distance from the globe. Any panning is undone, or the location
+// cameraStateActions.centerOn, at the same distance from the globe. Any panning is undone, or the location
 // wouldn't end up in the center. Pressing or scrolling on the globe stops the move.
 //
 // Note: _Must_ be a child of react-three/fiber "Canvas", and the camera controls must be
 // registered with `makeDefault`.
 export function CameraCentering() {
-  const center = useSelector((state) => state.editEventReducer.cameraCenter)
+  const center = useSelector((state) => state.cameraReducer.center)
   const { camera, controls, invalidate } = useThree()
   const moveRef = useRef(null)
 
   useEffect(() => {
     if (!center || !controls) return
+
+    // Drop what is left of the user's last spin, or it would carry the view past the location.
+    // An update without damping uses it up.
+    const damping = controls.enableDamping
+    controls.enableDamping = false
+    controls.update()
+    controls.enableDamping = damping
 
     const offset = camera.position.clone().sub(globeInfo.pos)
     const distance = offset.length()

@@ -91,6 +91,7 @@ const cameraAt = (page: Page) => page.evaluate(() => {
 })
 
 test('typing the event pin to the far side centers the camera on it, at the same zoom', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' }) // the swing, not the jump
   const { d } = await cameraAt(page)
   await openRow(page, 0)
   await page.keyboard.type('41.31')

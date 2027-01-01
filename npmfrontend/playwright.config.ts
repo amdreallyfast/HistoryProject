@@ -25,6 +25,10 @@ export default defineConfig({
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
     baseURL: 'http://localhost:5173',
+    /* The camera jumps to an event picked in search instead of swinging there, so that specs can
+       aim at the globe right away. */
+    contextOptions: { reducedMotion: 'reduce' },
+
     /* Most specs edit events, which needs a login. */
     storageState: SIGNED_IN,
 
