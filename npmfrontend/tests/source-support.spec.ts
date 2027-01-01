@@ -8,7 +8,7 @@ import { citeSource, mockSourceSearch, mockSupport, source } from './fixtures/so
 const submit = (page: Page) => page.getByTestId('submit-event-button')
 const saturnalia = source('saturnalia', 'Saturnalia', 431, { Kind: 'Ancient', Authors: ['Macrobius'] })
 const study = source('study', 'Macrobius', 2006, { Authors: ['Flamant'], ISBN: '9789004122598' })
-const url = source('url', 'A Web Edition', 2010, { CheckAt: 'https://example.com/a' })
+const url = source('url', 'Web Edition', 2010, { CheckAt: 'https://example.com/a' })
 
 async function open(page: Page, event: object, supportedBy: Record<string, string[]>) {
   let posted: any = null
@@ -43,7 +43,7 @@ test('"Why trust this?" opens step by step, down to what anyone can check', asyn
   const steps = section.getByTestId('cited-source')
   await expect(steps).toHaveCount(2)
   await steps.first().click()
-  await expect(steps).toHaveText([/Macrobius, Saturnalia, 1.12.34Ancient text/, /Flamant, Macrobius/, /A Web Edition/])
+  await expect(steps).toHaveText([/Macrobius, Saturnalia, 1.12.34Ancient text/, /Flamant, Macrobius/, /Web Edition/])
   await expect(section.getByTestId('check-it')).toHaveCount(0)
   await steps.nth(1).click()
   await expect(section.getByTestId('check-it')).toHaveText('Check it yourself: ISBN 978-90-04-12259-8')
@@ -75,7 +75,7 @@ test('a source lists what supports it apart from what it draws on', async ({ pag
   await submit(page).click()
   await expect.poll(posted).not.toBeNull()
   expect(posted().Citations).toMatchObject([
-    { SourceEventId: 'saturnalia', Link: 'DrawsOn' }, { SourceEventId: 'study', Link: 'SupportedBy' },
+    { SourceEventId: 'study', Link: 'SupportedBy' }, { SourceEventId: 'saturnalia', Link: 'DrawsOn' },
   ])
   await expect(page.getByTestId('draws-on-source')).toHaveText('Macrobius, Saturnalia431')
   await expect(page.getByTestId('supported-by').getByTestId('cited-source')).toContainText('Flamant, Macrobius')
@@ -95,4 +95,18 @@ test('support in a circle is refused by name, and can become "Draws on"', async 
   await submit(page).click()
   await expect.poll(posted).not.toBeNull()
   expect(posted().Citations).toMatchObject([{ SourceEventId: 'saturnalia', Link: 'DrawsOn' }])
+})
+
+test('a source is added at the top of the list, and sources are shown by title', async ({ page }) => {
+  const posted = await open(page, {
+    ...fixtureEvents[0], EventIsCreationOfSource: false, SourceRecord: null,
+    Citations: [{ SourceEventId: 'url', Link: 'SupportedBy', Where: null, OrderIndex: 0, Source: url }],
+  }, {})
+  await page.getByTestId('edit-event-button').click()
+  await citeSource(page, 'Flamant')
+  await citeSource(page, 'Saturnalia')
+  await expect(page.getByTestId('source-card-title')).toHaveText(['Saturnalia', 'Macrobius', 'Web Edition'])
+  await submit(page).click()
+  await expect.poll(posted).not.toBeNull()
+  await expect(page.getByTestId('cited-source')).toHaveText([/Flamant, Macrobius/, /Macrobius, Saturnalia/, /Web Edition/])
 })

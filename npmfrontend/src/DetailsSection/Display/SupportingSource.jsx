@@ -2,6 +2,7 @@ import { useState } from "react"
 import { formatYearRange } from "../../AppState/useLoadedEvents"
 import { useSupport } from "../../api/useSupport"
 import { formatIsbn } from "../../isbn/isbn"
+import { sortByTitle } from "../sortByTitle"
 import { SourceName } from "../SourceName"
 import { sourceKinds } from "../sourceKinds"
 import { CheckIt } from "./CheckIt"
@@ -16,7 +17,9 @@ export function SupportingSource({ citation, openEvent, support, above = [] }) {
   const all = support ?? query.data
   const supportedBy = all?.[sourceEventId]?.supportedBy
   // The server refuses circles, but two people submitting at once could still make one.
-  const next = supportedBy?.filter((s) => all[s.sourceEventId] && ![...above, sourceEventId].includes(s.sourceEventId)) ?? []
+  const next = sortByTitle(
+    supportedBy?.filter((s) => all[s.sourceEventId] && ![...above, sourceEventId].includes(s.sourceEventId)) ?? [],
+    (s) => all[s.sourceEventId].source)
 
   return (
     <div className={`card gap-0 p-0 text-xs text-ink-muted ${above.length % 2 ? "bg-white/[0.07]" : ""}`}>

@@ -111,6 +111,7 @@ A source is an event that is the creation of a source, and other events cite it 
 - **Support never goes in a circle** (claudePlans/18). `Create` refuses a "supported by" link to a source that the event itself supports, directly or through others, and names the path. The editor says the same while you edit (`supportCircle.js`, same wording as `Citations.cs`) and offers "Move it to Draws on". Only links on newest revisions count. Two submits at the same moment could still make a circle, so everything that follows the links stops at a source it has already visited.
 - **Dates are checked by link.** A supporting source can't be older than what it supports. A work can't draw on one written after it.
 - **"Why trust this?"** (`SupportingSource.jsx`) is an ordinary event's list of sources. Each opens to show what supports it, one level at a time, down to an ISBN or a place to check. It loads `GetSupport` when first opened. A source event shows "Supported by" and "Draws on" instead.
+- **Order.** In the editor a source you add goes on top of its list, next to the button. Everywhere else sources are sorted by title (`sortByTitle.js`), so the stored `OrderIndex` only keeps the editor's order.
 - **Duplicate ISBNs** are pointed out in the editor but allowed.
 - **Typed-in sources** (`EventSource`) from before are kept with their revisions and shown as "Not linked to a source event". `Create` accepts no new ones. The editor offers to find each one; those not found are not in the new revision.
 

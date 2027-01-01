@@ -76,7 +76,7 @@ describe("draft content", () => {
     const resumeWith = (sourceEventId) => edit(undefined, editEventStateActions.resumeDraft({
       ...parseDraftContent(content), imageDataUrl: null, draft: null, citation: { sourceEventId, link: "SupportedBy", whereInSource: "", source: null },
     })).citations.map((c) => c.sourceEventId)
-    expect(resumeWith("s2")).toEqual(["s1", "s2"])
+    expect(resumeWith("s2")).toEqual(["s2", "s1"])
     expect(resumeWith("s1")).toEqual(["s1"])
   })
 
