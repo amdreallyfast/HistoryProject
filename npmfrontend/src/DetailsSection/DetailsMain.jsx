@@ -98,6 +98,7 @@ export function DetailsMain() {
   const guardEdit = useEditGuard()
   const editModeOn = useSelector((state) => state.editEventReducer.editModeOn)
   const newEventAwaitingPlacement = useSelector((state) => state.editEventReducer.newEventAwaitingPlacement)
+  const newEventIsSource = useSelector((state) => state.editEventReducer.newEventIsSource)
   const sourceForDraft = useSelector((state) => state.editEventReducer.sourceForDraft)
   const selectedEventId = useSelector((state) => state.selectedEventReducer.eventId)
   const reduxDispatch = useDispatch()
@@ -113,7 +114,7 @@ export function DetailsMain() {
           <span className="text-sm text-ink-muted">
             {sourceForDraft
               ? `Your draft "${sourceForDraft.title || "Untitled"}" is saved. Click on the globe where the source was created.`
-              : "Click on the globe to place the new event."}
+              : newEventIsSource ? "Click on the globe where the source was created." : "Click on the globe to place the new event."}
           </span>
           <button className="btn-quiet" onClick={() => reduxDispatch(editEventStateActions.endEditMode())}>
             Cancel
@@ -128,6 +129,9 @@ export function DetailsMain() {
         <DraftCard />
         <button className="btn-secondary" onClick={guardEdit(() => reduxDispatch(editEventStateActions.prepareNewEvent()))}>
           Create New Event
+        </button>
+        <button className="btn-secondary" onClick={guardEdit(() => reduxDispatch(editEventStateActions.prepareNewEvent({ isSource: true })))}>
+          Create Source
         </button>
       </div>
     )

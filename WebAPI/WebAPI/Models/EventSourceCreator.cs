@@ -2,8 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace WebAPI.Models
 {
-    // An author of the source that a "creation of source" event describes. Belongs to one event
-    // revision. (EventSourceAuthor belongs to a typed-in EventSource, the older design.)
+    // An author of a SourceRecord. (EventSourceAuthor belongs to a typed-in EventSource, the older design.)
     public class EventSourceCreator
     {
         [Key]

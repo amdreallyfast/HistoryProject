@@ -67,7 +67,7 @@ namespace WebAPI.Tests
                 Title = "Test Title",
                 Summary = "Test Summary",
                 EventIsCreationOfSource = true,
-                NoIsbnAvailable = true,
+                SourceRecord = new SourceRecord { Title = "Test Source", Kind = SourceKind.Modern, NoIsbnAvailable = true },
                 SpecificLocation = new EventLocation { Id = Guid.NewGuid(), Latitude = 41.9, Longitude = 12.5 },
             };
             if (image is not null)
@@ -90,8 +90,13 @@ namespace WebAPI.Tests
                 Title = title,
                 Summary = "Test Summary",
                 EventIsCreationOfSource = true,
-                ISBN = "9780306406157",
-                SourceAuthors = new List<EventSourceCreator> { new() { Id = Guid.NewGuid(), Name = "Writer A" } },
+                SourceRecord = new SourceRecord
+                {
+                    Title = "Source of " + title,
+                    Kind = SourceKind.Modern,
+                    ISBN = "9780306406157",
+                    Authors = [new() { Id = Guid.NewGuid(), Name = "Writer A" }],
+                },
                 LBYear = 100, LBMonth = 1, LBDay = 1,
                 UBYear = 200, UBMonth = 12, UBDay = 31,
                 Tags = new List<Tag> { new() { Id = Guid.NewGuid(), Value = "rome" } },

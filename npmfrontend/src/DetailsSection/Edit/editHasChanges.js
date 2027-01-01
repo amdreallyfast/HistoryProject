@@ -1,4 +1,4 @@
-import { normalizeIsbn } from "../../isbn/isbn"
+import { submittedIsbn } from "../../isbn/isbn"
 import { draftContent } from "./draftContent"
 import { citationsKey } from "./citationsKey"
 
@@ -28,10 +28,11 @@ export function editHasChanges(editState) {
   return citationsKey(editState.citations) !== citationsKey(orig.citations)
 }
 
-const submittedIsbn = (ev) => (ev.noIsbnAvailable ? "" : normalizeIsbn(ev.isbn))
-
 const sourceFieldsDiffer = (a, b) =>
-  submittedIsbn(a) !== submittedIsbn(b)
+  !sameText(a.sourceTitle, b.sourceTitle)
+  || a.sourceKind !== b.sourceKind
+  || !sameText(a.checkAt, b.checkAt)
+  || submittedIsbn(a) !== submittedIsbn(b)
   || a.noIsbnAvailable !== b.noIsbnAvailable
   || JSON.stringify(a.sourceAuthors) !== JSON.stringify(b.sourceAuthors)
 

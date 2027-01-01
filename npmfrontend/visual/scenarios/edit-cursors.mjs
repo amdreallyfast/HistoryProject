@@ -31,7 +31,7 @@ try {
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
-  await page.getByPlaceholder('Title', { exact: true }).waitFor()
+  await page.getByTestId('edit-event-title-input').waitFor()
 
   const pageCursor = () => page.locator('canvas').evaluate((c) => {
     const v = c.style.cursor

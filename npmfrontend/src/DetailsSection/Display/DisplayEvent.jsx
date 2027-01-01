@@ -1,6 +1,6 @@
 import { useSelector, useDispatch } from "react-redux"
 import { DisplayEventHeader } from "./DisplayEventHeader"
-import { DisplayEventType } from "./DisplayEventType"
+import { DisplaySourceRecord } from "./DisplaySourceRecord"
 import { DisplayEventImage } from "./DisplayEventImage"
 import { DisplayEventTime } from "./DisplayEventTime"
 import { DisplayEventRegion } from "./DisplayEventRegion"
@@ -30,14 +30,12 @@ export function DisplayEvent() {
 
   return (
     <div className="flex h-full min-h-0 flex-col text-left">
-      <PanelHeader label="Event" closeLabel="Close event" onClose={onCloseClick} />
+      <PanelHeader label={selectedEvent.eventIsCreationOfSource ? "Source" : "Event"} closeLabel="Close event" onClose={onCloseClick} />
       <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-[18px] py-4">
         <DisplayEventHeader />
         <DisplayEventImage />
-        <div className="flex flex-col gap-1.5">
-          <DisplayEventTime />
-          <DisplayEventType />
-        </div>
+        {selectedEvent.eventIsCreationOfSource && <DisplaySourceRecord />}
+        <DisplayEventTime />
         <DisplayEventSummary />
         <DisplayEventRegion />
         <DisplayEventSources />

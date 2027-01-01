@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByTestId('search-button').click()
   await page.getByTestId('search-result-item').first().click()
   await page.getByTestId('edit-event-button').click()
-  await expect(page.getByPlaceholder('Title', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('edit-event-title-input')).toBeVisible()
 })
 
 const row = (page: Page, i: number) => page.getByTestId('region-location-row').nth(i)

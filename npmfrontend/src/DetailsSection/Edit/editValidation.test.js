@@ -12,6 +12,8 @@ const goodEvent = {
 }
 const check = (event = {}, citations = [cite("a", "1070")]) => validateEdit({ ...goodEvent, ...event, citations })
 
+const modern = { eventIsCreationOfSource: true, sourceTitle: "Lives", sourceKind: "Modern" }
+
 describe("validateEdit", () => {
   it("finds nothing wrong with a complete event", () => {
     expect(check()).toEqual([])
@@ -37,7 +39,7 @@ describe("validateEdit", () => {
     expect(check({}, [])).toMatchObject([{ section: "sources", message: "Must have at least one source" }])
   })
   it("lets the creation of a source stand without a source", () => {
-    expect(check({ eventIsCreationOfSource: true, isbn: "9780306406157" }, [])).toEqual([])
+    expect(check({ ...modern, isbn: "9780306406157" }, [])).toEqual([])
   })
   it.each([
     [{ isbn: null }, 1],
@@ -47,9 +49,13 @@ describe("validateEdit", () => {
     [{ isbn: null, noIsbnAvailable: true }, 0],
     [{ isbn: "978-0-306-40615-7" }, 0],
   ])("checks the ISBN of a source: %o", (event, count) => {
-    const problems = check({ eventIsCreationOfSource: true, ...event })
+    const problems = check({ ...modern, ...event })
     expect(problems).toHaveLength(count)
     if (count) expect(problems[0]).toMatchObject({ section: "type", fields: ["isbn"] })
+  })
+  it("asks for the title and kind of a source, and for an ISBN only on a modern work", () => {
+    expect(check({ ...modern, sourceTitle: " ", sourceKind: null }).map((p) => p.slot)).toEqual(["sourceKind", "sourceTitle"])
+    expect(check({ ...modern, sourceKind: "Ancient", isbn: "nonsense" })).toEqual([])
   })
   it("ignores the ISBN of an event that isn't a source", () => {
     expect(check({ eventIsCreationOfSource: false, isbn: "nonsense" })).toEqual([])
@@ -59,7 +65,7 @@ describe("validateEdit", () => {
       .toMatchObject([{ section: "sources", sourceId: "b", slot: "beforeEvent" }, { sourceId: "c", slot: "missing" }])
   })
   it("lets a source cite an older one, as an edition does its original", () => {
-    expect(check({ eventIsCreationOfSource: true, noIsbnAvailable: true }, [cite("a", "1050")])).toEqual([])
+    expect(check({ ...modern, noIsbnAvailable: true }, [cite("a", "1050")])).toEqual([])
   })
 })
 

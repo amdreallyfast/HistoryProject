@@ -26,3 +26,7 @@ export function isValidIsbn(isbn) {
 export function formatIsbn(isbn) {
   return (isValidIsbn(isbn) && hyphenate(normalizeIsbn(isbn))) || isbn
 }
+
+// The ISBN that an edit would submit: none when its box is hidden.
+export const submittedIsbn = (ev) =>
+  ev.sourceKind === "Modern" && !ev.noIsbnAvailable ? normalizeIsbn(ev.isbn) : ""

@@ -7,7 +7,7 @@ import { editHasChanges, hasUnsavedEdits } from "./editHasChanges"
 const time = (y) => ({ earliestYear: y, earliestMonth: null, earliestDay: null, latestYear: y, latestMonth: null, latestDay: null })
 const loaded = buildSelectedEventPayload({
   eventId: "e1", title: "Ides", tags: ["rome"], summary: "S", imageId: "img", eventTime: time("-44"),
-  eventIsCreationOfSource: true, isbn: "9780306406157", noIsbnAvailable: false, sourceAuthors: ["B", "A"],
+  eventIsCreationOfSource: true, sourceTitle: "Ides", sourceKind: "Modern", checkAt: null, isbn: "9780306406157", noIsbnAvailable: false, sourceAuthors: ["B", "A"],
   primaryLoc: { lat: 41.895, long: 12.477 },
   regionBoundaries: [{ lat: 42, long: 12 }, { lat: 41, long: 12 }, { lat: 41, long: 13 }],
   citations: [{ sourceEventId: "s1", whereInSource: "", source: { eventId: "s1", title: "Old Lives", isbn: null, authors: [], eventTime: time("100") } }],
@@ -52,6 +52,14 @@ describe("draft content", () => {
     delete old.original.citations
     const resumed = resume(JSON.stringify(old))
     expect(resumed.citations).toEqual([])
+    expect(editHasChanges(resumed)).toBe(false)
+  })
+
+  it("reads a draft from before source records existed", () => {
+    const old = JSON.parse(draftContent(edit(undefined, editEventStateActions.loadEvent({ ...loaded, title: 'Publication of "Ides"' }))))
+    for (const ev of [old, old.original]) for (const key of ["sourceTitle", "sourceKind", "checkAt"]) delete ev[key]
+    const resumed = resume(JSON.stringify(old))
+    expect(resumed).toMatchObject({ title: 'Publication of "Ides"', sourceTitle: "Ides", sourceKind: "Modern" })
     expect(editHasChanges(resumed)).toBe(false)
   })
 

@@ -2,11 +2,13 @@
 import { useRef } from "react"
 import { useDispatch, useSelector } from "react-redux"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
+import { sourceKinds, suggestedEventTitle } from "../sourceKinds"
 import { detailRestrictions } from "./detailRestrictions"
 import { hasField, selectEditProblems } from "./editValidation"
 
 export function EditEventHeader() {
   const editState = useSelector((state) => state.editEventReducer)
+  const isSource = editState.eventIsCreationOfSource
   const reduxDispatch = useDispatch()
 
   const tagsInputRef = useRef()
@@ -48,7 +50,8 @@ export function EditEventHeader() {
   return (
     <div className={`edit-section ${problems.length ? "edit-section-invalid" : ""}`}>
       {/* Title */}
-      <input data-testid="edit-event-title-input" className={`field font-display text-xl font-semibold ${titleInvalid ? "field-invalid" : ""}`} aria-invalid={titleInvalid} type="text" value={editState.title ?? ""} maxLength={detailRestrictions.maxTitleLength} placeholder="Title" onChange={onTitleChanged} />
+      {isSource && <h3 className="section-heading">Event title, suggested from the source title</h3>}
+      <input data-testid="edit-event-title-input" className={`field font-display text-xl font-semibold ${titleInvalid ? "field-invalid" : ""}`} aria-invalid={titleInvalid} type="text" value={editState.title ?? ""} maxLength={detailRestrictions.maxTitleLength} placeholder={isSource ? suggestedEventTitle(editState.sourceKind, sourceKinds[editState.sourceKind]?.example) || "Title" : "Title"} aria-label={isSource ? "Event title" : "Title"} onChange={onTitleChanged} />
 
       {/* Tags */}
       <div className="flex flex-wrap items-center gap-1.5">

@@ -23,7 +23,7 @@ for (const where of [null, '', 'chapter 3']) {
 
     const submit = page.getByTestId('submit-event-button')
     await expect(submit).toBeDisabled()
-    await page.getByPlaceholder('Title', { exact: true }).fill('Changed title')
+    await page.getByTestId('edit-event-title-input').fill('Changed title')
     await expect(submit).toBeEnabled()
   })
 }

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 
 // Sources as the backend's SearchSources and an event's Citations[].Source give them.
 export const source = (EventId: string, Title: string, year: number, more: object = {}) => ({
-  EventId, Title, Revision: 1, ISBN: null as string | null, Authors: [] as string[],
+  EventId, Title, Kind: 'Modern', CheckAt: null as string | null, Revision: 1, ISBN: null as string | null, Authors: [] as string[],
   LBYear: year, LBMonth: null, LBDay: null, UBYear: year, UBMonth: null, UBDay: null, ...more,
 })
 

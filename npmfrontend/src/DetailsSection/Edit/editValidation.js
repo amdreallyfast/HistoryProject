@@ -67,14 +67,18 @@ export function citationProblems({ source }, event) {
 }
 
 export function validateEdit(event) {
-  const { title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable, citations } = event
+  const { title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, isbn, noIsbnAvailable, citations } = event
   const problems = []
   const add = (section, slot, message) => problems.push({ section, slot, fields: [slot], message })
 
   if (text(title) === "") add("header", "title", "Missing required value: 'Title'")
   if (!tags?.length) add("header", "tags", "Must have at least one tag")
 
-  if (eventIsCreationOfSource && !noIsbnAvailable) {
+  if (eventIsCreationOfSource) {
+    if (!sourceKind) add("type", "sourceKind", "Pick what kind of source this is")
+    if (text(sourceTitle) === "") add("type", "sourceTitle", "Missing required value: 'Source title'")
+  }
+  if (eventIsCreationOfSource && sourceKind === "Modern" && !noIsbnAvailable) {
     if (normalizeIsbn(isbn) === "") add("type", "isbn", "Missing required value: 'ISBN'")
     else if (!isValidIsbn(isbn)) add("type", "isbn", "Not a valid ISBN. Check for a typo: it has 13 digits, or 10 on older books")
   }
@@ -109,12 +113,14 @@ export const selectEditProblems = createSelector(
     (state) => state.editEventReducer.primaryLoc,
     (state) => state.editEventReducer.regionValid,
     (state) => state.editEventReducer.eventIsCreationOfSource,
+    (state) => state.editEventReducer.sourceTitle,
+    (state) => state.editEventReducer.sourceKind,
     (state) => state.editEventReducer.isbn,
     (state) => state.editEventReducer.noIsbnAvailable,
     (state) => state.editEventReducer.citations,
   ],
-  (title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable, citations) =>
-    validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable, citations })
+  (title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, isbn, noIsbnAvailable, citations) =>
+    validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, sourceTitle, sourceKind, isbn, noIsbnAvailable, citations })
 )
 
 export const hasField = (problems, field) => problems.some((p) => p.fields.includes(field))

@@ -30,7 +30,6 @@ namespace WebAPI.Tests
             {
                 "EventId", "Revision", "RevisionDateTime", "RevisionAuthor", "Title", "Summary",
                 "EventIsCreationOfSource", "LBYear", "LBMonth", "LBDay", "UBYear", "UBMonth", "UBDay",
-                "ISBN", "NoIsbnAvailable",
             })
             {
                 Assert.IsTrue(jo.ContainsKey(key), $"missing top-level key: {key}");
@@ -47,8 +46,13 @@ namespace WebAPI.Tests
 
             Assert.IsNotNull(jo["Tags"]?[0]?["Value"], "Tags[].Value");
 
-            Assert.IsNotNull(jo["SourceAuthors"]?[0]?["Name"], "SourceAuthors[].Name");
-            Assert.IsNotNull(jo["SourceAuthors"]?[0]?["OrderIndex"], "SourceAuthors[].OrderIndex");
+            Assert.IsNotNull(jo["SourceRecord"]?["Authors"]?[0]?["Name"], "SourceRecord.Authors[].Name");
+            Assert.IsNotNull(jo["SourceRecord"]?["Authors"]?[0]?["OrderIndex"], "SourceRecord.Authors[].OrderIndex");
+            foreach (var key in new[] { "Title", "ISBN", "NoIsbnAvailable", "CheckAt" })
+            {
+                Assert.IsTrue(((JObject)jo["SourceRecord"]!).ContainsKey(key), $"missing SourceRecord.{key}");
+            }
+            Assert.AreEqual("Modern", (string?)jo["SourceRecord"]!["Kind"], "Kind is sent by name");
 
             var src0 = jo["Sources"]?[0];
             Assert.IsNotNull(src0?["Title"], "Sources[].Title");

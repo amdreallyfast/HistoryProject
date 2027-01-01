@@ -15,8 +15,8 @@ namespace WebAPI.Validation
             .Where(e => !dbContext.Events.Any(e2 => e2.EventId == e.EventId && e2.Revision > e.Revision));
 
         private static readonly Expression<Func<Event, CitedSource>> ToCitedSource = e => new CitedSource(
-            e.EventId, e.Revision, e.Title, e.ISBN,
-            e.SourceAuthors!.OrderBy(a => a.OrderIndex).Select(a => a.Name).ToList(),
+            e.EventId, e.Revision, e.SourceRecord!.Title, e.SourceRecord.Kind, e.SourceRecord.ISBN, e.SourceRecord.CheckAt,
+            e.SourceRecord.Authors!.OrderBy(a => a.OrderIndex).Select(a => a.Name).ToList(),
             e.LBYear, e.LBMonth, e.LBDay,
             e.UBYear, e.UBMonth, e.UBDay);
 
@@ -28,7 +28,7 @@ namespace WebAPI.Validation
 
             var ids = citations.Select(c => c.SourceEventId).Distinct().ToList();
             var sources = await LatestRevisions
-                .Where(e => ids.Contains(e.EventId))
+                .Where(e => ids.Contains(e.EventId) && e.SourceRecord != null)
                 .Select(ToCitedSource)
                 .ToDictionaryAsync(s => s.EventId);
             foreach (var citation in citations)
@@ -41,30 +41,30 @@ namespace WebAPI.Validation
         // part of one. No text lists the first sources by title.
         public async Task<List<CitedSource>> SearchAsync(string? text)
         {
-            var sources = LatestRevisions.Where(e => e.EventIsCreationOfSource);
+            var sources = LatestRevisions.Where(e => e.EventIsCreationOfSource && e.SourceRecord != null);
 
             var isbnForms = Isbn.EquivalentForms(text);
             var isbnPart = Isbn.Normalize(text);
             if (isbnForms.Count > 0)
             {
-                sources = sources.Where(e => isbnForms.Contains(e.ISBN!));
+                sources = sources.Where(e => isbnForms.Contains(e.SourceRecord!.ISBN!));
             }
             else if (isbnPart.Length >= 4 && isbnPart.All(char.IsAsciiDigit))
             {
                 // Could also be a year in a title.
                 var typed = text!.Trim();
-                sources = sources.Where(e => e.ISBN!.Contains(isbnPart) || e.Title.Contains(typed));
+                sources = sources.Where(e => e.SourceRecord!.ISBN!.Contains(isbnPart) || e.SourceRecord.Title.Contains(typed));
             }
             else
             {
                 foreach (var word in (text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(10))
                 {
-                    sources = sources.Where(e => e.Title.Contains(word) || e.SourceAuthors!.Any(a => a.Name.Contains(word)));
+                    sources = sources.Where(e => e.SourceRecord!.Title.Contains(word) || e.SourceRecord.Authors!.Any(a => a.Name.Contains(word)));
                 }
             }
 
             return await sources
-                .OrderBy(e => e.Title).ThenBy(e => e.Id)
+                .OrderBy(e => e.SourceRecord!.Title).ThenBy(e => e.Id)
                 .Take(MaxSearchResults)
                 .Select(ToCitedSource)
                 .ToListAsync();
@@ -84,8 +84,8 @@ namespace WebAPI.Validation
 
             var ids = citations.Select(c => c.SourceEventId).ToList();
             var sources = await LatestRevisions
-                .Where(x => ids.Contains(x.EventId) && x.EventIsCreationOfSource)
-                .Select(x => new { x.EventId, x.Revision, x.Title, x.UBYear, x.UBMonth, x.UBDay })
+                .Where(x => ids.Contains(x.EventId) && x.EventIsCreationOfSource && x.SourceRecord != null)
+                .Select(x => new { x.EventId, x.Revision, x.SourceRecord!.Title, x.UBYear, x.UBMonth, x.UBDay })
                 .ToDictionaryAsync(x => x.EventId);
             var citedBefore = await LatestRevisions
                 .Where(x => x.EventId == e.EventId)

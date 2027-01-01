@@ -1,4 +1,5 @@
 import { buildSelectedEventPayload } from "../../AppState/selectEvent"
+import { sourceTitleFromEventTitle } from "../sourceKinds"
 
 // What a saved draft holds, and back (claudePlans/17). Everything in the editor, valid or not,
 // except a newly chosen image, which is stored next to it. The backend stores this as text and
@@ -12,6 +13,9 @@ const eventFields = (ev) => ({
   title: orNull(ev.title),
   tags: ev.tags,
   eventIsCreationOfSource: ev.eventIsCreationOfSource,
+  sourceTitle: orNull(ev.sourceTitle),
+  sourceKind: ev.sourceKind,
+  checkAt: orNull(ev.checkAt),
   isbn: orNull(ev.isbn),
   noIsbnAvailable: ev.noIsbnAvailable,
   sourceAuthors: ev.sourceAuthors,
@@ -34,8 +38,15 @@ export function draftContent(editState) {
   })
 }
 
-// Drafts from before citations existed have none.
-const read = (event) => buildSelectedEventPayload({ citations: [], ...event })
+// Drafts from before citations existed have none, and from before source records only the event's
+// title.
+const read = (event) => buildSelectedEventPayload({
+  citations: [],
+  sourceTitle: event.eventIsCreationOfSource ? sourceTitleFromEventTitle(event.title) : null,
+  sourceKind: event.isbn ? "Modern" : null,
+  checkAt: null,
+  ...event,
+})
 
 // The payload for editEventStateActions.resumeDraft.
 export function parseDraftContent(content) {
