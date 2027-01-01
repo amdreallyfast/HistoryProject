@@ -1,6 +1,6 @@
 import * as THREE from "three"
 import { useEffect, useRef } from "react"
-import { useFrame } from "@react-three/fiber"
+import { useFrame, useThree } from "@react-three/fiber"
 import { useSelector, useDispatch } from "react-redux"
 import { mouseStateActions } from "../AppState/stateSliceMouseInfo"
 import { editEventStateActions } from "../AppState/stateSliceEditEvent"
@@ -17,7 +17,8 @@ export const MouseHandler = () => {
   const selectedEventId = useSelector((state) => state.selectedEventReducer.eventId)
   const reduxDispatch = useDispatch()
   const maxClickTimeMs = 200
-  const maxClickCursorMovementPx = 1
+  const maxClickCursorMovementPx = 5 // a hand rarely holds perfectly still while clicking
+  const canvasSize = useThree((state) => state.size)
 
   // const createNewRegion = (posOnGlobe, globeInfo) => {
   //   let x = posOnGlobe.x
@@ -172,9 +173,10 @@ export const MouseHandler = () => {
     let leftMouseUp = mouseState.leftMouseUp
     let leftMouseDown = mouseState.leftMouseDown
     let timeDiffMs = leftMouseUp.timeMs - leftMouseDown.timeMs
-    let xDiff = Math.abs(leftMouseUp.pos.x - leftMouseDown.pos.x)
-    let yDiff = Math.abs(leftMouseUp.pos.y - leftMouseDown.pos.y)
-    let clicked = timeDiffMs < maxClickTimeMs && xDiff < maxClickCursorMovementPx && yDiff < maxClickCursorMovementPx
+    // Positions run from -1 to 1 across the canvas.
+    let xDiffPx = Math.abs(leftMouseUp.pos.x - leftMouseDown.pos.x) * canvasSize.width / 2
+    let yDiffPx = Math.abs(leftMouseUp.pos.y - leftMouseDown.pos.y) * canvasSize.height / 2
+    let clicked = timeDiffMs < maxClickTimeMs && xDiffPx <= maxClickCursorMovementPx && yDiffPx <= maxClickCursorMovementPx
     if (clicked) {
       let clickedGlobe = (mouseState.cursorRaycasting.globeIndex == 0)
 
