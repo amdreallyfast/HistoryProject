@@ -36,7 +36,8 @@ export function DisplayEventSources() {
   return (
     <div ref={sectionsRef} className="flex flex-col gap-[18px]">
       <div data-testid="supported-by" className="flex flex-col gap-2">
-        <h3 className="section-heading">{isSource ? "Supported by" : "Why trust this?"}</h3>
+        <h3 className="section-heading">Supported by</h3>
+        {!isSource && support.length > 0 && <span className="text-xs text-ink-faint">Why trust this? Open a source to check it.</span>}
         {support.map((c) => <SupportingSource key={`${eventId} ${c.sourceEventId}`} eventId={eventId} citation={c} openEvent={openEvent} />)}
         {support.length + sources.length === 0 && (
           <span className="text-xs text-ink-faint">{isSource && isbn ? "ISBN publishing record" : "None yet"}</span>

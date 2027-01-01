@@ -110,7 +110,7 @@ A source is an event that is the creation of a source, and other events cite it 
 - **Links can't break.** There is no foreign key, since revisions share an `EventId`, so `Validation/Citations.cs` checks instead: a cited event must be a source, an event that others cite can't stop being one, and `Delete` refuses (409) an event that any revision of another event cites.
 - **Support never goes in a circle** (claudePlans/18). `Create` refuses a "supported by" link to a source that the event itself supports, directly or through others, and names the path. The editor says the same while you edit (`supportCircle.js`, same wording as `Citations.cs`) and offers "Move it to Draws on". Only links on newest revisions count. Two submits at the same moment could still make a circle, so everything that follows the links stops at a source it has already visited.
 - **Dates are checked by link.** A supporting source can't be older than what it supports. A work can't draw on one written after it.
-- **"Why trust this?"** (`SupportingSource.jsx`) is an ordinary event's list of sources. Each opens to show what supports it, one level at a time, down to an ISBN or a place to check. It loads `GetSupport` when first opened. A source event shows "Supported by" and "Draws on" instead.
+- **"Supported by"** (`SupportingSource.jsx`) is the one name for what backs an event: on its page, in its editor, on source pages and on the timeline's lines. An ordinary event's page adds "Why trust this?" as a hint under the heading; until 2027-01 that was the heading. Each opens to show what supports it, one level at a time, down to an ISBN or a place to check. It loads `GetSupport` when first opened. A source event also shows "Draws on".
 - **Order.** In the editor a source you add goes on top of its list, next to the button. Everywhere else sources are sorted by title (`sortByTitle.js`), so the stored `OrderIndex` only keeps the editor's order.
 - **"Supports" and "Used by"** (`DisplayCiting.jsx`) are the other side of the two links, on a source's page: the events it supports, and the works that drew on it. They are worked out on read from the newest revisions (`GetCiting`), never stored, and hidden while empty. Adding one kind of link never adds the other: that a work studied a source doesn't make it evidence for that source's date (user decision 2027-01-01).
 - **Duplicate ISBNs** are pointed out in the editor but allowed.
@@ -191,7 +191,7 @@ DetailsSection/
     DisplayEventSummary.jsx — Summary text
     DisplayEventSources.jsx — Cited sources; clicking one opens it
     DisplayEventSource.jsx  — A source typed in before citations
-    SupportingSource.jsx    — One step of "Why trust this?", opens to what supports it
+    SupportingSource.jsx    — One step of "Supported by", opens to what supports it
     DisplayCiting.jsx       — "Supports" and "Used by" of a source
     EventLink.jsx           — One line of a list of events
     CheckIt.jsx             — "Check it yourself": ISBN and place to check
@@ -211,7 +211,7 @@ DetailsSection/
     DiscardPrompt.jsx       — "Discard your changes?"
     EditEventRegion.jsx     — Region boundary management
     EditEventSummary.jsx    — Summary textarea
-    EditEventSources.jsx    — "Sources", or "Supported by" and "Draws on" of a source
+    EditEventSources.jsx    — "Supported by", and "Draws on" of a source
     SourceSearch.jsx        — Finds a source event to cite
     EditCitation.jsx        — One cited source: "where in source", remove
     detailRestrictions.jsx  — Validation rules
@@ -461,7 +461,7 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 - `date-format.spec.ts` — months and days show two digits once the field is left, years don't change, an invalid value stays as typed, and the placeholders fit their boxes.
 - `exact-date.spec.ts` (mocks `GetFirst100` per-test with tailored events; `POST Create` for the submit case) — event time opens in range mode when `begin != end` and exact mode when `begin == end`; display renders the exact date plainly (no "(exact)" suffix); checking "Exact date" and entering a year-only date posts `LB == UB` with null month/day (proves the begin==end proxy *and* that partial dates still submit). Extra `data-testid`s: `event-exact-date-checkbox`, `event-latest-subsection`.
 - `cite-sources.spec.ts` (mocks through `fixtures/sources.ts`): searching, citing and opening a source; linking one that was typed in before; the duplicate ISBN notice. `drafts.spec.ts` covers entering a missing source and returning to the draft.
-- `source-support.spec.ts`: "Why trust this?" down to an ISBN or link; the two lists of a source and their date rule; a refused circle moved to "Draws on"; "Supports" and "Used by".
+- `source-support.spec.ts`: "Supported by" down to an ISBN or link; the two lists of a source and their date rule; a refused circle moved to "Draws on"; "Supports" and "Used by".
 - `revision-history.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**`) — selecting an event renders the revision history as a 2-column table: `Rev N — author` on the left and the UTC submittal time (`formatRevisionDate`, e.g. `2026-06-28 14:30 UTC`) on the right. `data-testid`s: `revision-row`, `revision-date`.
 - `edit-submit-selection.spec.ts` (mocks `GetFirst100`, `GetAllRevisions`, and `POST Create`) — a successful submit shows the pending overlay (`submit-overlay`) while a delayed Create is in flight, then closes the panel and makes the event the active selection (details panel shows the new title, `display-event-image` visible, `search-result-item` highlighted); a failed Create (500) keeps the edit panel open with an inline `submit-error` (containing the backend reason), clears the overlay, and commits nothing (search list still 1 — no phantom). (New-event creation needs a globe click to place the pin; when written, it can now aim with `window.__globeTest.latLongClientXY` — see "3D canvas interactions" below. Until then: manual verification + the `selectEvent` unit test.)
 - `globe-drag-camera-lock.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**` with its own event, see below) — in edit mode, dragging a pin or the region moves it while the camera stays still (`CameraDragLock`), including with focus elsewhere first; dragging empty globe still rotates, and keeps rotating after a pin drag (lock released); display-mode drags rotate (lock is edit-only); pressing the instant the cursor reaches/leaves the region grabs what's actually under it (press-time raycast, `cursorRaycast.js`); clicking an event on the globe selects it and clicking empty globe deselects.
@@ -542,7 +542,7 @@ Rather than toggling visibility/editability within single components, the projec
 ### Link Lines Between Loaded Events (2027-01)
 Lines join loaded events that share a tag (in time order), support each other, or draw on each other (`claudePlans/19.LinkLines.md`). The frontend works them out from data the events already carry, in `AppState/eventLinks.js`; `selectLinkView` in `stateSliceLinks` is the one place that says which lines exist and which are lit, so the timeline and the globe can't disagree. A selected line wins over the selected event, and stays lit while the user steps between events on it. A tag on more than half of the loaded events, and `source`, get a line only when selected: they join nearly everything.
 
-The details panel marks what belongs to a selected line, in its color: the tag, or the cards under "Why trust this?" / "Supported by", "Draws on", "Supports" and "Used by". It marks only sources that are loaded, because only those have a line, and nothing while just an event is selected.
+The details panel marks what belongs to a selected line, in its color: the tag, or the cards under "Supported by", "Draws on", "Supports" and "Used by". It marks only sources that are loaded, because only those have a line, and nothing while just an event is selected.
 
 The timeline folds long stretches (`buildTimeScale`): evenly spaced years squeeze a whole life into a few pixels once a modern book is loaded. Its year labels are therefore not evenly spaced, and folded gaps are marked `//`.
 

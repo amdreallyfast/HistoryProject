@@ -28,7 +28,7 @@ async function open(page: Page, event: object, supportedBy: Record<string, strin
   return () => posted
 }
 
-test('"Why trust this?" opens step by step, down to what anyone can check', async ({ page }) => {
+test('"Supported by" opens step by step, down to what anyone can check', async ({ page }) => {
   await open(page, {
     ...fixtureEvents[0], EventIsCreationOfSource: false, SourceRecord: null,
     Citations: [
@@ -37,7 +37,7 @@ test('"Why trust this?" opens step by step, down to what anyone can check', asyn
     ],
   }, { saturnalia: ['study'] })
   const section = page.getByTestId('supported-by')
-  await expect(section.getByRole('heading')).toHaveText('Why trust this?')
+  await expect(section.getByRole('heading')).toHaveText('Supported by')
   await expect(page.getByTestId('draws-on')).toHaveCount(0)
 
   const steps = section.getByTestId('cited-source')
