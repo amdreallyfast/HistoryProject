@@ -33,7 +33,7 @@ namespace WebAPI.LiveE2ETests
 
             // The permanent E2E events are present and deserialized into the real Event model —
             // proving the live JSON shape still matches what the model (and frontend mapper) expect.
-            foreach (var (eventId, _) in E2ESupport.PermanentEvents)
+            foreach (var (eventId, _) in E2ESupport.PermanentEvents.Append(E2ESupport.PermanentSource))
             {
                 var match = events.SingleOrDefault(e => e.EventId == eventId);
                 Assert.IsNotNull(match, $"permanent E2E event {eventId} missing from GetFirst100");
@@ -65,7 +65,10 @@ namespace WebAPI.LiveE2ETests
 
             var after = await E2ESupport.GetAllRevisionsAsync(eventId);
             Assert.AreEqual(before.Count + 1, after.Count, "a new revision should have been persisted");
-            Assert.IsTrue(after.Any(e => e.Revision == nextRevision), "the new revision should be present");
+            var added = after.SingleOrDefault(e => e.Revision == nextRevision);
+            Assert.IsNotNull(added, "the new revision should be present");
+            Assert.AreEqual(E2ESupport.PermanentSource.Title, added!.Citations?.SingleOrDefault()?.Source?.Title,
+                "the cited source should come back with the event");
         }
 
         // An event with no image (EventImage null, claudePlans/9) must get past [ApiController]

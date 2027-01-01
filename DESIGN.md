@@ -42,11 +42,11 @@ Glass panels floating over a full-window globe (2026-12, claudePlans/13; mock-up
 |---------|-----------|---------|
 | Behind everything | `GlobeSection/GlobeSectionMain` | 3D globe with pins, regions, raycasting; centered on the free middle cell by `ViewOffset` (camera `setViewOffset`), so it sits between the panels |
 | Left panel | `SearchSection/SearchSectionMain` | Search form (fixed) and results list (scrolls): 10 random events, each with its color swatch and years |
-| Upper right corner | `Account/AccountToolbar` | "Sign in", or the signed-in name. At 40% opacity with no background until hovered or focused, then solid with the account menu, which hangs over the details panel. The account windows (`AccountDialog`) open in the same corner |
+| Upper right corner | `Account/AccountToolbar` | "Sign in", or the signed-in name. At 40% opacity with no background until hovered or focused, then solid with the account menu, which hangs over the details panel. Hovering opens the menu until half a second after the cursor leaves; a click on the bar keeps it open until a click elsewhere, Esc, or the bar again. While open, an invisible 20px margin counts as the menu and takes clicks. The account windows (`AccountDialog`) open in the same corner |
 | Right panel, below the account bar | `DetailsSection/DetailsMain` | Event details — switches between Display and Edit modes; Display mode includes a revision browsing table |
 | Bottom panel | `Timeline/Timeline` | Loaded events as colored blocks on a time axis; overlapping events in separate rows; grows up to 25vh, then scrolls; clicking a block selects the event |
 
-**Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.35) opacity, `--glass-focus` (0.6) while hovered or focused (`:focus-within`), `backdrop-filter: blur(var(--glass-blur))` (3px), faint 1px border. Started at 0.55 / 0.82 / 14px; the user found that blur smeared stars into big faint blobs and asked for more transparency and less blur (2026-12-19). See Styling Conventions.
+**Panel look (`.glass` in `index.css`):** dark tint at `--glass-rest` (0.35) opacity, `--glass-focus` (0.6) while hovered or focused (`:focus-within`), `--glass-editing` (0.88) on the details panel for as long as an event is being edited (user request 2026-12-31), `backdrop-filter: blur(var(--glass-blur))` (3px), faint 1px border. Started at 0.55 / 0.82 / 14px; the user found that blur smeared stars into big faint blobs and asked for more transparency and less blur (2026-12-19). See Styling Conventions.
 
 ---
 
@@ -64,20 +64,24 @@ An event represents something that happened at a place and time. Events support 
 | title | string | yes | |
 | summary | string | no | |
 | eventIsCreationOfSource | bool | no | If true, this event IS the creation of a source document |
+| isbn | string | source events | Stored without spaces or hyphens; the frontend shows it with its official dashes (`formatIsbn`). Required on a source event unless `noIsbnAvailable` |
+| noIsbnAvailable | bool | no | "No ISBN available" was checked. Tells a source that has none apart from one whose ISBN was never entered |
+| sourceAuthors | array | no | Who wrote the source, in order (not `revisionAuthor`). Source events only |
 | eventTime | object | yes | `{ earliestYear, earliestMonth, earliestDay, latestYear, latestMonth, latestDay }` |
 | primaryLocation | object | yes | `{ lat, long }` — the pin on the globe. Every event has one; `Create`/`Update` return 422 without it (2026-12) |
 | regionBoundaries | array | no | Array of `{ lat, long }` defining the event's geographic region. Empty = a precise point event; otherwise at least 3 points (2026-12) |
-| sources | array | conditional | Required for non-source-creation events |
+| citations | array | conditional | The source events this one relies on. At least one, except on a source event |
+| sources | array | no | Sources typed in before citations existed. Read-only |
 | tags | array | no | Strings for categorization |
 | eventImage | object | no | Image binary data |
 
 ### Event Time
 
-Both events and sources use the same time representation: an **earliest possible** and **latest possible** date. Each bound has year (required), month (optional), and day (optional). When earliest equals latest, the time is exact.
+Every event, sources included, uses the same time representation: an **earliest possible** and **latest possible** date. Each bound has year (required), month (optional), and day (optional). When earliest equals latest, the time is exact.
 
 **Comparing partial dates.** A bound with a missing month or day is a span, so comparisons read it as widely as possible: an *earliest* bound as the start of its period (missing month → 1, day → 1), a *latest* bound as the end (month → 12, day → 31). A check only fails when every reading of the dates is impossible. One implementation per tier, `npmfrontend/src/dates/partialDate.js` and `WebAPI/Validation/PartialDate.cs`, both checked against the same cases in `npmfrontend/tests/fixtures/partialDateContract.json`. Day 31 for every month is a simplification; real month lengths belong to the `JulianCalendar` item.
 
-**A source can't predate its event.** For every source, the event's earliest date must be on or before the source's latest date. Otherwise the editor shows an error on that source and blocks Submit, and `Create` returns 422. Overlapping ranges are allowed on purpose (they are planned to raise an "uncertain" flag, a separate design item), and so is an event that ends before its source begins. Stored revisions aren't re-checked; editing one that breaks the rule shows the error until the dates are fixed. Plan: `claudePlans/10.SourceBeforeEventValidation.md`.
+**A source can't predate its event.** For every source, the event's earliest date must be on or before the source's latest date. Otherwise the editor shows an error on that source and blocks Submit, and `Create` returns 422. Overlapping ranges are allowed on purpose (they are planned to raise an "uncertain" flag, a separate design item), and so is an event that ends before its source begins. Stored revisions aren't re-checked; editing one that breaks the rule shows the error until the dates are fixed. The rule doesn't apply to an event that is itself a source, because an edition cites its older original. Plan: `claudePlans/10.SourceBeforeEventValidation.md`.
 
 ```
 eventTime: {
@@ -88,25 +92,41 @@ eventTime: {
 
 Negative years represent BCE. This structure supports uncertainty ("sometime between 500 and 600 CE") and precision ("March 15, 44 BCE, exact").
 
-An **"Exact date" checkbox** (in both the event time and source publication editors) toggles a single-date entry. It has no dedicated column: while checked, the editor mirrors the earliest bound into the latest bound (`EditEventTime.jsx` / `EditSourcePublicationTimeRange.jsx`), so an exact date persists as `earliest == latest` (which `convertTimeRangeToString.jsx` renders as a single plain date rather than a range). On load, an event/source whose bounds are equal (with a year present) opens in exact mode; a blank new event opens in range mode. Required fields are unchanged — year only, with unknown month/day, still submits in either mode. See `isExactDate` in `detailRestrictions.jsx`.
+An **"Exact date" checkbox** toggles a single-date entry. It has no dedicated column: while checked, the editor mirrors the earliest bound into the latest bound (`EditDateRange.jsx`), so an exact date persists as `earliest == latest` (which `convertTimeRangeToString.jsx` renders as a single plain date rather than a range). On load, an event whose bounds are equal (with a year present) opens in exact mode; a blank new event opens in range mode. Required fields are unchanged — year only, with unknown month/day, still submits in either mode. See `isExactDate` in `detailRestrictions.jsx`.
 
-### Event Source
+### Citations
+
+A source is an event that is the creation of a source, and other events cite it (`claudePlans/17.SourcesAsEvents.md`). A citation (`EventCitation`) belongs to one revision of the citing event:
 
 | Field | Type | Required | Notes |
 |-------|------|----------|-------|
-| title | string | yes | |
-| isbn | string | no | |
-| whereInSource | string | no | Location within the source (page, chapter, etc.) |
-| authors | array | no | Array of `{ authorName }` |
-| publicationTime | object | no | Same structure as eventTime |
+| sourceEventId | guid | yes | The source's `EventId`, not one revision, so a correction to the source shows everywhere |
+| sourceRevision | int | yes | The source's newest revision when it was first cited: what the author relied on. Set by the server and carried from revision to revision |
+| where | string | no | Location within the source (page, chapter, etc.) |
+| source | object | read only | The source's newest title, authors, ISBN and dates, added on every read |
 
-### Event Types (Design Intent)
+- **Search is the only way in.** `SearchSources` matches every word against titles and authors, or an ISBN in either length. When a source isn't there, "Not listed? Enter a new source" saves the event as the draft and opens a new source event; after submitting it, "Return to draft" adds it.
+- **Links can't break.** There is no foreign key, since revisions share an `EventId`, so `Validation/Citations.cs` checks instead: a cited event must be a source, an event that others cite can't stop being one, and `Delete` refuses (409) an event that any revision of another event cites.
+- **Duplicate ISBNs** are pointed out in the editor but allowed.
+- **Typed-in sources** (`EventSource`) from before are kept with their revisions and shown as "Not linked to a source event". `Create` accepts no new ones. The editor offers to find each one; those not found are not in the new revision.
 
-Two categories of events are envisioned:
-- **RecordsCreated**: The event IS the creation of a source document. Requires no external source.
-- **EverythingElse**: Requires at least one source linking to a RecordsCreated event.
+### Event Types
 
-`EditEventType.jsx` exists with a checkbox for this, but the full workflow (requiring sources, inline source creation) is not yet built.
+- **Creation of a source** (`eventIsCreationOfSource`): needs no source of its own, but may cite others. Has an ISBN, or "No ISBN available", and authors.
+- **Everything else**: requires at least one citation.
+
+**ISBN check:** 13 digits starting 978 or 979, or 10 characters, with a correct check digit. One implementation per tier, `npmfrontend/src/isbn/isbn.js` and `WebAPI/Validation/Isbn.cs`, both checked against `npmfrontend/tests/fixtures/isbnContract.json`. `Create` drops all three source fields from an event that isn't a source, and "No ISBN available" wins over an ISBN sent with it. The editor hides a typed ISBN while the box is checked, and brings it back if it is unchecked.
+
+### Drafts
+
+An unfinished event can be saved, valid or not, and resumed later (`claudePlans/17.SourcesAsEvents.md`). One per account, enforced by using the account's id as the primary key of `EventDraft`. Drafts are separate from `Events`, so they never show up in searches and no event rules apply.
+
+- **Private:** `DraftController` (`api/Draft`: get, `Content`, save, discard) only ever works on the signed-in account's draft.
+- **Never overwritten silently:** each save gets a new `Version`. A save names the version it may replace; otherwise the backend answers 409 with the existing draft, and the editor asks.
+- **Content** is the editor's state as JSON, written and read only by `Edit/draftContent.js`. New fields need a default for older drafts. A newly chosen image is stored next to it; an unchanged one is only referred to.
+- **Ends** on submit or discard, not on resume. Leaving the editor asks only about edits that aren't in the draft (`hasUnsavedEdits`).
+- **Edits of an existing event:** resuming says if the event got a newer revision after the draft was saved.
+- **UI:** "Save draft" in the editor and in the discard prompt; a "Resume draft" card (`DraftCard.jsx`) in the empty details panel. The card is a first experiment.
 
 ### Revision Tracking
 
@@ -127,8 +147,6 @@ For the backend (future):
 | `stateSliceEvent` | `eventReducer` | All events collection + selected event tracking |
 | `stateSliceSelectedEvent` | `selectedEventReducer` | Full data of the currently selected event (feeds Display components) |
 | `stateSliceEditEvent` | `editEventReducer` | Event data being edited (feeds Edit components) |
-| `stateSliceEditSources` | `editSourcesReducer` | Source editing state (keyed by UUID) |
-| `stateSliceEditSourceAuthors` | `editSourceAuthorsReducer` | Author editing state |
 | `stateSliceMouseInfo` | `mouseInfoReducer` | Mouse position, raycasting intersections, hover states |
 
 Key design: Edit and Display use **separate Redux slices**. Editing copies data from the selected event into the edit slice. On submit, a new revision is appended to `allEvents`.
@@ -139,7 +157,7 @@ Key design: Edit and Display use **separate Redux slices**. Editing copies data 
 - **`DisplayEvent`**: Read-only view of the selected event, with an "Edit" button. Shows the latest revision by default. Prior revisions are accessible via a clickable table of entries — selecting one updates both the details panel and the globe to reflect that revision. (A visual "stack of cards" redesign is a planned future enhancement.)
 - **`EditEvent`**: Full edit interface with sub-components for each field group
 
-The app starts in display mode (`editModeOn: false`). Entering edit mode copies the selected event into the edit slices. Canceling discards changes. Submitting creates a new revision.
+The app starts in display mode (`editModeOn: false`). Entering edit mode copies the selected event into the edit slice. Canceling discards changes. Submitting creates a new revision.
 
 **Leaving the panel** (claudePlans/14): an X in the fixed top bar (`PanelHeader`) deselects the event in display mode and leaves the editor in edit mode, like Cancel. If there are unsaved changes, `DiscardPrompt` asks in the page (never the browser's `confirm()`); without changes nothing asks. The X, Cancel, and clicking another event in the list or timeline all use it: `requestExit({ eventId? })` sets `pendingExit` in the edit slice, and Discard ends edit mode and goes on to that event through `pendingGlobeEventSelection`.
 
@@ -156,6 +174,7 @@ The app starts in display mode (`editModeOn: false`). Entering edit mode copies 
 ```
 DetailsSection/
   DetailsMain.jsx           — Mode switch (Display vs Edit)
+  ReturnToDraft.jsx         — After entering a source for a draft: back to the draft
   Display/
     DisplayEvent.jsx        — Container for all display sub-components
     DisplayEventHeader.jsx  — Title + tags (read-only)
@@ -164,14 +183,16 @@ DetailsSection/
     DisplayEventTime.jsx    — Formatted time range
     DisplayEventRegion.jsx  — Location coordinates
     DisplayEventSummary.jsx — Summary text
-    DisplayEventSources.jsx — Sources list container
-    DisplayEventSource.jsx  — Individual source
+    DisplayEventSources.jsx — Cited sources; clicking one opens it
+    DisplayEventSource.jsx  — A source typed in before citations
     DisplaySourceAuthor.jsx
     DisplaySourcePublicationTimeRange.jsx
   Edit/
     EditEvent.jsx           — Container + Submit/Cancel
     EditEventHeader.jsx     — Title + tags editing
     EditEventType.jsx       — Source creation checkbox
+    draftContent.js, useDraft.js — Saving and resuming a draft
+    EditSourceFields.jsx    — ISBN and authors of a source event
     EditEventImage.jsx      — Image upload, Delete button on the preview
     EditEventTime.jsx       — Event's date range (uses EditDateRange)
     EditDateRange.jsx       — Shared date range editor with the "Exact date" toggle
@@ -181,9 +202,8 @@ DetailsSection/
     EditEventRegion.jsx     — Region boundary management
     EditEventSummary.jsx    — Summary textarea
     EditEventSources.jsx    — Sources list management
-    EditSource.jsx          — Individual source editing
-    EditSourceAuthor.jsx
-    EditSourcePublicationTimeRange.jsx
+    SourceSearch.jsx        — Finds a source event to cite
+    EditCitation.jsx        — One cited source: "where in source", remove
     detailRestrictions.jsx  — Validation rules
   convertTimeRangeToString.jsx — Time formatting utilities
   RoundFloat.jsx
@@ -285,6 +305,7 @@ Controller: `HistoricalEventController` at `api/HistoricalEvent/`
 | `GetAllRevisions/{eventId}` | GET | Full revision history |
 | `GetSpecificRevision/{eventId}/{revision}` | GET | Specific revision (filters on `EventId`; filtered on the `Id` PK until 2026-10 and could not work as documented) |
 | `GetFirst100` | GET | First 100 events (latest revision each; image Id stubs, no bytes). No longer called by the UI; kept for live-E2E |
+| `SearchSources?text=` | GET | Up to 20 source events (newest revisions) by title, author or ISBN, sorted by title |
 | `GetRandom/{count}` | GET | `count` random events (clamped 1..50), same contract as `GetFirst100`. Picks Ids first, then loads them: a random `ORDER BY` can't be used with split queries |
 | `GetEventOfTheDay` | GET | Random/featured event |
 | `Create` | POST | New event or new revision; server assigns Revision/Id/timestamp |
@@ -293,8 +314,9 @@ Controller: `HistoricalEventController` at `api/HistoricalEvent/`
 
 ### Input Validation — the client is untrusted (2026-10)
 
-`Validation/EventValidation.cs` is the single entry point; `Create` and `Update` each make one
-`EventValidation.Validate(e)` call and turn a non-null result into a **422 whose body is the
+`Validation/EventValidation.cs` holds every rule that needs only the event itself, and
+`Validation/Citations.cs` those that need the database (the cited sources). `Create` runs both and
+`Update` the first. Each turns a non-null result into a **422 whose body is the
 reason** (the string is shown to the user, so messages name the offending field, boundary point,
 or source). Covers: Title/Summary present, primary location present, region empty or 3+ points, image bytes (PNG/JPEG
 signature + 5 MB cap), coordinate ranges and finiteness, list caps, region winding, and calendar
@@ -353,7 +375,7 @@ sign (shortest arcs go the other way round and it encloses the complement) — c
 circle are sampling-dependent and are excluded from the contract fixture.
 
 **Dates** are checked per field (month 1-12, day 1-31, hour 0-23, minute 0-59, earliest date not
-after latest, compared as partial dates), on the event and every source publication range, plus the
+after latest, compared as partial dates), on the event, plus the
 "source can't predate its event" rule (see "Event Time"). Null means unspecified and is
 allowed — partial dates are first-class. Equal bounds are allowed, since that is how the editor
 records an exact date. Per-month validity (Feb 30) is **deliberately excluded**: it depends on the
@@ -373,13 +395,13 @@ wrapper with 400. Worse, EF made every `.Include(x => x.EventImage)` an **INNER 
 stored without an image row disappeared from every read. "No image" therefore had to be stored as
 an empty-bytes row. Migration `OptionalEventImage` made the column nullable, unlinked events from
 those empty rows, and deleted the rows. The image→event FK changed from Cascade to no action, so
-deleting an image row can never delete events (`Delete` removes the events itself). `Tags` and
-`Sources` stay `[Required]`: they are collections, which never cause INNER JOINs, so the only
-effect is that a client sends `[]` for "none", never `null`. Plan: `claudePlans/9.OptionalEventImage.md`.
+deleting an image row can never delete events (`Delete` removes the events itself). `Tags` stays
+`[Required]`: it is a collection, which never causes INNER JOINs, so the only effect is that a
+client sends `[]` for "none", never `null`. Plan: `claudePlans/9.OptionalEventImage.md`.
 
 ### Data Model (Entity Framework)
 
-`Event` entity with eager-loaded related entities: Tags, EventImage, SpecificLocation (EventLocation), Region (array of EventLocation), Sources (with Authors).
+`Event` entity with eager-loaded related entities: Tags, EventImage, SpecificLocation (EventLocation), Region (array of EventLocation), Citations (each with its source as it is now), and typed-in Sources (with Authors).
 
 The backend model has `Id` (database PK), `EventId` (shared across revisions), `Revision`, plus all the event fields. Time fields are flattened onto the entity (LB/UB Year/Month/Day/Hour/Min).
 
@@ -420,7 +442,8 @@ Two frontend layers: **Vitest** unit tests (pure logic) and **Playwright** UI E2
 - `search.spec.ts` (mocks `GET **/api/HistoricalEvent/GetFirst100` in `beforeEach`) — search form visible on load; clicking Search renders result items; empty search still loads results without crashing; a result shows the fixture title; clicking a result populates the details panel.
 - `image-upload.spec.ts` (mocks `GetFirst100`, and `POST Create` for the submit case) — a valid PNG/JPEG upload previews with no error; a real SVG and HTML-disguised-as-`.png` are rejected with an inline error; submitting a valid image posts non-empty `ImageBinary` (stripped base64) and preserves `EventIsCreationOfSource`. Extra `data-testid`s: `edit-event-button`, `image-upload-input`, `edit-image-preview`, `image-upload-error`, `submit-event-button`, `display-event-image`.
 - `lazy-search-image.spec.ts` (mocks `GetFirst100`, `GetAllRevisions/**`, `GetImage/**`, `POST Create`) — searching downloads no images; selecting a result downloads only its image, once, rebuilt into a `data:image/png` URL; editing previews it and, left unchanged, submits `ExistingImageId` with no `EventImage`. The shared fixture `tests/fixtures/events.json` carries only the image Id, like the real backend; tests that show it serve `tests/fixtures/fixtureImage.ts`'s bytes from a mocked `GetImage`.
-- `exact-date.spec.ts` (mocks `GetFirst100` per-test with tailored events; `POST Create` for the submit case) — event time opens in range mode when `begin != end` and exact mode when `begin == end`; display renders the exact date plainly (no "(exact)" suffix); checking "Exact date" and entering a year-only date posts `LB == UB` with null month/day (proves the begin==end proxy *and* that partial dates still submit); the source publication editor opens exact when `begin == end`. Extra `data-testid`s: `event-exact-date-checkbox`, `event-latest-subsection`, `source-exact-date-checkbox`, `source-latest-subsection`.
+- `exact-date.spec.ts` (mocks `GetFirst100` per-test with tailored events; `POST Create` for the submit case) — event time opens in range mode when `begin != end` and exact mode when `begin == end`; display renders the exact date plainly (no "(exact)" suffix); checking "Exact date" and entering a year-only date posts `LB == UB` with null month/day (proves the begin==end proxy *and* that partial dates still submit). Extra `data-testid`s: `event-exact-date-checkbox`, `event-latest-subsection`.
+- `cite-sources.spec.ts` (mocks through `fixtures/sources.ts`): searching, citing and opening a source; linking one that was typed in before; the duplicate ISBN notice. `drafts.spec.ts` covers entering a missing source and returning to the draft.
 - `revision-history.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**`) — selecting an event renders the revision history as a 2-column table: `Rev N — author` on the left and the UTC submittal time (`formatRevisionDate`, e.g. `2026-06-28 14:30 UTC`) on the right. `data-testid`s: `revision-row`, `revision-date`.
 - `edit-submit-selection.spec.ts` (mocks `GetFirst100`, `GetAllRevisions`, and `POST Create`) — a successful submit shows the pending overlay (`submit-overlay`) while a delayed Create is in flight, then closes the panel and makes the event the active selection (details panel shows the new title, `display-event-image` visible, `search-result-item` highlighted); a failed Create (500) keeps the edit panel open with an inline `submit-error` (containing the backend reason), clears the overlay, and commits nothing (search list still 1 — no phantom). (New-event creation needs a globe click to place the pin; when written, it can now aim with `window.__globeTest.latLongClientXY` — see "3D canvas interactions" below. Until then: manual verification + the `selectEvent` unit test.)
 - `globe-drag-camera-lock.spec.ts` (mocks `GetFirst100` + `GetAllRevisions/**` with its own event, see below) — in edit mode, dragging a pin or the region moves it while the camera stays still (`CameraDragLock`), including with focus elsewhere first; dragging empty globe still rotates, and keeps rotating after a pin drag (lock released); display-mode drags rotate (lock is edit-only); pressing the instant the cursor reaches/leaves the region grabs what's actually under it (press-time raycast, `cursorRaycast.js`); clicking an event on the globe selects it and clicking empty globe deselects.
@@ -486,7 +509,7 @@ On **success** it does an authoritative confirm-and-refresh rather than trusting
 On a successful submit, `EditEvent.onSubmitClick` makes the just-submitted event the active selection (`AppState/selectEvent.js`: `setSelectedEvent` + `selectedEventStateActions.load` with lat/long→sphere-point conversion). Previously selection was left to a re-sync `useEffect` in `SearchSectionMain` that only re-points an *already-selected* event — so a brand-new event (never `setSelectedEvent`'d, placed via the globe) was appended to `allEvents` but never selected, leaving the details panel blank/stale. (Originally this ran independent of the network as part of an optimistic append; it now runs in the success branch of the confirm-before-commit flow above.) The convert+select block was duplicated in three places (`SearchSectionMain.onEventClicked`, its re-sync effect, `RevisionStack.onRevisionClick`); all now route through the shared `selectEvent` helper so they can't drift.
 
 ### Exact Date via begin==end Proxy (2026-06)
-The "Exact date" mode (event time and source publication) stores a single point in time as `earliest == latest` rather than adding a boolean column. This is unambiguous — a range whose bounds are equal *is* a single point — and lossless: such an event reloads into exact-mode UI, and unchecking the box reveals both (equal) bounds to widen. The editors keep the bounds equal by mirroring earliest→latest in Redux on every keystroke while exact mode is on, so the existing mapper/backend persist `LB == UB` with no changes (no migration). Equal bounds display as a single plain date (an earlier "(exact)" suffix was dropped per user preference — the date is shown as provided). Considered and rejected: a dedicated boolean column (extra schema + migration for information already derivable from the bounds).
+The "Exact date" mode stores a single point in time as `earliest == latest` rather than adding a boolean column. This is unambiguous — a range whose bounds are equal *is* a single point — and lossless: such an event reloads into exact-mode UI, and unchecking the box reveals both (equal) bounds to widen. The editors keep the bounds equal by mirroring earliest→latest in Redux on every keystroke while exact mode is on, so the existing mapper/backend persist `LB == UB` with no changes (no migration). Equal bounds display as a single plain date (an earlier "(exact)" suffix was dropped per user preference — the date is shown as provided). Considered and rejected: a dedicated boolean column (extra schema + migration for information already derivable from the bounds).
 
 ### "POI" to "Event" Rename (2026-02)
 The domain term "event" replaced the UI term "POI" (Point of Interest) throughout the codebase. Users think about historical events, not abstract points of interest. All state slices, components, and variables were renamed.
@@ -506,9 +529,6 @@ Revisions are still logical full snapshots, but an **unchanged image is shared**
 - **Read (`GetAllRevisions`, and `GetFirst100` since 2026-12):** no image bytes at all; each revision has `EventImage { Id, ImageBinary: "" }`, or `EventImage: null` if it has no image. Images come from **`GetImage/{imageId}`** (raw bytes, `Cache-Control: public, max-age=31536000, immutable`, since image rows are never modified; 204 if the row holds no image). The frontend fetches by Id only when an image is shown (`api/useEventImageDataUrl.js`, React Query key `["eventImage", id]`, never stale), so revisions sharing an image download it once. `Create` returns the saved `EventImageId` (null for no image), and the editor caches a just-uploaded image under it so the new revision doesn't download it straight back. Search (`GetFirst100`) used to carry each result's image inline (up to 100 images on the first search, plus a data URL per event held in `allEvents`); since claudePlans/12 it sends the same `{ Id }` stubs, built by the shared `AttachImageIdStubs` helper, and an image is downloaded when its event is selected. `GetLatestRevision`/`GetSpecificRevision` still include bytes.
 - **Related:** all multi-`Include` reads use **split queries** (`Program.cs`), so collections no longer repeat the event row (and joined image bytes) per combination; queries with `Take`/`Skip` need an `OrderBy` for that. `Create` returns only `CreatedRevision { Id, EventId, Revision, RevisionDateTime, EventImageId }`, not the saved event. `RevisionStack` doesn't refetch on window focus (`staleTime` 60 s).
 - **Result (local, 4.5 MB image, 5 text-only edits):** submit 6 MB up + 6 MB down → ~1 KB; revision history 30.7 MB / 9.4 s → 8 KB / 10 ms, plus one 4.6 MB image download (raw, cacheable) when shown; stored 22.5 MB → 4.5 MB.
-
-### Edit State as Separate Redux Slices (ongoing)
-Edit state is split across `stateSliceEditEvent`, `stateSliceEditSources`, and `stateSliceEditSourceAuthors` because the reducer functions grew extensive. This works but creates complexity in the submit handler, which must gather state from multiple slices. See TODO.md for planned refactoring.
 
 ### Display Pins as Props-Driven Components (2026-02)
 Display pins and regions receive all data via props, with no Redux connection. This makes them lightweight and allows rendering many of them (one per search result) without performance concerns from Redux subscriptions.
@@ -590,14 +610,15 @@ One list of rules decides everything (2026-12, claudePlans/14): `Edit/editValida
 
 **Submit requires:**
 - Title, summary, at least one tag, a primary location
-- At least one source (user decision 2026-12-20; checked in the editor only, the backend accepts none)
-- Event and source dates: integer year for both bounds; month 1-12 and day 1-31 if given; latest not before earliest
-- Each source: a title, and a latest date not before the event's earliest date (claudePlans/10)
+- A source event: a valid ISBN, or "No ISBN available" checked (checked by the backend too)
+- At least one source, except on a source event (user decisions 2026-12-20 and 2026-12-31; checked by the backend too)
+- Dates: integer year for both bounds; month 1-12 and day 1-31 if given; latest not before earliest
+- Each source: a latest date not before the event's earliest date (claudePlans/10), unless the event is itself a source
 - A region that can be triangulated, if there is one (`regionValid`, published by `EditRegionMesh`)
 
 **Display:** red spreads outward from the field (`.field-invalid`, `aria-invalid`) to its source card (`.card-invalid`) to its section (`.edit-section-invalid`). A line above Submit counts the problems. In "Exact date" mode a problem counts once though both bounds hold it.
 
-The editor's inputs are controlled from Redux: no component keeps its own copy of a value or an error. Undo/redo will rely on this. `EditDateRange` is the date editor for both the event and its sources.
+The editor's inputs are controlled from Redux: no component keeps its own copy of a value or an error. Undo/redo will rely on this.
 
 ---
 

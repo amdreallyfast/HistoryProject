@@ -17,7 +17,7 @@ namespace WebAPI.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -273,6 +273,10 @@ namespace WebAPI.Migrations
                     b.Property<bool>("EventIsCreationOfSource")
                         .HasColumnType("bit");
 
+                    b.Property<string>("ISBN")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<int?>("LBDay")
                         .HasColumnType("int");
 
@@ -287,6 +291,9 @@ namespace WebAPI.Migrations
 
                     b.Property<int>("LBYear")
                         .HasColumnType("int");
+
+                    b.Property<bool>("NoIsbnAvailable")
+                        .HasColumnType("bit");
 
                     b.Property<int>("Revision")
                         .HasColumnType("int");
@@ -342,6 +349,70 @@ namespace WebAPI.Migrations
                         .IsUnique();
 
                     b.ToTable("Events");
+                });
+
+            modelBuilder.Entity("WebAPI.Models.EventCitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EventRevisionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SourceRevision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Where")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventRevisionId");
+
+                    b.HasIndex("SourceEventId");
+
+                    b.ToTable("Citations");
+                });
+
+            modelBuilder.Entity("WebAPI.Models.EventDraft", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BaseRevision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("ImageBinary")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<Guid>("Version")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("Drafts");
                 });
 
             modelBuilder.Entity("WebAPI.Models.EventImage", b =>
@@ -457,6 +528,30 @@ namespace WebAPI.Migrations
                     b.ToTable("SourceAuthors");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.EventSourceCreator", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EventRevisionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("OrderIndex")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventRevisionId");
+
+                    b.ToTable("SourceCreators");
+                });
+
             modelBuilder.Entity("WebAPI.Models.Tag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -559,6 +654,24 @@ namespace WebAPI.Migrations
                     b.Navigation("SpecificLocation");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.EventCitation", b =>
+                {
+                    b.HasOne("WebAPI.Models.Event", null)
+                        .WithMany("Citations")
+                        .HasForeignKey("EventRevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WebAPI.Models.EventDraft", b =>
+                {
+                    b.HasOne("WebAPI.Models.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("WebAPI.Models.EventDraft", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WebAPI.Models.EventLocation", b =>
                 {
                     b.HasOne("WebAPI.Models.Event", null)
@@ -580,9 +693,22 @@ namespace WebAPI.Migrations
                         .HasForeignKey("EventSourceId");
                 });
 
+            modelBuilder.Entity("WebAPI.Models.EventSourceCreator", b =>
+                {
+                    b.HasOne("WebAPI.Models.Event", null)
+                        .WithMany("SourceAuthors")
+                        .HasForeignKey("EventRevisionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("WebAPI.Models.Event", b =>
                 {
+                    b.Navigation("Citations");
+
                     b.Navigation("Region");
+
+                    b.Navigation("SourceAuthors");
 
                     b.Navigation("Sources");
                 });

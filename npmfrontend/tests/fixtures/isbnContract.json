@@ -1,0 +1,22 @@
+{
+  "comment": "Shared by the frontend (src/isbn/isbn.contract.test.js) and the backend (UnitTesting/SourceEventTests.cs), so the two ISBN checks can't drift (claudePlans/17).",
+  "cases": [
+    { "name": "13 digits", "isbn": "9780306406157", "valid": true, "normalized": "9780306406157" },
+    { "name": "13 digits with hyphens", "isbn": "978-0-306-40615-7", "valid": true, "normalized": "9780306406157" },
+    { "name": "13 digits with spaces around and between", "isbn": " 978 0 306 40615 7 ", "valid": true, "normalized": "9780306406157" },
+    { "name": "13 digits starting 979", "isbn": "979-10-90636-07-1", "valid": true, "normalized": "9791090636071" },
+    { "name": "10 digits", "isbn": "0-306-40615-2", "valid": true, "normalized": "0306406152" },
+    { "name": "10 characters ending in X", "isbn": "0-8044-2957-X", "valid": true, "normalized": "080442957X" },
+    { "name": "10 characters ending in lowercase x", "isbn": "080442957x", "valid": true, "normalized": "080442957X" },
+    { "name": "13 digits, wrong check digit", "isbn": "9780306406158", "valid": false },
+    { "name": "10 digits, wrong check digit", "isbn": "0306406153", "valid": false },
+    { "name": "two digits swapped", "isbn": "9780306406517", "valid": false },
+    { "name": "13 digits with a correct check digit, but another prefix", "isbn": "4006381333931", "valid": false },
+    { "name": "X anywhere but last", "isbn": "08044X9570", "valid": false },
+    { "name": "X at the end of 13", "isbn": "978030640615X", "valid": false },
+    { "name": "too short", "isbn": "978030640615", "valid": false },
+    { "name": "letters", "isbn": "not an isbn", "valid": false },
+    { "name": "digits from another script", "isbn": "٩٧٨٠٣٠٦٤٠٦١٥٧", "valid": false },
+    { "name": "empty", "isbn": "", "valid": false }
+  ]
+}

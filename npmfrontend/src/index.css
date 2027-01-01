@@ -15,6 +15,7 @@
 :root {
   --glass-rest: 0.35;
   --glass-focus: 0.6;
+  --glass-editing: 0.88;
   --glass-blur: 3px;
   --glass-tint: 13 18 32;
 }
@@ -55,6 +56,11 @@ input[type="checkbox"] {
     border-color: rgb(255 255 255 / 0.18);
   }
 
+  /* The details panel for as long as it is an editor, wherever the mouse is. */
+  .glass[data-editing="true"] {
+    background-color: rgb(var(--glass-tint) / var(--glass-editing));
+  }
+
   /* The account bar: only its text shows, faintly, until it is in use. Then solid, because its
      menu covers the details panel. */
   .account-toolbar {
@@ -67,6 +73,14 @@ input[type="checkbox"] {
   }
   .account-toolbar[data-open="true"] {
     box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
+  }
+  /* An invisible margin that still counts as the open menu, so overshooting "Sign out" doesn't
+     leave it. It takes clicks too: a near miss must not press something in the panel behind. */
+  .account-toolbar[data-open="true"]::before {
+    content: "";
+    position: absolute;
+    inset: -20px;
+    z-index: -1;
   }
   /* Nothing to hover with on a touch screen. */
   @media (hover: none) {

@@ -216,6 +216,82 @@ test('the account bar is faint until the cursor is on it, then solid with the me
   await expect(menu).toHaveCount(0)
 })
 
+// Positions relative to "Sign out", the last item: x at its middle, y this far below the menu's edge.
+const belowMenu = async (page: Page, distance: number) => {
+  const box = (await page.getByTestId('account-toolbar').boundingBox())!
+  return [box.x + box.width / 2, box.y + box.height + distance] as const
+}
+const CLOSE_DELAY = 500
+
+test('a hovered account menu forgives an overshoot, and closes after a moment away', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  const menu = page.getByTestId('account-menu')
+  await page.getByTestId('account-toolbar').hover()
+  await expect(menu).toBeVisible()
+
+  // The margin counts as the menu, for as long as the cursor is there.
+  await page.mouse.move(...await belowMenu(page, 15))
+  await page.waitForTimeout(CLOSE_DELAY * 2)
+  await expect(menu).toBeVisible()
+
+  // Further out and back again in time: still open, also after the delay has passed.
+  await page.mouse.move(...await belowMenu(page, 60))
+  await page.waitForTimeout(100)
+  expect(await menu.isVisible()).toBe(true)
+  await page.mouse.move(...await belowMenu(page, -15))
+  await page.waitForTimeout(CLOSE_DELAY * 2)
+  await expect(menu).toBeVisible()
+
+  await page.mouse.move(...await belowMenu(page, 60))
+  await expect(menu).toHaveCount(0)
+  // With the menu closed there is no margin: passing near the bar doesn't open it.
+  await page.mouse.move(...await belowMenu(page, 10))
+  await page.waitForTimeout(100)
+  await expect(menu).toHaveCount(0)
+})
+
+test('a click keeps the account menu open until a click elsewhere, Esc or the bar again', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  const menu = page.getByTestId('account-menu')
+  const openAndLeave = async () => {
+    await button(page).click()
+    await page.mouse.move(500, 300)
+    await page.waitForTimeout(CLOSE_DELAY * 2)
+    await expect(menu).toBeVisible()
+  }
+
+  await openAndLeave()
+  await page.mouse.click(...await belowMenu(page, 10)) // a near miss
+  await menu.getByText('owner@example.com').click()
+  await page.waitForTimeout(100)
+  await expect(menu).toBeVisible()
+  await page.mouse.move(500, 300)
+  await page.keyboard.press('Escape') // the focus has left the bar by now
+  await expect(menu).toHaveCount(0)
+
+  await openAndLeave()
+  await page.mouse.click(500, 300)
+  await expect(menu).toHaveCount(0)
+
+  await openAndLeave()
+  await button(page).click()
+  await expect(menu).toHaveCount(0)
+})
+
+test('tabbing past the end of the account menu closes it', async ({ page }) => {
+  await page.goto('/')
+  await signIn(page)
+  const menu = page.getByTestId('account-menu')
+  await button(page).focus()
+  await page.keyboard.press('Enter')
+  await menu.getByRole('button', { name: 'Sign out', exact: true }).focus()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(menu).toHaveCount(0)
+})
+
 test('the account menu shows a warning about the server settings', async ({ page }) => {
   await page.route('**/api/Account/Me', (r) => r.fulfill({ json: { Email: 'owner@example.com', DisplayName: 'owner', CanEdit: true, TwoFactorEnabled: true, RecoveryCodesLeft: 10, Warning: 'Login secrets are not encrypted.' } }))
   await page.goto('/')

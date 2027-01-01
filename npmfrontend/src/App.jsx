@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useSelector } from 'react-redux'
 import { SearchSectionMain } from './SearchSection/SearchSectionMain'
 import { GlobeSectionMain } from "./GlobeSection/GlobeSectionMain"
 import { DetailsMain } from './DetailsSection/DetailsMain'
@@ -11,6 +12,7 @@ import './App.css'
 // glass cards. The overlay grid ignores the mouse (pointer-events-none) so the empty middle
 // cell passes input through to the globe; each panel takes the mouse back.
 function App() {
+  const editing = useSelector((state) => state.editEventReducer.editModeOn)
   // The empty middle cell: the globe is centered on it (see GlobeSection/ViewOffset).
   const freeAreaRef = useRef(null)
 
@@ -29,7 +31,7 @@ function App() {
 
         <div className='flex min-h-0 flex-col gap-2'>
           <AccountToolbar />
-          <section aria-label='Event details' className='glass pointer-events-auto min-h-0 flex-1 overflow-hidden rounded-2xl'>
+          <section aria-label='Event details' data-editing={editing} className='glass pointer-events-auto min-h-0 flex-1 overflow-hidden rounded-2xl'>
             <DetailsMain />
           </section>
         </div>

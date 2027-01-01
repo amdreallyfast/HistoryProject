@@ -91,7 +91,72 @@ namespace WebAPI.Validation
                 ?? ValidateCoordinates(e)
                 ?? ValidateRegionWinding(e)
                 ?? ValidateDates(e)
+                ?? ValidateSourceFields(e)
+                ?? ValidateCitations(e)
                 ?? ValidateImage(e.EventImage?.ImageBinary);
+        }
+
+        // An event that records the creation of a source needs its ISBN, or an explicit "No ISBN
+        // available" (claudePlans/17). On any other event these fields are dropped by Create.
+        private static string? ValidateSourceFields(Event e)
+        {
+            if (!e.EventIsCreationOfSource) return null;
+
+            // With the box checked, Create discards whatever ISBN was sent.
+            if (!e.NoIsbnAvailable)
+            {
+                if (Isbn.Normalize(e.ISBN).Length == 0)
+                {
+                    return "A source needs its ISBN, or \"No ISBN available\" checked.";
+                }
+                if (!Isbn.IsValid(e.ISBN))
+                {
+                    return $"'{e.ISBN}' is not a valid ISBN.";
+                }
+            }
+
+            if (e.SourceAuthors is not null)
+            {
+                if (e.SourceAuthors.Count > MaxAuthorsPerSource)
+                {
+                    return $"A source cannot exceed {MaxAuthorsPerSource} authors (received {e.SourceAuthors.Count}).";
+                }
+                if (e.SourceAuthors.Any(x => string.IsNullOrWhiteSpace(x.Name)))
+                {
+                    return "A source's author cannot be blank.";
+                }
+            }
+            return null;
+        }
+
+        // The part that needs no database; Citations.PrepareAsync checks the sources themselves.
+        private static string? ValidateCitations(Event e)
+        {
+            // Only a page loaded before citations existed still sends these. Dropping them would
+            // lose what the user typed without a word.
+            if (e.Sources is { Count: > 0 })
+            {
+                return "Sources are now picked from a search instead of typed in. Please copy your text, reload the page and add the source again.";
+            }
+
+            var citations = e.Citations ?? [];
+            if (citations.Count == 0 && !e.EventIsCreationOfSource)
+            {
+                return "An event needs at least one source.";
+            }
+            if (citations.Count > MaxSources)
+            {
+                return $"Cannot exceed {MaxSources} sources (received {citations.Count}).";
+            }
+            if (citations.Any(c => c.SourceEventId == e.EventId))
+            {
+                return "An event can't be its own source.";
+            }
+            if (citations.DistinctBy(c => c.SourceEventId).Count() < citations.Count)
+            {
+                return "Each source can only be added once.";
+            }
+            return null;
         }
 
         private static string? ValidateListSizes(Event e)
@@ -109,20 +174,6 @@ namespace WebAPI.Validation
             if (e.Tags is not null && e.Tags.Count > MaxTags)
             {
                 return $"Cannot exceed {MaxTags} tags (received {e.Tags.Count}).";
-            }
-            if (e.Sources is not null)
-            {
-                if (e.Sources.Count > MaxSources)
-                {
-                    return $"Cannot exceed {MaxSources} sources (received {e.Sources.Count}).";
-                }
-                foreach (var source in e.Sources)
-                {
-                    if (source.Authors is not null && source.Authors.Count > MaxAuthorsPerSource)
-                    {
-                        return $"A source cannot exceed {MaxAuthorsPerSource} authors (received {source.Authors.Count}).";
-                    }
-                }
             }
             return null;
         }
@@ -171,9 +222,8 @@ namespace WebAPI.Validation
             return null;
         }
 
-        // Per-field calendar ranges on the event time bounds and on every source publication
-        // range. Null means "unspecified" and is always allowed: a partial date is a first-class
-        // case here — an event known to be in year 603 with no month or day must still submit.
+        // Per-field calendar ranges on the event time bounds. Null means "unspecified" and is
+        // always allowed: a partial date is a first-class case here — an event known to be in year 603 with no month or day must still submit.
         //
         // DELIBERATELY NOT per-month validity (Feb 30, Nov 31). Day-of-month correctness depends
         // on the calendar system, which the JulianCalendar TODO owns and which both tiers are
@@ -189,27 +239,7 @@ namespace WebAPI.Validation
                 ?? RangeError(e.UBDay, 1, 31, "Latest day")
                 ?? RangeError(e.UBHour, 0, 23, "Latest hour")
                 ?? RangeError(e.UBMin, 0, 59, "Latest minute")
-                ?? OrderError(e.LBYear, e.LBMonth, e.LBDay, e.UBYear, e.UBMonth, e.UBDay, "Event")
-                ?? ValidateSourceDates(e);
-        }
-
-        private static string? ValidateSourceDates(Event e)
-        {
-            if (e.Sources is null) return null;
-
-            foreach (var source in e.Sources)
-            {
-                var label = string.IsNullOrEmpty(source.Title) ? "a source" : $"source {source.Title}";
-                var error = RangeError(source.PublicationLBMonth, 1, 12, $"Earliest publication month for {label}")
-                    ?? RangeError(source.PublicationLBDay, 1, 31, $"Earliest publication day for {label}")
-                    ?? RangeError(source.PublicationUBMonth, 1, 12, $"Latest publication month for {label}")
-                    ?? RangeError(source.PublicationUBDay, 1, 31, $"Latest publication day for {label}")
-                    ?? OrderError(source.PublicationLBYear, source.PublicationLBMonth, source.PublicationLBDay,
-                        source.PublicationUBYear, source.PublicationUBMonth, source.PublicationUBDay, $"Publication of {label}")
-                    ?? SourceBeforeEventError(e, source, label);
-                if (error is not null) return error;
-            }
-            return null;
+                ?? OrderError(e.LBYear, e.LBMonth, e.LBDay, e.UBYear, e.UBMonth, e.UBDay, "Event");
         }
 
         private static string? RangeError(int? value, int min, int max, string label)
@@ -233,21 +263,6 @@ namespace WebAPI.Validation
             {
                 return $"{label} earliest date ({PartialDate.Format(lowerYear, lowerMonth, lowerDay)}) cannot be after "
                     + $"its latest date ({PartialDate.Format(upperYear, upperMonth, upperDay)}).";
-            }
-            return null;
-        }
-
-        // A source can't record an event that hadn't happened yet when it was written: reject a
-        // source whose latest date is before the event's earliest date. Overlap is allowed
-        // (it will raise the future "uncertain" flag). See claudePlans/10.
-        private static string? SourceBeforeEventError(Event e, EventSource source, string label)
-        {
-            if (PartialDate.IsSourceBeforeEvent(e.LBYear, e.LBMonth, e.LBDay,
-                source.PublicationUBYear, source.PublicationUBMonth, source.PublicationUBDay))
-            {
-                return $"The latest date of {label} ({PartialDate.Format(source.PublicationUBYear, source.PublicationUBMonth, source.PublicationUBDay)}) "
-                    + $"is before the event's earliest date ({PartialDate.Format(e.LBYear, e.LBMonth, e.LBDay)}). "
-                    + "A source can't be written before the event happened.";
             }
             return null;
         }

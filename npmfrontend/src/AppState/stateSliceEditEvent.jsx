@@ -10,6 +10,10 @@ const initialState = {
   title: null,
   tags: [],
   eventIsCreationOfSource: false,
+  // About the source itself; used only when eventIsCreationOfSource (claudePlans/17).
+  isbn: null,
+  noIsbnAvailable: false,
+  sourceAuthors: [],  // names, in order
   imageDataUrl: null,
   summary: null,
 
@@ -23,18 +27,11 @@ const initialState = {
     latestDay: null,      // optional
   },
 
-  // Format: {
-  //  isbn: null, // allow null; not all writings are publically registered
-  //  title: null,
-  //  detailedLocation: null, // allow null; ex: "Chapter 3, paragraph 28"
-  //  authors: [],  // strings
-  //  publicationLowerBoundYear: null,  // required
-  //  publicationLowerBoundMonth: null, // allow null
-  //  publicationLowerBoundDay: null,   // allow null
-  //  publicationUpperBoundYear: null,  // required
-  //  publicationUpperBoundMonth: null, // allow null
-  //  publicationUpperBoundDay: null,   // allow null
-  // }
+  // The source events this one relies on (claudePlans/17), in order. Format:
+  //  { sourceEventId, whereInSource, source }   // source: see backendToCitedSource
+  citations: [],
+
+  // Sources typed in before citations existed. Shown so they can be linked, never submitted.
   sources: [],
 
   // Format for location and region boundaries:
@@ -96,10 +93,24 @@ const initialState = {
   // Snapshot of the event as it was when Edit was clicked, for change detection
   originalEvent: null,
 
+  // The saved draft this edit was last saved to or resumed from (claudePlans/17), or null:
+  //  { version, savedAt, content, imageDataUrl,   // as saved, to tell what changed since
+  //    newerRevision }                            // { Revision, RevisionAuthor } or null
+  draft: null,
+
   // Set while the "Discard your changes?" prompt is open (claudePlans/14): where the user was
   // going. { eventId } = to that event; {} = just out of the editor. null = no prompt.
   pendingExit: null,
+
+  // Set while entering a source that a saved draft needs but the search didn't find: { title }
+  // of that draft. Once the source is submitted, returnToDraft offers the way back:
+  // { title, citation }.
+  sourceForDraft: null,
+  returnToDraft: null,
 }
+
+const withCitation = (citations, citation) =>
+  citations.some((c) => c.sourceEventId === citation.sourceEventId) ? citations : [...citations, citation]
 
 export const stateSliceEditEvent = createSlice({
   name: "stateSliceEditEvent",
@@ -141,6 +152,9 @@ export const stateSliceEditEvent = createSlice({
         title: event.title,
         tags: event.tags || [],
         eventIsCreationOfSource: event.eventIsCreationOfSource || false,
+        isbn: event.isbn || null,
+        noIsbnAvailable: event.noIsbnAvailable || false,
+        sourceAuthors: event.sourceAuthors || [],
         imageDataUrl: event.imageDataUrl || null,
         // Backend image row id of the revision being edited; if the image is left unchanged,
         // submit sends this as ExistingImageId instead of the bytes (EditEvent).
@@ -154,6 +168,7 @@ export const stateSliceEditEvent = createSlice({
           latestMonth: event.eventTime?.latestMonth || null,
           latestDay: event.eventTime?.latestDay || null,
         },
+        citations: event.citations || [],
         sources: event.sources || [],
         primaryLoc: event.primaryLoc || null,
         regionBoundaries: event.regionBoundaries || [],
@@ -166,9 +181,29 @@ export const stateSliceEditEvent = createSlice({
       }
     },
 
-    prepareNewEvent: () => {
+    // `event` and `original` come from parseDraftContent; `imageDataUrl` is a newly chosen image.
+    // `citation`, if any, is a source entered for this draft.
+    resumeDraft: (state, action) => {
+      const { event, original, imageDataUrl, draft, citation } = action.payload
       return {
         ...initialState,
+        ...event,
+        citations: citation ? withCitation(event.citations, citation) : event.citations,
+        imageDataUrl,
+        editModeOn: true,
+        originalEvent: original,
+        draft,
+      }
+    },
+
+    // There is one draft per account, so saving this edit replaced the draft it was a source for.
+    setDraft: (state, action) => ({ ...state, draft: action.payload, sourceForDraft: null }),
+
+    // Payload: { sourceForDraft }, or nothing for an ordinary new event.
+    prepareNewEvent: (state, action) => {
+      return {
+        ...initialState,
+        sourceForDraft: action.payload?.sourceForDraft ?? null,
         newEventAwaitingPlacement: true,
       }
     },
@@ -183,13 +218,17 @@ export const stateSliceEditEvent = createSlice({
         y: spherePoint.y,
         z: spherePoint.z,
       }
+      const isSource = state.sourceForDraft !== null
       // Empty snapshot except for the pin just placed, so the event counts as changed as soon
       // as the user enters anything, but leaving right after placing the pin doesn't ask.
       let blankSnapshot = {
         eventId: null,
         title: null,
         tags: [],
-        eventIsCreationOfSource: false,
+        eventIsCreationOfSource: isSource,
+        isbn: null,
+        noIsbnAvailable: false,
+        sourceAuthors: [],
         imageDataUrl: null,
         summary: null,
         eventTime: {
@@ -200,6 +239,7 @@ export const stateSliceEditEvent = createSlice({
           latestMonth: null,
           latestDay: null,
         },
+        citations: [],
         sources: [],
         primaryLoc,
         regionBoundaries: [],
@@ -209,6 +249,8 @@ export const stateSliceEditEvent = createSlice({
         editModeOn: true,
         newEventAwaitingPlacement: false,
         eventId: uuid(),
+        eventIsCreationOfSource: isSource,
+        sourceForDraft: state.sourceForDraft,
         primaryLoc,
         originalEvent: blankSnapshot,
       }
@@ -249,6 +291,10 @@ export const stateSliceEditEvent = createSlice({
         eventIsCreationOfSource: action.payload.eventIsCreationOfSource
       }
     },
+
+    setIsbn: (state, action) => ({ ...state, isbn: action.payload }),
+    setNoIsbnAvailable: (state, action) => ({ ...state, noIsbnAvailable: action.payload }),
+    setSourceAuthors: (state, action) => ({ ...state, sourceAuthors: action.payload }),
 
     setImageDataUrl: (state, action) => {
       console.log({ "stateSliceEditEvent.setImageDataUrl": action.payload })
@@ -327,14 +373,27 @@ export const stateSliceEditEvent = createSlice({
       }
     },
 
-    setSources: (state, action) => {
-      console.log({ "stateSliceEditEvent.setSources": action.payload })
-
+    // `typedIndex` is the position of the typed-in source that this one was found for, if any.
+    addCitation: (state, action) => {
+      const { citation, typedIndex } = action.payload
       return {
         ...state,
-        sources: action.payload
+        citations: withCitation(state.citations, citation),
+        sources: state.sources.filter((_, i) => i !== typedIndex),
       }
     },
+    removeCitation: (state, action) => ({
+      ...state,
+      citations: state.citations.filter((c) => c.sourceEventId !== action.payload),
+    }),
+    setWhereInSource: (state, action) => ({
+      ...state,
+      citations: state.citations.map((c) =>
+        c.sourceEventId === action.payload.sourceEventId ? { ...c, whereInSource: action.payload.whereInSource } : c),
+    }),
+
+    offerReturnToDraft: (state, action) => ({ ...state, returnToDraft: action.payload }),
+    dismissReturnToDraft: (state) => ({ ...state, returnToDraft: null }),
 
     setPrimaryLoc: (state, action) => {
       // console.log({ msg: "stateSliceEditEvent.setPrimaryLoc", payload: action.payload })

@@ -90,12 +90,15 @@ import { useSelector, useDispatch } from "react-redux"
 import { EditEvent } from "./Edit/EditEvent";
 import { DisplayEvent } from "./Display/DisplayEvent";
 import { editEventStateActions } from "../AppState/stateSliceEditEvent";
+import { DraftCard } from "./DraftCard"
+import { ReturnToDraft } from "./ReturnToDraft"
 import { useEditGuard } from "../Account/useEditGuard";
 
 export function DetailsMain() {
   const guardEdit = useEditGuard()
   const editModeOn = useSelector((state) => state.editEventReducer.editModeOn)
   const newEventAwaitingPlacement = useSelector((state) => state.editEventReducer.newEventAwaitingPlacement)
+  const sourceForDraft = useSelector((state) => state.editEventReducer.sourceForDraft)
   const selectedEventId = useSelector((state) => state.selectedEventReducer.eventId)
   const reduxDispatch = useDispatch()
 
@@ -107,7 +110,11 @@ export function DetailsMain() {
     if (newEventAwaitingPlacement) {
       return (
         <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-          <span className="text-sm text-ink-muted">Click on the globe to place the new event.</span>
+          <span className="text-sm text-ink-muted">
+            {sourceForDraft
+              ? `Your draft "${sourceForDraft.title || "Untitled"}" is saved. Click on the globe where the source was created.`
+              : "Click on the globe to place the new event."}
+          </span>
           <button className="btn-quiet" onClick={() => reduxDispatch(editEventStateActions.endEditMode())}>
             Cancel
           </button>
@@ -118,6 +125,7 @@ export function DetailsMain() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <span className="text-sm text-ink-muted">No event selected</span>
+        <DraftCard />
         <button className="btn-secondary" onClick={guardEdit(() => reduxDispatch(editEventStateActions.prepareNewEvent()))}>
           Create New Event
         </button>
@@ -125,5 +133,10 @@ export function DetailsMain() {
     )
   }
 
-  return <DisplayEvent />
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ReturnToDraft />
+      <div className="min-h-0 flex-1"><DisplayEvent /></div>
+    </div>
+  )
 }

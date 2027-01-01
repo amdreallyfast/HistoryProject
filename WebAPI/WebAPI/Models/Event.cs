@@ -57,6 +57,18 @@ namespace WebAPI.Models
         // When true, this event records the act of creating a source (e.g. a book being written).
         public bool EventIsCreationOfSource { get; set; }
 
+        // The next three describe the source itself, so they are only set when
+        // EventIsCreationOfSource is true (claudePlans/17). Stored without spaces or hyphens.
+        [MaxLength(32)]
+        public string? ISBN { get; set; }
+
+        // "No ISBN available" was checked. Stored so that a source without an ISBN can be told
+        // apart from one whose ISBN hasn't been entered.
+        public bool NoIsbnAvailable { get; set; }
+
+        // Who wrote the source. Not RevisionAuthor, who wrote this entry about it.
+        public List<EventSourceCreator>? SourceAuthors { get; set; }
+
         public int LBYear { get; set; } = -99999; // default value ridiculous
         public int? LBMonth { get; set; }
         public int? LBDay { get; set; }
@@ -80,8 +92,12 @@ namespace WebAPI.Models
         [AllowNull]
         public List<EventLocation>? Region { get; set; }
 
-        [Required]
-        public List<EventSource> Sources { get; set; } = default!;
+        // The sources this event relies on, each an event itself (claudePlans/17).
+        public List<EventCitation>? Citations { get; set; }
+
+        // Sources as they were typed in before Citations. Kept for old revisions and shown as "not
+        // linked"; Create accepts none.
+        public List<EventSource>? Sources { get; set; }
 
         //public Event()
         //{

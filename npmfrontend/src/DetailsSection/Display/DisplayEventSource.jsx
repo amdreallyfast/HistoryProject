@@ -1,10 +1,12 @@
 import { DisplaySourceAuthor } from "./DisplaySourceAuthor"
 import { DisplaySourcePublicationTimeRange } from "./DisplaySourcePublicationTimeRange"
 
+// A source typed in before sources were events of their own (claudePlans/17).
 export function DisplayEventSource({ source }) {
   return (
     <div className="card text-xs text-ink-muted">
       <div className="text-sm font-semibold text-ink">{source.title || "NA"}</div>
+      <div className="text-ink-faint">Not linked to a source event</div>
 
       <div>
         <span>Authors: </span>

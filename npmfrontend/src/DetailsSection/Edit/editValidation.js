@@ -1,3 +1,4 @@
+import { isValidIsbn, normalizeIsbn } from "../../isbn/isbn"
 import { createSelector } from "@reduxjs/toolkit"
 import { isRangeInverted, isSourceBeforeEvent } from "../../dates/partialDate"
 
@@ -6,7 +7,7 @@ import { isRangeInverted, isSourceBeforeEvent } from "../../dates/partialDate"
 //
 // A problem: {
 //   section:  "header" | "time" | "region" | "summary" | "sources"
-//   sourceId: edit id of the source it belongs to (source problems only)
+//   sourceId: event id of the source it belongs to (source problems only)
 //   slot:     where in the section its message is shown ("title", "earliest", "latest", ...)
 //   fields:   the fields to turn red ("title", "earliestYear", ...); may be empty
 //   message
@@ -54,29 +55,29 @@ export function dateRangeProblems(range) {
   return problems
 }
 
-export function sourceProblems(source, eventTime) {
-  const problems = []
-  if (text(source?.title) === "") {
-    problems.push({ slot: "title", fields: ["title"], message: "Missing required value: 'Title'" })
+// Problems with one cited source.
+export function citationProblems({ source }, event) {
+  if (!source) return [{ slot: "missing", fields: [], message: "This source no longer exists. Remove it and add another." }]
+  // A source can't be written before the event happened (claudePlans/10). Not for an event that is
+  // itself a source: an edition cites its older original.
+  if (!event.eventIsCreationOfSource && isSourceBeforeEvent(event.eventTime, source.eventTime)) {
+    return [{ slot: "beforeEvent", fields: [], message: "This source's latest date is before the event's earliest date" }]
   }
-  problems.push(...dateRangeProblems(source?.publicationTime))
-  // A source can't be written before the event happened (claudePlans/10).
-  if (isSourceBeforeEvent(eventTime, source?.publicationTime)) {
-    problems.push({
-      slot: "beforeEvent",
-      fields: PARTS.map((p) => `latest${p}`),
-      message: "This source's latest date is before the event's earliest date",
-    })
-  }
-  return problems
+  return []
 }
 
-export function validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid }, editSources) {
+export function validateEdit(event) {
+  const { title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable, citations } = event
   const problems = []
   const add = (section, slot, message) => problems.push({ section, slot, fields: [slot], message })
 
   if (text(title) === "") add("header", "title", "Missing required value: 'Title'")
   if (!tags?.length) add("header", "tags", "Must have at least one tag")
+
+  if (eventIsCreationOfSource && !noIsbnAvailable) {
+    if (normalizeIsbn(isbn) === "") add("type", "isbn", "Missing required value: 'ISBN'")
+    else if (!isValidIsbn(isbn)) add("type", "isbn", "Not a valid ISBN. Check for a typo: it has 13 digits, or 10 on older books")
+  }
 
   problems.push(...dateRangeProblems(eventTime).map((p) => ({ ...p, section: "time" })))
 
@@ -90,10 +91,10 @@ export function validateEdit({ title, tags, summary, eventTime, primaryLoc, regi
 
   if (text(summary) === "") add("summary", "summary", "Missing required value: 'Summary'")
 
-  const sourceIds = Object.keys(editSources ?? {})
-  if (sourceIds.length === 0) add("sources", "sources", "Must have at least one source")
-  for (const sourceId of sourceIds) {
-    problems.push(...sourceProblems(editSources[sourceId], eventTime).map((p) => ({ ...p, section: "sources", sourceId })))
+  // An event that is the creation of a source stands on its own (claudePlans/17).
+  if (citations.length === 0 && !eventIsCreationOfSource) add("sources", "sources", "Must have at least one source")
+  for (const citation of citations) {
+    problems.push(...citationProblems(citation, event).map((p) => ({ ...p, section: "sources", sourceId: citation.sourceEventId })))
   }
   return problems
 }
@@ -107,10 +108,13 @@ export const selectEditProblems = createSelector(
     (state) => state.editEventReducer.eventTime,
     (state) => state.editEventReducer.primaryLoc,
     (state) => state.editEventReducer.regionValid,
-    (state) => state.editSources,
+    (state) => state.editEventReducer.eventIsCreationOfSource,
+    (state) => state.editEventReducer.isbn,
+    (state) => state.editEventReducer.noIsbnAvailable,
+    (state) => state.editEventReducer.citations,
   ],
-  (title, tags, summary, eventTime, primaryLoc, regionValid, editSources) =>
-    validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid }, editSources)
+  (title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable, citations) =>
+    validateEdit({ title, tags, summary, eventTime, primaryLoc, regionValid, eventIsCreationOfSource, isbn, noIsbnAvailable, citations })
 )
 
 export const hasField = (problems, field) => problems.some((p) => p.fields.includes(field))

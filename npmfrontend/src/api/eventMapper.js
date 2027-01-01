@@ -3,10 +3,30 @@
 
 import { dataUrlToImageBinary, imageBinaryToDataUrl } from "./imageDataUrl"
 import { classifyRegionWinding, regionWinding } from "../GlobeSection/Region/regionMeshGeometry"
+import { formatIsbn, normalizeIsbn } from "../isbn/isbn"
 import { ConvertLatLongToXYZ } from "../GlobeSection/convertLatLongXYZ"
 
 function nullableIntToString(value) {
   return value != null ? String(value) : null
+}
+
+const eventTimeOf = (e) => ({
+  earliestYear: nullableIntToString(e.LBYear),
+  earliestMonth: nullableIntToString(e.LBMonth),
+  earliestDay: nullableIntToString(e.LBDay),
+  latestYear: nullableIntToString(e.UBYear),
+  latestMonth: nullableIntToString(e.UBMonth),
+  latestDay: nullableIntToString(e.UBDay),
+})
+
+// What a citation or a search result shows of a source event (backend CitedSource).
+export function backendToCitedSource(s) {
+  return { eventId: s.EventId, title: s.Title, isbn: s.ISBN ?? null, authors: s.Authors ?? [], eventTime: eventTimeOf(s) }
+}
+
+// The same, from an event that is a source.
+export function eventToCitedSource(ev) {
+  return { eventId: ev.eventId, title: ev.title, isbn: ev.isbn, authors: ev.sourceAuthors, eventTime: ev.eventTime }
 }
 
 // backend Event → frontend event (for storing in allEvents Redux state)
@@ -20,20 +40,17 @@ export function backendToFrontend(e) {
     tags: e.Tags?.map(t => t.Value) ?? [],
     summary: e.Summary ?? "",
     eventIsCreationOfSource: e.EventIsCreationOfSource ?? false,
+    // Only set on an event that is the creation of a source (claudePlans/17).
+    isbn: formatIsbn(e.ISBN ?? null),
+    noIsbnAvailable: e.NoIsbnAvailable ?? false,
+    sourceAuthors: [...(e.SourceAuthors ?? [])].sort((a, b) => a.OrderIndex - b.OrderIndex).map(a => a.Name),
     // Null for list reads (GetFirst100, GetAllRevisions send no bytes); the image is fetched
     // by imageId when shown (useEventImageDataUrl), so allEvents holds no image data.
     imageDataUrl: imageBinaryToDataUrl(e.EventImage?.ImageBinary),
     // Backend image row id. Lets an edit that keeps the image send a reference
     // (ExistingImageId) instead of re-uploading the bytes; see frontendToBackend.
     imageId: e.EventImage?.Id ?? null,
-    eventTime: {
-      earliestYear: nullableIntToString(e.LBYear),
-      earliestMonth: nullableIntToString(e.LBMonth),
-      earliestDay: nullableIntToString(e.LBDay),
-      latestYear: nullableIntToString(e.UBYear),
-      latestMonth: nullableIntToString(e.UBMonth),
-      latestDay: nullableIntToString(e.UBDay),
-    },
+    eventTime: eventTimeOf(e),
     primaryLoc: e.SpecificLocation
       ? { lat: e.SpecificLocation.Latitude, long: e.SpecificLocation.Longitude }
       : null,
@@ -41,6 +58,13 @@ export function backendToFrontend(e) {
       lat: loc.Latitude,
       long: loc.Longitude,
     })),
+    // The source events it relies on (claudePlans/17). `source` is as it is now, or null.
+    citations: [...(e.Citations ?? [])].sort((a, b) => a.OrderIndex - b.OrderIndex).map(c => ({
+      sourceEventId: c.SourceEventId,
+      whereInSource: c.Where ?? "",
+      source: c.Source ? backendToCitedSource(c.Source) : null,
+    })),
+    // Typed in before citations existed; read-only.
     sources: e.Sources?.map(s => ({
       title: s.Title ?? "",
       isbn: s.ISBN ?? null,
@@ -104,6 +128,16 @@ export function frontendToBackend(ev) {
     Title: ev.title,
     Summary: ev.summary ?? "",
     EventIsCreationOfSource: ev.eventIsCreationOfSource ?? false,
+    // The editor keeps these when "creation of a record" is unchecked, in case it is checked
+    // again, but only a source has them.
+    ...(ev.eventIsCreationOfSource
+      ? {
+        // The editor keeps an ISBN typed before the box was checked, in case of a misclick.
+        ISBN: (!ev.noIsbnAvailable && normalizeIsbn(ev.isbn)) || null,
+        NoIsbnAvailable: ev.noIsbnAvailable ?? false,
+        SourceAuthors: ev.sourceAuthors?.map((name, index) => ({ Id: crypto.randomUUID(), Name: name, OrderIndex: index })) ?? [],
+      }
+      : {}),
     LBYear: toInt(ev.eventTime?.earliestYear) ?? -99999,
     LBMonth: toInt(ev.eventTime?.earliestMonth),
     LBDay: toInt(ev.eventTime?.earliestDay),
@@ -134,18 +168,10 @@ export function frontendToBackend(ev) {
       Longitude: b.long,
       OrderIndex: index,
     })),
-    Sources: ev.sources?.map(s => ({
-      Id: crypto.randomUUID(),
-      Title: s.title ?? "",
-      ISBN: s.isbn ?? null,
-      Where: s.whereInSource || null,
-      PublicationLBYear: toInt(s.publicationTime?.earliestYear) ?? -99999,
-      PublicationLBMonth: toInt(s.publicationTime?.earliestMonth),
-      PublicationLBDay: toInt(s.publicationTime?.earliestDay),
-      PublicationUBYear: toInt(s.publicationTime?.latestYear) ?? 99999,
-      PublicationUBMonth: toInt(s.publicationTime?.latestMonth),
-      PublicationUBDay: toInt(s.publicationTime?.latestDay),
-      Authors: s.authors?.map(a => ({ Id: crypto.randomUUID(), Name: a.name })) ?? [],
+    Citations: ev.citations?.map((c, index) => ({
+      SourceEventId: c.sourceEventId,
+      Where: c.whereInSource?.trim() || null,
+      OrderIndex: index,
     })) ?? [],
   }
 }

@@ -10,16 +10,21 @@ import { EditEventSummary } from "./EditEventSummary";
 import { EditEventSources } from "./EditEventSources";
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent";
 import { eventStateActions } from "../../AppState/stateSliceEvent";
+import { selectedEventStateActions } from "../../AppState/stateSliceSelectedEvent";
 import { selectEvent } from "../../AppState/selectEvent";
 import { getLatestRevisions } from "../../AppState/getLatestRevisions";
 import { createEvent, getAllRevisions } from "../../api/historyEventApi";
 import { LoginEndedError } from "../../api/loginTokens";
 import { accountStateActions } from "../../AppState/stateSliceAccount";
 import { eventImageQueryKey } from "../../api/useEventImageDataUrl";
-import { frontendToBackend, backendToFrontend } from "../../api/eventMapper";
+import { frontendToBackend, backendToFrontend, eventToCitedSource } from "../../api/eventMapper";
 import { PanelHeader } from "../PanelHeader";
 import { DiscardPrompt } from "./DiscardPrompt";
-import { imageUnchanged, selectEditHasChanges } from "./editHasChanges";
+import { ReplaceDraftPrompt } from "./ReplaceDraftPrompt";
+import { imageUnchanged, selectEditHasChanges, selectHasUnsavedEdits } from "./editHasChanges";
+import { useSaveDraft } from "./useDraft";
+import { discardDraft } from "../../api/draftApi";
+import { formatSavedTime } from "../formatSavedTime";
 import { selectEditProblems } from "./editValidation";
 
 export function EditEvent() {
@@ -27,7 +32,6 @@ export function EditEvent() {
   const queryClient = useQueryClient()
   const editState = useSelector((state) => state.editEventReducer)
   const allEvents = useSelector((state) => state.eventReducer.allEvents)
-  const editSources = useSelector((state) => state.editSources)
   // Shown read-only. The server stores the signed-in name whatever is sent. Empty only while
   // the login has ended and the sign-in window is open over the editor.
   const revisionAuthor = useSelector((state) => state.accountReducer.account?.displayName ?? "")
@@ -39,9 +43,13 @@ export function EditEvent() {
   const [submitError, setSubmitError] = useState(null)
 
   const hasChanges = useSelector(selectEditHasChanges)
+  // Changes that aren't in a saved draft either.
+  const hasUnsavedEdits = useSelector(selectHasUnsavedEdits)
+  const drafts = useSaveDraft()
+  const { draft } = editState
   // Everything wrong with the edit. The same list turns fields and sections red.
   const problems = useSelector(selectEditProblems)
-  const promptOpen = useSelector((state) => state.editEventReducer.pendingExit !== null)
+  const promptOpen = useSelector((state) => state.editEventReducer.pendingExit !== null) || drafts.conflict !== null
 
   const onSubmitClick = async () => {
 
@@ -55,18 +63,6 @@ export function EditEvent() {
       }
     })
 
-    // Reassemble sources from editSources slice (keyed object -> array)
-    let sourcesArray = Object.keys(editSources).map(editId => {
-      let src = editSources[editId]
-      return {
-        title: src.title,
-        isbn: src.isbn,
-        whereInSource: src.whereInSource,
-        publicationTime: { ...src.publicationTime },
-        authors: src.authors || [],
-      }
-    })
-
     // Build the new revision (stored in allEvents with just lat/long)
     let newEvent = {
       eventId: editState.eventId,
@@ -76,6 +72,9 @@ export function EditEvent() {
       tags: editState.tags,
       summary: editState.summary,
       eventIsCreationOfSource: editState.eventIsCreationOfSource,
+      isbn: editState.noIsbnAvailable ? null : editState.isbn,
+      noIsbnAvailable: editState.noIsbnAvailable,
+      sourceAuthors: editState.sourceAuthors,
       imageDataUrl: editState.imageDataUrl,
       // Image not changed in the editor: reuse the revision's image row on the backend instead
       // of re-uploading the bytes. Null for new events or a changed image (bytes are sent).
@@ -88,7 +87,7 @@ export function EditEvent() {
         lat: rb.lat,
         long: rb.long,
       })),
-      sources: sourcesArray,
+      citations: editState.citations,
     }
 
     // Confirm with the backend BEFORE committing to local state. Keep the edit panel open
@@ -110,6 +109,14 @@ export function EditEvent() {
       if (err instanceof LoginEndedError) reduxDispatch(accountStateActions.loginHasEnded())
       setSubmitError(err.message || "Submit failed. Please try again.")
       return
+    }
+
+    // The draft has become an event. If this fails, the draft is still offered, and resuming it
+    // says that the event has a newer revision.
+    if (draft) {
+      discardDraft(draft.version)
+        .catch((err) => console.error({ "EditEvent.onSubmitClick[discardDraft]": err.message }))
+        .finally(() => queryClient.invalidateQueries({ queryKey: ["draft"] }))
     }
 
     // Create succeeded — confirm with an authoritative re-fetch of THIS event's revisions
@@ -134,15 +141,30 @@ export function EditEvent() {
       selectEvent(reduxDispatch, newEvent)
       queryClient.invalidateQueries({ queryKey: ["revisions", newEvent.eventId] })
     }
+    // Sources can now be found by the search, and show what this revision says.
+    queryClient.invalidateQueries({ queryKey: ["sources"] })
     reduxDispatch(editEventStateActions.endEditMode())
+    if (editState.sourceForDraft && newEvent.eventIsCreationOfSource) {
+      reduxDispatch(editEventStateActions.offerReturnToDraft({
+        title: editState.sourceForDraft.title,
+        citation: { sourceEventId: newEvent.eventId, whereInSource: "", source: eventToCitedSource(newEvent) },
+      }))
+    }
   }
+
+  // A source that isn't in the search: keep this event as the draft, and enter the source first.
+  const onEnterNewSource = () => drafts.save(() => {
+    reduxDispatch(eventStateActions.setSelectedEvent(null))
+    reduxDispatch(selectedEventStateActions.clear())
+    reduxDispatch(editEventStateActions.prepareNewEvent({ sourceForDraft: { title: editState.title } }))
+  })
 
   // Cancel and the X: leave the editor, asking first only if something would be lost.
   const onLeaveClick = () => {
-    reduxDispatch(hasChanges ? editEventStateActions.requestExit() : editEventStateActions.endEditMode())
+    reduxDispatch(hasUnsavedEdits ? editEventStateActions.requestExit() : editEventStateActions.endEditMode())
   }
 
-  const canSubmit = hasChanges && problems.length === 0 && !submitting
+  const canSubmit = hasChanges && problems.length === 0 && !submitting && !drafts.saving
 
   return (
     // Fixed header and footer, scrolling body (claudePlans/13). The root is exactly the panel's
@@ -154,8 +176,20 @@ export function EditEvent() {
         label={editState.originalEvent?.title ? "Editing · new revision" : "New event"}
         closeLabel="Close editor"
         onClose={onLeaveClick}
-        disabled={submitting}
+        disabled={submitting || drafts.saving}
       />
+
+      {editState.sourceForDraft && (
+        <p data-testid="source-for-draft" role="status" className="m-0 border-b border-white/[0.08] bg-white/[0.04] px-[18px] py-2 text-xs text-ink-soft">
+          {`A source for your draft "${editState.sourceForDraft.title || "Untitled"}". You can return to the draft after submitting this.`}
+        </p>
+      )}
+
+      {draft?.newerRevision && (
+        <p data-testid="draft-newer-revision" role="status" className="m-0 border-b border-white/[0.08] bg-white/[0.04] px-[18px] py-2 text-xs text-ink-soft">
+          {`${draft.newerRevision.RevisionAuthor} submitted revision ${draft.newerRevision.Revision} of this event after you saved this draft. Submitting replaces what it shows with yours.`}
+        </p>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1.5 py-2">
         <EditEventHeader />
@@ -164,7 +198,7 @@ export function EditEvent() {
         <EditEventTime />
         <EditEventRegion />
         <EditEventSummary />
-        <EditEventSources />
+        <EditEventSources onEnterNewSource={onEnterNewSource} saving={drafts.saving} />
       </div>
 
       {/* Inline error when the backend rejects the submit (panel stays open to retry). */}
@@ -179,19 +213,32 @@ export function EditEvent() {
         </div>
       )}
 
-      <div className={`flex items-center gap-2 px-[18px] py-3 ${hasChanges && problems.length > 0 ? "" : "border-t border-white/[0.08]"}`}>
-        {/* Revision author: read-only, shows what will be stored on submit. */}
-        <span className="text-xs text-ink-faint">by <span data-testid="edit-revision-author">{revisionAuthor}</span></span>
-        <button className="btn-secondary ml-auto" onClick={onLeaveClick} disabled={submitting}>
-          Cancel
-        </button>
-        <button data-testid="submit-event-button" className="btn-primary" onClick={onSubmitClick} disabled={!canSubmit}>
-          Submit
-        </button>
+      {drafts.error && !promptOpen && (
+        <div data-testid="draft-error" role="alert" className="field-error border-t border-white/[0.08] px-[18px] pt-2">{drafts.error}</div>
+      )}
+
+      <div className={`flex flex-col gap-2 px-[18px] py-3 ${hasChanges && problems.length > 0 ? "" : "border-t border-white/[0.08]"}`}>
+        <div className="flex justify-between gap-2 text-xs text-ink-faint">
+          {/* Revision author: read-only, shows what will be stored on submit. */}
+          <span>by <span data-testid="edit-revision-author">{revisionAuthor}</span></span>
+          {draft && <span data-testid="draft-status" role="status">Draft saved {formatSavedTime(draft.savedAt)}</span>}
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <button className="btn-quiet mr-auto" onClick={() => drafts.save()} disabled={!hasUnsavedEdits || submitting || drafts.saving}>
+            {drafts.saving ? "Saving…" : "Save draft"}
+          </button>
+          <button className="btn-secondary" onClick={onLeaveClick} disabled={submitting || drafts.saving}>
+            Cancel
+          </button>
+          <button data-testid="submit-event-button" className="btn-primary" onClick={onSubmitClick} disabled={!canSubmit}>
+            Submit
+          </button>
+        </div>
       </div>
 
       </div>
-      <DiscardPrompt />
+      {/* One question at a time: the replace prompt may come from the discard prompt. */}
+      {drafts.conflict ? <ReplaceDraftPrompt drafts={drafts} /> : <DiscardPrompt drafts={drafts} />}
 
       {/* Pending overlay: scrim + orbiting comet while the backend Create is in flight. */}
       {submitting && (

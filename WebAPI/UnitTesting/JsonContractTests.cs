@@ -30,6 +30,7 @@ namespace WebAPI.Tests
             {
                 "EventId", "Revision", "RevisionDateTime", "RevisionAuthor", "Title", "Summary",
                 "EventIsCreationOfSource", "LBYear", "LBMonth", "LBDay", "UBYear", "UBMonth", "UBDay",
+                "ISBN", "NoIsbnAvailable",
             })
             {
                 Assert.IsTrue(jo.ContainsKey(key), $"missing top-level key: {key}");
@@ -45,6 +46,9 @@ namespace WebAPI.Tests
             Assert.IsNotNull(region0?["OrderIndex"], "Region[].OrderIndex");
 
             Assert.IsNotNull(jo["Tags"]?[0]?["Value"], "Tags[].Value");
+
+            Assert.IsNotNull(jo["SourceAuthors"]?[0]?["Name"], "SourceAuthors[].Name");
+            Assert.IsNotNull(jo["SourceAuthors"]?[0]?["OrderIndex"], "SourceAuthors[].OrderIndex");
 
             var src0 = jo["Sources"]?[0];
             Assert.IsNotNull(src0?["Title"], "Sources[].Title");

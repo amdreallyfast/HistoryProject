@@ -1,12 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
 import { EVENT_LIST } from './fixtures/apiRoutes'
+import { citeSource, mockSourceSearch, source } from './fixtures/sources'
 
 // A source can't be written before its event happened (claudePlans/10). Rule: the event's
 // earliest date must be on or before the source's latest date. Overlap is allowed, and so is
 // an event that ends before the source begins.
 
 const eventYear = (page: Page, which: 0 | 1) => page.getByPlaceholder('YYYY (ex: -500)').nth(which)
-const sourceYear = (page: Page, which: 0 | 1) => page.getByPlaceholder('YYYY', { exact: true }).nth(which)
 const error = (page: Page) => page.getByTestId('source-before-event-error')
 const submit = (page: Page) => page.getByTestId('submit-event-button')
 
@@ -14,6 +14,12 @@ test.beforeEach(async ({ page }) => {
   await page.route(EVENT_LIST, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   )
+  await mockSourceSearch(page, [
+    source('before', 'Before', 1040, { UBYear: 1050 }),
+    source('after', 'After', 1070, { UBYear: 1080 }),
+    source('march', 'Only March', 1066, { LBMonth: 3, UBMonth: 3 }),
+    source('year', 'Sometime that year', 1066),
+  ])
   await page.goto('/')
   await page.waitForFunction(() => window.__globeTest !== undefined)
   await page.getByRole('button', { name: 'Create New Event' }).click()
@@ -28,13 +34,10 @@ test.beforeEach(async ({ page }) => {
   await page.getByPlaceholder(/^Summary/).fill('A battle.')
   await eventYear(page, 0).fill('1066')
   await eventYear(page, 1).fill('1066')
-  await page.getByTestId('add-source-button').click()
-  await page.getByPlaceholder(/^Title \(max/).first().fill('Chronicle')
 })
 
 test('a source entirely before the event shows an error and blocks Submit', async ({ page }) => {
-  await sourceYear(page, 0).fill('1040')
-  await sourceYear(page, 1).fill('1050')
+  await citeSource(page, 'Before')
 
   await expect(error(page)).toBeVisible()
   // Both dates are named: "the event's earliest date" alone was misread as the source's own.
@@ -42,6 +45,14 @@ test('a source entirely before the event shows an error and blocks Submit', asyn
   await expect(error(page)).toContainText("event's earliest date (1066 AD")
   await expect(error(page).locator('strong')).toHaveText("event's")
   await expect(submit(page)).toBeDisabled()
+  await expect(page.getByTestId('source-card')).toHaveClass(/card-invalid/)
+
+  // An event that is itself a source may cite an older one, e.g. an edition its original.
+  const isSource = page.getByLabel('This event is the creation of a record')
+  await isSource.check()
+  await expect(error(page)).toHaveCount(0)
+  await isSource.uncheck()
+  await expect(error(page)).toBeVisible()
 
   // Moving the event earlier makes the ranges overlap, which is allowed.
   await eventYear(page, 0).fill('1045')
@@ -50,26 +61,23 @@ test('a source entirely before the event shows an error and blocks Submit', asyn
 })
 
 test('a source written after the event is fine', async ({ page }) => {
-  await sourceYear(page, 0).fill('1070')
-  await sourceYear(page, 1).fill('1080')
+  await citeSource(page, 'After')
 
   await expect(error(page)).toHaveCount(0)
   await expect(submit(page)).toBeEnabled()
 })
 
 test('partial dates: compared by month when months are given', async ({ page }) => {
-  const month = (i: number) => page.getByPlaceholder('MM (optional)').nth(i) // 0,1 event; 2,3 source
+  const month = (i: number) => page.getByPlaceholder('MM (optional)').nth(i)
 
   // Event Oct 1066; source written in Mar 1066 → before the event.
   await month(0).fill('10')
   await month(1).fill('10')
-  await sourceYear(page, 0).fill('1066')
-  await month(2).fill('3')
-  await sourceYear(page, 1).fill('1066')
-  await month(3).fill('3')
+  await citeSource(page, 'Only March')
   await expect(error(page)).toBeVisible()
 
-  // Drop the source's latest month: "sometime in 1066" could be after October → allowed.
-  await month(3).fill('')
+  // "Sometime in 1066" could be after October → allowed.
+  await page.getByRole('button', { name: 'Remove source' }).click()
+  await citeSource(page, 'Sometime that year')
   await expect(error(page)).toHaveCount(0)
 })

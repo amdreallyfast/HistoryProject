@@ -54,8 +54,8 @@ namespace WebAPI.Tests
         public static byte[] PngBytes() => new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
         public static byte[] JpegBytes() => new byte[] { 0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10 };
 
-        // A minimal Event that passes the Title/Summary/location guards, so the image check is
-        // what determines Ok vs 422. Pass null for no image.
+        // A minimal Event that passes every rule, so the check under test is what determines Ok vs
+        // 422. It is a source event, which is the kind that needs no source. Pass null for no image.
         public static Event ValidEvent(byte[]? image)
         {
             var e = new Event
@@ -66,6 +66,8 @@ namespace WebAPI.Tests
                 RevisionAuthor = "test",
                 Title = "Test Title",
                 Summary = "Test Summary",
+                EventIsCreationOfSource = true,
+                NoIsbnAvailable = true,
                 SpecificLocation = new EventLocation { Id = Guid.NewGuid(), Latitude = 41.9, Longitude = 12.5 },
             };
             if (image is not null)
@@ -88,6 +90,8 @@ namespace WebAPI.Tests
                 Title = title,
                 Summary = "Test Summary",
                 EventIsCreationOfSource = true,
+                ISBN = "9780306406157",
+                SourceAuthors = new List<EventSourceCreator> { new() { Id = Guid.NewGuid(), Name = "Writer A" } },
                 LBYear = 100, LBMonth = 1, LBDay = 1,
                 UBYear = 200, UBMonth = 12, UBDay = 31,
                 Tags = new List<Tag> { new() { Id = Guid.NewGuid(), Value = "rome" } },
@@ -99,6 +103,7 @@ namespace WebAPI.Tests
                     new() { Id = Guid.NewGuid(), Latitude = 43.0, Longitude = 13.0, OrderIndex = 1 },
                     new() { Id = Guid.NewGuid(), Latitude = 43.0, Longitude = 12.0, OrderIndex = 2 },
                 },
+                Citations = new List<EventCitation> { new() { Id = Guid.NewGuid(), SourceEventId = Guid.NewGuid(), SourceRevision = 1 } },
                 Sources = new List<EventSource>
                 {
                     new()

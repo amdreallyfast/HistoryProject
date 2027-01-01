@@ -9,6 +9,8 @@ internal static class SeedLocalDbTestData
     {
         // Wipe all data in FK-safe order, then reseed fresh on every Development startup.
         db.Database.ExecuteSqlRaw("DELETE FROM SourceAuthors");
+        db.Database.ExecuteSqlRaw("DELETE FROM SourceCreators");
+        db.Database.ExecuteSqlRaw("DELETE FROM Citations");
         db.Database.ExecuteSqlRaw("DELETE FROM Sources");
         db.Database.ExecuteSqlRaw("UPDATE Events SET SpecificLocationId = NULL");
         db.Database.ExecuteSqlRaw("DELETE FROM Locations");
@@ -137,7 +139,42 @@ internal static class SeedLocalDbTestData
             },
         };
 
-        db.Events.AddRange(event1, event2);
+        // A source event, cited by the second event. The first keeps only its typed-in source, like
+        // events from before citations.
+        var source = new Event
+        {
+            Id = new Guid("cccccccc-0000-0000-0000-000000000003"),
+            EventId = new Guid("cccccccc-0000-0000-0000-000000000003"),
+            Revision = 1,
+            RevisionDateTime = new DateTime(2024, 1, 3),
+            RevisionAuthor = "amdreallyfast",
+            Title = "Test Source Book",
+            Summary = "The creation of a source that the second test event cites.",
+            EventIsCreationOfSource = true,
+            ISBN = "9780306406157",
+            SourceAuthors = [new EventSourceCreator { Id = new Guid("cccccccc-0001-0000-0000-000000000003"), Name = "Test Writer" }],
+            LBYear = 1977,
+            UBYear = 1977,
+            Tags = [],
+            SpecificLocation = new EventLocation
+            {
+                Id = new Guid("cccccccc-0004-0000-0000-000000000003"),
+                Latitude = 40.7,
+                Longitude = -74.0,
+            },
+        };
+        event2.Citations =
+        [
+            new EventCitation
+            {
+                Id = new Guid("bbbbbbbb-0013-0000-0000-000000000002"),
+                SourceEventId = source.EventId,
+                SourceRevision = 1,
+                Where = "Chapter 1",
+            },
+        ];
+
+        db.Events.AddRange(event1, event2, source);
         db.SaveChanges();
     }
 }

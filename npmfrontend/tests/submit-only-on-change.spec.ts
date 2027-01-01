@@ -8,12 +8,7 @@ import { EVENT_LIST } from './fixtures/apiRoutes'
 
 function eventWithSource(where: string | null) {
   const e = structuredClone(fixtureEvents[0]) as any
-  e.Sources = [{
-    Title: 'Thanksgivings Eve tinkering', ISBN: null, Where: where,
-    PublicationLBYear: 2026, PublicationLBMonth: 11, PublicationLBDay: 25,
-    PublicationUBYear: 2026, PublicationUBMonth: 11, PublicationUBDay: 25,
-    Authors: [{ Name: 'Someone' }],
-  }]
+  e.Citations[0].Where = where
   return e
 }
 
