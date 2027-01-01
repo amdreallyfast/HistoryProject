@@ -1,4 +1,5 @@
 import { useDispatch, useSelector } from "react-redux"
+import { cameraStateActions } from "../../AppState/stateSliceCamera"
 import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { mouseStateActions } from "../../AppState/stateSliceMouseInfo"
 import { EditorPrompt } from "./EditorPrompt"
@@ -16,6 +17,7 @@ export function DiscardPrompt({ drafts }) {
     reduxDispatch(editEventStateActions.endEditMode())
     // SearchSectionMain owns selecting an event, and takes requests through this.
     if (pendingExit.eventId) reduxDispatch(mouseStateActions.setPendingGlobeEventSelection(pendingExit.eventId))
+    if (pendingExit.centerOn) reduxDispatch(cameraStateActions.centerOn(pendingExit.centerOn))
   }
 
   return (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react"
 import { useSelector, useDispatch } from "react-redux"
 import { eventStateActions } from "../AppState/stateSliceEvent"
+import { cameraStateActions } from "../AppState/stateSliceCamera"
 import { selectedEventStateActions } from "../AppState/stateSliceSelectedEvent"
 import { selectEvent } from "../AppState/selectEvent"
 import { getLatestRevisions } from "../AppState/getLatestRevisions"
@@ -34,33 +35,38 @@ export function SearchSectionMain() {
   const pendingGlobeEventSelection = useSelector((state) => state.mouseInfoReducer.pendingGlobeEventSelection)
   const reduxDispatch = useDispatch()
 
-  const onEventClicked = (eventId) => {
+  // `centerView`: also turn the globe to the event's pin. Only for clicks in the results list: a
+  // click on the globe is already looking at it.
+  const onEventClicked = (eventId, { centerView = false } = {}) => {
     // Ignore search-result clicks while awaiting globe placement for a new event.
     if (newEventAwaitingPlacement) return
+
+    // Look up the latest revision from current allEvents
+    const isSelected = selectedEvent?.eventId === eventId
+    const eventJson = getLatestRevisions(allEvents).find(ev => ev.eventId === eventId)
+    const centerOn = centerView && !isSelected ? eventJson?.primaryLoc : null
 
     // In edit mode with changes that aren't in a saved draft, ask first (DiscardPrompt comes back here on Discard).
     if (editModeOn) {
       if (editHasUnsavedChanges) {
-        reduxDispatch(editEventStateActions.requestExit({ eventId }))
+        reduxDispatch(editEventStateActions.requestExit({ eventId, centerOn }))
         return
       }
       reduxDispatch(editEventStateActions.endEditMode())
     }
 
     // If already selected, de-select.
-    if (selectedEvent?.eventId === eventId) {
+    if (isSelected) {
       reduxDispatch(eventStateActions.setSelectedEvent(null))
       reduxDispatch(selectedEventStateActions.clear())
       return
     }
 
-    // Look up the latest revision from current allEvents
-    let latestRevisions = getLatestRevisions(allEvents)
-    let eventJson = latestRevisions.find(ev => ev.eventId === eventId)
     if (!eventJson) return
 
     // Select this event (globe/search highlight + details panel, with sphere-point conversion)
     selectEvent(reduxDispatch, eventJson)
+    if (centerOn) reduxDispatch(cameraStateActions.centerOn(centerOn))
   }
 
   const onSearchTextChanged = (e) => {
@@ -195,7 +201,7 @@ export function SearchSectionMain() {
                     data-testid="search-result-item"
                     aria-current={selected ? "true" : undefined}
                     className={`row-item flex w-full items-center gap-2.5 px-2.5 py-2 text-sm ${selected ? "row-item-selected" : "text-[#d7deec]"}`}
-                    onClick={() => onEventClicked(event.eventId)}
+                    onClick={() => onEventClicked(event.eventId, { centerView: true })}
                   >
                     <span aria-hidden="true" data-testid="search-result-swatch" className="h-2.5 w-2.5 flex-none rounded-[3px]" style={{ background: color }} />
                     <span data-testid="search-result-title" className="flex-1">{event.title}</span>

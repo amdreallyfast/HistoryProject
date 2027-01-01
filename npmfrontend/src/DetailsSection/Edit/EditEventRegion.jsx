@@ -5,6 +5,7 @@ import { editEventStateActions } from "../../AppState/stateSliceEditEvent"
 import { subdivideRegionBoundaries } from "../../GlobeSection/Region/regionSubdivide"
 import { createDefaultRegionBoundaries } from "../../GlobeSection/Region/regionDefault"
 import { globeInfo, regionInfo } from "../../GlobeSection/constValues"
+import { WhereHeading } from "../WhereHeading"
 import { EditLocationRow } from "./EditLocationRow"
 import { selectEditProblems } from "./editValidation"
 
@@ -97,7 +98,7 @@ export function EditEventRegion() {
     <div className={`edit-section ${problems.length ? "edit-section-invalid" : ""}`}>
       {/* Header: title and note - always visible */}
       <div className="flex flex-col gap-1">
-        <h3 className="section-heading">Where</h3>
+        <WhereHeading primaryLoc={editState.primaryLoc} />
         <span className="field-hint">Lat, long: click to type new values. Red dot = the event pin. A region is optional: add one only when the place is uncertain or covers an area.</span>
       </div>
 

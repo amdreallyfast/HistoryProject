@@ -51,10 +51,6 @@ const initialState = {
   //  }
   primaryLoc: null,
 
-  // Where the camera was last asked to go (CameraCentering), or null: { lat, long }. Each request
-  // is a new object, so asking for the same place again works.
-  cameraCenter: null,
-
   // Format:
   //  Same as primaryLoc.
   // Note: _Must_ be an array. Order is important for the "ear clipping" algorithm.
@@ -109,7 +105,7 @@ const initialState = {
   draft: null,
 
   // Set while the "Discard your changes?" prompt is open (claudePlans/14): where the user was
-  // going. { eventId } = to that event; {} = just out of the editor. null = no prompt.
+  // going. { eventId, centerOn } = to that event, and turn the globe to centerOn if set; {} = just out of the editor. null = no prompt.
   pendingExit: null,
 
   // Set while entering a source that a saved draft needs but the search didn't find: { title, link }
@@ -463,11 +459,6 @@ export const stateSliceEditEvent = createSlice({
         },
       }
     },
-
-    centerCameraOn: (state, action) => ({
-      ...state,
-      cameraCenter: { lat: action.payload.lat, long: action.payload.long },
-    }),
 
     setUpdatedPrimaryPinMeshInScene: (state) => {
       // console.log({ msg: "stateSliceEditEvent.setUpdatedPrimaryPinMeshInScene", payload: action.payload })

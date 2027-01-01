@@ -86,7 +86,7 @@ export async function openSession({ name, port = 5199, mockApi } = {}) {
       'historyproject.login': { accessToken: 'test-access', refreshToken: 'test-refresh', expiresAt: 4102444800000 },
       'historyproject.account': { email: 'owner@example.com', displayName: 'amdreallyfast', canEdit: true, twoFactorEnabled: true, recoveryCodesLeft: 10 },
     }).map(([key, value]) => ({ name: key, value: JSON.stringify(value) }))
-    const page = await browser.newPage({ viewport: null, storageState: { cookies: [], origins: [{ origin: new URL(server.url).origin, localStorage }] } })
+    const page = await browser.newPage({ viewport: null, reducedMotion: 'reduce', storageState: { cookies: [], origins: [{ origin: new URL(server.url).origin, localStorage }] } })
     if (mockApi) await mockApi(page)
     await page.goto(server.url)
     await page.waitForFunction(() => window.__globeTest !== undefined)
