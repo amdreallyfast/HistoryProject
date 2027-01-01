@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useSelector, useDispatch } from "react-redux"
 import { Stars } from "./Stars"
 import { Globe } from "./Globe"
@@ -70,6 +70,7 @@ export function Scene() {
   const [poiReactElements, setPoiReactElements] = useState()
   const [regionReactElements, setRegionReactElements] = useState()
 
+  // Every mesh the cursor can ever hit. See clickableMeshes for the ones it can hit right now.
   const [meshes, setMeshes] = useState()
   const getThreeJsState = useThree((state) => state.get)
 
@@ -156,33 +157,44 @@ export function Scene() {
 
   // Handle mouse hover and mouse click.
 
+  // While a new event is being placed or an event is being edited, the other events' pins and
+  // regions are only scenery: the cursor goes through them to the globe (or to the event being
+  // edited). Otherwise an event could not be placed on top of an existing one.
+  const displayMeshesClickable = !editState.editModeOn && !editState.newEventAwaitingPlacement
+  const clickableMeshes = useMemo(() => {
+    if (meshes == null || displayMeshesClickable) {
+      return meshes
+    }
+    return meshes.filter((mesh) => mesh.name != meshNames.DisplayPin && mesh.name != meshNames.DisplayRegion)
+  }, [meshes, displayMeshesClickable])
+
   // The one raycast used everywhere (see cursorRaycast.js): per-frame hover below, and
   // press-time raycasts in GlobeSectionMain and CameraDragLock.
   // Note: Intersections are organized by increasing distance, making item 0 the closest.
   const raycastAtNdc = (ndc, threeJsState) => {
     threeJsState.raycaster.setFromCamera(ndc, threeJsState.camera)
-    return threeJsState.raycaster.intersectObjects(meshes).map((intersection) =>
+    return threeJsState.raycaster.intersectObjects(clickableMeshes).map((intersection) =>
       parseIntersectionForState(intersection, globeInfo.pos)
     )
   }
 
   useEffect(() => {
-    if (meshes == null) {
+    if (clickableMeshes == null) {
       return
     }
     return cursorRaycast.register((clientX, clientY) => {
       const threeJsState = getThreeJsState()
       return raycastAtNdc(clientToNdc(clientX, clientY, threeJsState.gl.domElement), threeJsState)
     })
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-register only when the mesh list changes; raycastAtNdc reads `meshes` from this render
-  }, [meshes])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-register only when the mesh list changes; raycastAtNdc reads `clickableMeshes` from this render
+  }, [clickableMeshes])
 
   // Determine cursor intersections
   useFrame((state) => {
     // console.log("useFrame()")
 
     // Construction of the React elements and ThreeJs meshes may take a few frames. Wait.
-    if (meshes == null) {
+    if (clickableMeshes == null) {
       return
     }
 
